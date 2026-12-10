@@ -163,18 +163,27 @@ func _setup_dog_vfx() -> void:
 	s_pm.initial_velocity_min = 1.6
 	s_pm.initial_velocity_max = 3.2
 	s_pm.gravity = Vector3(0.0, -10.0, 0.0)
-	s_pm.scale_min = 0.03
-	s_pm.scale_max = 0.07
-	s_pm.color = Color(0.78, 0.90, 1.0, 0.85)
+	s_pm.scale_min = 0.55
+	s_pm.scale_max = 1.10
+	s_pm.color = Color(0.78, 0.90, 1.0, 0.72)
 	_wet_shake_vfx.process_material = s_pm
 	var s_qm := QuadMesh.new()
-	s_qm.size = Vector2(0.08, 0.08)
-	var s_mat := StandardMaterial3D.new()
-	s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	s_mat.albedo_color = Color(0.76, 0.88, 1.0, 0.82)
-	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s_qm.material = s_mat
+	s_qm.size = Vector2(0.042, 0.042)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var s_sh := ShaderMaterial.new()
+		s_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		s_sh.set_shader_parameter("tint_color", Vector3(0.74, 0.86, 0.96))
+		s_sh.set_shader_parameter("opacity", 0.68)
+		s_sh.set_shader_parameter("softness", 2.6)
+		s_sh.set_shader_parameter("hot_core", 0.20)
+		s_qm.material = s_sh
+	else:
+		var s_mat := StandardMaterial3D.new()
+		s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		s_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		s_mat.albedo_color = Color(0.76, 0.88, 1.0, 0.72)
+		s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		s_qm.material = s_mat
 	_wet_shake_vfx.draw_pass_1 = s_qm
 	_visual_root.add_child(_wet_shake_vfx)
 
@@ -183,7 +192,7 @@ func _setup_dog_vfx() -> void:
 	_paw_splash_vfx.name = "VFX_DogPawSplash"
 	_paw_splash_vfx.position = Vector3(0.0, 0.06, 0.0)
 	_paw_splash_vfx.amount = 10
-	_paw_splash_vfx.lifetime = 0.30
+	_paw_splash_vfx.lifetime = 0.28
 	_paw_splash_vfx.one_shot = true
 	_paw_splash_vfx.explosiveness = 0.88
 	_paw_splash_vfx.emitting = false
@@ -191,11 +200,11 @@ func _setup_dog_vfx() -> void:
 	var p_pm := ParticleProcessMaterial.new()
 	p_pm.direction = Vector3(0.0, 1.0, 0.0)
 	p_pm.spread = 54.0
-	p_pm.initial_velocity_min = 1.1
-	p_pm.initial_velocity_max = 2.4
+	p_pm.initial_velocity_min = 1.0
+	p_pm.initial_velocity_max = 2.2
 	p_pm.gravity = Vector3(0.0, -9.8, 0.0)
-	p_pm.scale_min = 0.025
-	p_pm.scale_max = 0.055
+	p_pm.scale_min = 0.50
+	p_pm.scale_max = 0.95
 	_paw_splash_vfx.process_material = p_pm
 	_paw_splash_vfx.draw_pass_1 = s_qm
 	add_child(_paw_splash_vfx)
@@ -337,23 +346,23 @@ func _update_visual_posture(delta: float) -> void:
 
 	if ambient_only:
 		crouch_scale_y = (0.82 + sin(_motion_time * 1.8) * 0.025) if start_sleeping else 1.0
-		eye_energy = 0.35
+		eye_energy = 0.08
 	else:
 		match state:
 			DogState.SLEEPING:
 				crouch_scale_y = 0.80 + sin(_motion_time * 1.9) * 0.025
 				eye_energy = 0.0
 			DogState.CURIOUS, DogState.RECOVERING:
-				eye_col = Color(1.0, 0.72, 0.20)
-				eye_energy = 0.65
+				eye_col = Color(1.0, 0.72, 0.24)
+				eye_energy = 0.28
 			DogState.STALKING:
 				crouch_scale_y = 0.90
-				eye_col = Color(1.0, 0.45, 0.12)
-				eye_energy = 1.0
+				eye_col = Color(1.0, 0.48, 0.16)
+				eye_energy = 0.44
 			DogState.ALERTED, DogState.HUNTING:
 				pitch_deg = -4.0 if state == DogState.HUNTING else 3.0
-				eye_col = Color(1.0, 0.16, 0.10)
-				eye_energy = 1.8
+				eye_col = Color(1.0, 0.24, 0.14)
+				eye_energy = 0.75
 
 	if _mounted_model:
 		_mounted_model.scale.y = lerpf(_mounted_model.scale.y, crouch_scale_y, clampf(delta * 7.0, 0.0, 1.0))

@@ -81,8 +81,8 @@ func _setup_volumetric_gaze_cone() -> void:
 	_beam_cone_mat = ShaderMaterial.new()
 	_beam_cone_mat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 	_beam_cone_mat.set_shader_parameter("shaft_color", Color(0.74, 0.88, 1.0, 1.0))
-	_beam_cone_mat.set_shader_parameter("intensity", 0.34)
-	_beam_cone_mat.set_shader_parameter("dust_speed", 0.32)
+	_beam_cone_mat.set_shader_parameter("intensity", 0.14)
+	_beam_cone_mat.set_shader_parameter("dust_speed", 0.28)
 	cone.material_override = _beam_cone_mat
 	_beam_node.add_child(cone)
 
@@ -155,7 +155,7 @@ func _physics_process(delta: float) -> void:
 			_beam_light.light_color = Color(1.0, 0.34, 0.22)
 		if _beam_cone_mat:
 			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.32, 0.20, 1.0))
-			_beam_cone_mat.set_shader_parameter("intensity", 0.56)
+			_beam_cone_mat.set_shader_parameter("intensity", 0.28)
 		GullyChaosDirector.register_predator_pressure(get_instance_id(), clampf(_spot_timer / flare_duration, 0.35, 1.0))
 		if _spot_timer >= flare_duration and _alarm_cooldown <= 0.0:
 			_alarm_cooldown = 4.0
@@ -173,7 +173,7 @@ func _physics_process(delta: float) -> void:
 			_beam_light.light_color = Color(0.82, 0.90, 1.0)
 		if _beam_cone_mat:
 			_beam_cone_mat.set_shader_parameter("shaft_color", Color(0.74, 0.88, 1.0, 1.0))
-			_beam_cone_mat.set_shader_parameter("intensity", 0.34)
+			_beam_cone_mat.set_shader_parameter("intensity", 0.14)
 		GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _process_ambient_perch(player: ChotuController25D, delta: float) -> void:

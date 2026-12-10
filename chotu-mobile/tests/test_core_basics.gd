@@ -30,11 +30,13 @@ func _init() -> void:
 		if not ResourceLoader.exists(path):
 			failures.append("Missing required scene: " + path)
 
-	# 2. Verify all 9 VFX shaders compile / load cleanly
+	# 2. Verify all 11 VFX shaders compile / load cleanly
 	var required_shaders: Array[String] = [
 		"res://game/assets/vfx/wet_walkway_water.gdshader",
 		"res://game/assets/vfx/chotu_moonlight_rim.gdshader",
 		"res://game/assets/vfx/monsoon_rain_sheet.gdshader",
+		"res://game/assets/vfx/rain_drop_streak.gdshader",
+		"res://game/assets/vfx/soft_droplet_particle.gdshader",
 		"res://game/assets/vfx/gutter_torrent_water.gdshader",
 		"res://game/assets/vfx/steam_plume_soft.gdshader",
 		"res://game/assets/vfx/tension_lens.gdshader",
@@ -46,7 +48,7 @@ func _init() -> void:
 		if not ResourceLoader.exists(s_path):
 			failures.append("Missing shader: " + s_path)
 
-	# 3. Verify core actor & animation scripts exist
+	# 3. Verify core actor & animation scripts exist and expose new fear / back-drag poses
 	var required_scripts: Array[String] = [
 		"res://addons/gully_core/actors/chotu_controller_25d.gd",
 		"res://addons/gully_core/actors/chotu_procedural_animator.gd",
@@ -56,6 +58,21 @@ func _init() -> void:
 	for sc_path in required_scripts:
 		if not ResourceLoader.exists(sc_path):
 			failures.append("Missing actor script: " + sc_path)
+
+	var expected_poses := {
+		ChotuProceduralAnimator.ActionPose.DRAG_BACK_IDLE: &"drag_back_idle",
+		ChotuProceduralAnimator.ActionPose.DRAG_BACK_PULL: &"drag_back_pull",
+		ChotuProceduralAnimator.ActionPose.FEAR_IDLE: &"fear_idle",
+		ChotuProceduralAnimator.ActionPose.FEAR_CREEP: &"fear_creep",
+		ChotuProceduralAnimator.ActionPose.FEAR_FLINCH: &"fear_flinch",
+		ChotuProceduralAnimator.ActionPose.FEAR_FLEE: &"fear_flee",
+		ChotuProceduralAnimator.ActionPose.LAND_HEAVY: &"land_heavy",
+		ChotuProceduralAnimator.ActionPose.RAIN_SHIVER: &"rain_shiver",
+	}
+	for pose_enum in expected_poses:
+		var got_name := ChotuProceduralAnimator.get_pose_name(pose_enum)
+		if got_name != expected_poses[pose_enum]:
+			failures.append("Unexpected pose name for enum %d: got '%s', expected '%s'" % [pose_enum, String(got_name), String(expected_poses[pose_enum])])
 
 	# 4. Verify Chotu + all 10 rigged animal/enemy GLBs exist
 	var required_glbs: Array[String] = [
@@ -105,7 +122,7 @@ func _init() -> void:
 		inst.free()
 
 	if failures.is_empty():
-		print("[CHOTU TEST PASS] All 17 scenes, 9 shaders, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
+		print("[CHOTU TEST PASS] All 17 scenes, 11 shaders, 8 new Chotu poses, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
 		quit(0)
 	else:
 		for f in failures:

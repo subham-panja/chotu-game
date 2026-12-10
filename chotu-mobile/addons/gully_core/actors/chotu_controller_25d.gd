@@ -27,6 +27,8 @@ const LEDGE_SETTLE_SEC := 0.16
 const PICKUP_DOWN_SEC := 0.22
 const LIFT_UP_SEC := 0.24
 const PUT_DOWN_SEC := 0.26
+const FEAR_FLINCH_SEC := 0.48
+const LAND_HEAVY_SEC := 0.26
 
 const STAND_HEIGHT := 1.0
 const CROUCH_HEIGHT := 0.55
@@ -67,6 +69,9 @@ var _puddle_count: int = 0
 var _depth_zones: Array[Dictionary] = []
 var _grabbed_prop: InteractableProp = null
 var _grab_offset_x: float = 0.0
+var _drag_crate_side: int = 1
+var _drag_from_back: bool = false
+var _pull_sustain_timer: float = 0.0
 var _carried_prop: CarryableProp = null
 var _pending_carry_prop: CarryableProp = null
 var _carry_phase: CarryPhase = CarryPhase.NONE
@@ -88,6 +93,11 @@ var _death_tween: Tween = null
 var _breath_timer: float = 0.0
 var _coat_shake_timer: float = 4.2
 var _current_tension: float = 0.0
+var _prev_tension: float = 0.0
+var _flinch_timer: float = 0.0
+var _flinch_cooldown: float = 0.0
+var _land_heavy_timer: float = 0.0
+var _idle_rain_timer: float = 0.0
 
 # 3-phase ledge grab/hang/pull-up/down state
 var _ledge_phase: LedgePhase = LedgePhase.NONE
@@ -146,6 +156,8 @@ func _ready() -> void:
 
 	GullyEventBus.player_died.connect(_on_player_died)
 	GullyEventBus.tension_changed.connect(_on_tension_changed)
+	GullyEventBus.crow_alarm_triggered.connect(_on_crow_alarm_flinch)
+	GullyEventBus.camera_trauma_requested.connect(_on_trauma_flinch)
 	GullyEventBus.movement_mode_changed.emit(false, "")
 
 func _setup_raycasts() -> void:
@@ -255,23 +267,30 @@ func _make_droplet_emitter(
 	pm.initial_velocity_min = vmin
 	pm.initial_velocity_max = vmax
 	pm.gravity = Vector3(0.0, -9.8, 0.0)
-	pm.scale_min = smin
-	pm.scale_max = smax
+	pm.scale_min = 0.55
+	pm.scale_max = 1.15
 	pm.color = col
 	gp.process_material = pm
 
-	var drop := SphereMesh.new()
-	drop.radius = 0.35
-	drop.height = 0.7
-	drop.radial_segments = 6
-	drop.rings = 3
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = col
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dmat.roughness = 0.08
-	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop.material = dmat
-	gp.draw_pass_1 = drop
+	var qm := QuadMesh.new()
+	var quad_sz := clampf((smin + smax) * 0.52, 0.022, 0.048)
+	qm.size = Vector2(quad_sz, quad_sz)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sh.set_shader_parameter("tint_color", Vector3(col.r, col.g, col.b))
+		sh.set_shader_parameter("opacity", clampf(col.a, 0.45, 0.80))
+		sh.set_shader_parameter("softness", 2.5)
+		sh.set_shader_parameter("hot_core", 0.25)
+		qm.material = sh
+	else:
+		var dmat := StandardMaterial3D.new()
+		dmat.albedo_color = col
+		dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		qm.material = dmat
+	gp.draw_pass_1 = qm
 	parent.add_child(gp)
 	return gp
 
@@ -470,7 +489,25 @@ func unregister_interactable(node: Node) -> void:
 		_release_grab()
 
 func _on_tension_changed(tension: float, _tier: int) -> void:
+	if tension - _prev_tension >= 0.25 and tension >= 0.45:
+		_trigger_fear_flinch()
+	_prev_tension = _current_tension
 	_current_tension = tension
+
+func _on_crow_alarm_flinch(alarm_pos: Vector3) -> void:
+	if global_position.distance_to(alarm_pos) <= 18.0:
+		_trigger_fear_flinch()
+
+func _on_trauma_flinch(amount: float, source_pos: Vector3) -> void:
+	if amount >= 0.14 and (source_pos == Vector3.ZERO or global_position.distance_to(source_pos) <= 24.0):
+		_trigger_fear_flinch()
+
+func _trigger_fear_flinch() -> void:
+	if is_dead or _flinch_cooldown > 0.0 or _grabbed_prop != null or is_climbing or is_hoisting_ledge:
+		return
+	_flinch_timer = FEAR_FLINCH_SEC
+	_flinch_cooldown = 2.4
+	_trigger_particle(_vfx_raincoat_shake)
 
 func _update_ledge_ray_directions() -> void:
 	var dir := facing_dir.normalized()
@@ -577,13 +614,41 @@ func _physics_process(delta: float) -> void:
 	elif is_sprinting:
 		move_speed = SPRINT_SPEED
 
+	# Tick fear flinch, heavy-landing crouch, and idle rain-shiver timers
+	_flinch_timer = maxf(0.0, _flinch_timer - delta)
+	_flinch_cooldown = maxf(0.0, _flinch_cooldown - delta)
+	_land_heavy_timer = maxf(0.0, _land_heavy_timer - delta)
+
 	if _grabbed_prop != null:
+		# Contextual Front-Drag vs Back-Drag:
+		# - Pushing into crate -> faces crate (GRAB_PUSH_WALK)
+		# - Pulling away -> starts Front Pull (GRAB_PULL_WALK); holding pull > 0.65s or holding Shift pivots Chotu's back to crate (DRAG_BACK_PULL)!
+		var toward_crate := input_x * float(_drag_crate_side)
+		if toward_crate > 0.08:
+			_drag_from_back = false
+			_pull_sustain_timer = 0.0
+			facing_sign = _drag_crate_side
+			facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+			_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+		elif toward_crate < -0.08:
+			_pull_sustain_timer += delta
+			if Input.is_action_pressed("sprint") or _pull_sustain_timer >= 0.65:
+				_drag_from_back = true
+				facing_sign = -_drag_crate_side
+				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+		else:
+			_pull_sustain_timer = maxf(0.0, _pull_sustain_timer - delta * 1.5)
+
 		# Move Chotu and grabbed crate cleanly in lockstep along X
-		var crate_dx := _grabbed_prop.apply_push_pull(input_x * GRAB_MOVE_SPEED, delta)
+		var drag_spd := GRAB_MOVE_SPEED * (1.08 if _drag_from_back else 1.0)
+		var crate_dx := _grabbed_prop.apply_push_pull(input_x * drag_spd, delta)
 		velocity.x = (crate_dx / maxf(delta, 0.001)) if absf(input_x) > 0.05 else 0.0
 		velocity.z = 0.0
 		if absf(crate_dx) > 0.001:
 			GullyEventBus.noise_emitted.emit(global_position, 0.55, 14.0, &"crate_drag")
+		var drag_hint := "Dragging From Back (Push to Turn)" if _drag_from_back else "Push / Pull (Hold Shift: Drag From Back)"
+		GullyEventBus.interaction_hint_changed.emit(true, drag_hint, _grabbed_prop.global_position + Vector3(0.0, 1.25, 0.0))
 	else:
 		velocity.x = move_2d.x * move_speed + _external_wind_x
 		if is_4d_movement_active:
@@ -639,6 +704,12 @@ func _physics_process(delta: float) -> void:
 		if _step_distance_acc >= stride:
 			_step_distance_acc = 0.0
 			_emit_footstep()
+
+	# Track continuous idle time in monsoon rain for subtle cold shiver animation
+	if is_on_floor() and horiz_speed < 0.12 and not is_in_crawlspace and _grabbed_prop == null and _carried_prop == null:
+		_idle_rain_timer += delta
+	else:
+		_idle_rain_timer = 0.0
 
 	_emit_exposure()
 	_update_locomotion_anim(input_x, horiz_speed)
@@ -837,8 +908,11 @@ func _handle_interactions() -> void:
 			if nearest is InteractableProp and not is_crouching:
 				_grabbed_prop = nearest as InteractableProp
 				_grabbed_prop.begin_grab(self)
-				var crate_dir := 1 if (_grabbed_prop.global_position.x >= global_position.x) else -1
-				facing_sign = crate_dir
+				_drag_crate_side = 1 if (_grabbed_prop.global_position.x >= global_position.x) else -1
+				# If Chotu is already facing AWAY from the crate, start immediately in Drag-From-Back mode!
+				_drag_from_back = (facing_sign == -_drag_crate_side)
+				_pull_sustain_timer = 0.0
+				facing_sign = (-_drag_crate_side) if _drag_from_back else _drag_crate_side
 				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
 				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
 				_grab_offset_x = global_position.x - _grabbed_prop.global_position.x
@@ -859,6 +933,8 @@ func _release_grab() -> void:
 	if _grabbed_prop:
 		_grabbed_prop.end_grab()
 		_grabbed_prop = null
+	_drag_from_back = false
+	_pull_sustain_timer = 0.0
 
 func _get_nearest_interactable() -> Node:
 	var best: Node = null
@@ -955,6 +1031,8 @@ func _on_landed() -> void:
 	_last_air_vy = 0.0
 	_squash_y = lerpf(0.88, 0.74, impact)
 	_squash_vel = 0.0
+	if impact >= 0.62 and _carried_prop == null and _grabbed_prop == null:
+		_land_heavy_timer = LAND_HEAVY_SEC
 	GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 12.0)
 	GullyEventBus.noise_emitted.emit(global_position, 0.35 + impact * 0.28, 8.0 + impact * 4.0, &"land")
 	GullyEventBus.camera_trauma_requested.emit(0.04 + impact * 0.08, global_position)
@@ -990,13 +1068,16 @@ func _update_secondary_motion(delta: float, input_x: float, horiz_speed: float, 
 	elif not is_on_floor():
 		target_lean = clampf(-velocity.y * 0.022, -0.16, 0.14)
 	elif _grabbed_prop != null:
-		var push_dir := input_x * float(facing_sign)
-		if push_dir > 0.08:
-			target_lean = -0.22
-		elif push_dir < -0.08:
-			target_lean = 0.16
+		if _drag_from_back:
+			target_lean = -0.20 if absf(input_x) > 0.08 else -0.07
 		else:
-			target_lean = -0.06
+			var push_dir := input_x * float(_drag_crate_side)
+			if push_dir > 0.08:
+				target_lean = -0.22
+			elif push_dir < -0.08:
+				target_lean = 0.16
+			else:
+				target_lean = -0.06
 	elif _carried_prop != null:
 		target_lean = 0.05
 		bob_y = absf(sin(_anim_time * 8.5)) * (0.016 if horiz_speed > 0.2 else 0.0)
@@ -1035,10 +1116,31 @@ func _emit_exposure() -> void:
 		exp_val = 0.90
 	GullyEventBus.exposure_changed.emit(exp_val, is_in_crawlspace)
 
+func _compute_threat_look_yaw() -> float:
+	var enemies := get_tree().get_nodes_in_group("enemy")
+	var best_d := 14.0
+	var best_node: Node3D = null
+	for e in enemies:
+		if e is Node3D and is_instance_valid(e):
+			var d := global_position.distance_to((e as Node3D).global_position)
+			if d < best_d:
+				best_d = d
+				best_node = e as Node3D
+	if best_node == null:
+		return 0.0
+	var to_enemy := best_node.global_position - global_position
+	to_enemy.y = 0.0
+	if to_enemy.length_squared() < 0.01:
+		return 0.0
+	var enemy_yaw := atan2(-to_enemy.z, to_enemy.x)
+	var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
+	return clampf(angle_difference(cur_yaw, enemy_yaw), -0.85, 0.85)
+
 func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	var turn_look := 0.0
 	if _visual_root:
 		turn_look = clampf(angle_difference(_visual_root.rotation.y, _target_visual_yaw), -0.45, 0.45)
+	var threat_look := _compute_threat_look_yaw() if _current_tension >= 0.25 else 0.0
 
 	if _is_turning_valve:
 		_play_anim("idle", 0.12, 0.5)
@@ -1057,18 +1159,26 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 
 	var moving := horiz_speed > 0.18
 
-	# Crate Grabbing + Push/Pull Grab Walk!
+	# Crate Grabbing + Front Push / Front Pull / Back-Facing Drag!
 	if _grabbed_prop != null:
-		var push_dot := input_x * float(facing_sign)
-		if absf(input_x) > 0.08:
-			_play_anim("walk", 0.12, 0.78 if push_dot >= 0.0 else -0.72)
-			if push_dot >= 0.0:
-				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_PUSH_WALK, 0.0, 0.0)
+		if _drag_from_back:
+			if absf(input_x) > 0.08:
+				_play_anim("walk", 0.12, 0.82)
+				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DRAG_BACK_PULL, 0.0, 0.0)
 			else:
-				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_PULL_WALK, 0.0, 0.0)
+				_play_anim("idle", 0.14, 0.65)
+				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DRAG_BACK_IDLE, 0.0, 0.0)
 		else:
-			_play_anim("idle", 0.14, 0.65)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_IDLE, 0.0, 0.0)
+			var push_dot := input_x * float(_drag_crate_side)
+			if absf(input_x) > 0.08:
+				_play_anim("walk", 0.12, 0.78 if push_dot >= 0.0 else -0.72)
+				if push_dot >= 0.0:
+					_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_PUSH_WALK, 0.0, 0.0)
+				else:
+					_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_PULL_WALK, 0.0, 0.0)
+			else:
+				_play_anim("idle", 0.14, 0.65)
+				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_IDLE, 0.0, 0.0)
 		return
 
 	# Carrying / Holding Prop Idle + Holding Walk!
@@ -1081,7 +1191,25 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look)
 		return
 
-	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE, 0.0, turn_look)
+	# Expressive Fear, Flinch, Heavy-Landing, and Rain-Shiver procedural overlays!
+	var overlay_pose := ChotuProceduralAnimator.ActionPose.NONE
+	var overlay_prog := 0.0
+	if _flinch_timer > 0.0:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_FLINCH
+		overlay_prog = 1.0 - (_flinch_timer / FEAR_FLINCH_SEC)
+	elif _land_heavy_timer > 0.0 and not moving:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.LAND_HEAVY
+		overlay_prog = 1.0 - (_land_heavy_timer / LAND_HEAVY_SEC)
+	elif is_sprinting and _current_tension >= 0.45:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_FLEE
+	elif is_crouching and _current_tension >= 0.34:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_CREEP
+	elif not moving and _current_tension >= 0.40:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_IDLE
+	elif not moving and _idle_rain_timer >= 3.5:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.RAIN_SHIVER
+
+	_proc_anim.set_pose_state(overlay_pose, overlay_prog, turn_look, threat_look)
 	if _anim_player == null:
 		return
 
@@ -1167,6 +1295,11 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	_squash_vel = 0.0
 	_lean_pitch = 0.0
 	_bank_roll = 0.0
+	_flinch_timer = 0.0
+	_flinch_cooldown = 0.0
+	_land_heavy_timer = 0.0
+	_idle_rain_timer = 0.0
+	_prev_tension = 0.0
 	_apply_crouch_capsule(false)
 	_active_cable = null
 	_release_grab()

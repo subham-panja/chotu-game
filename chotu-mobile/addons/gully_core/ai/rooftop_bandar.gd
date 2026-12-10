@@ -66,9 +66,9 @@ func _setup_bandar_vfx() -> void:
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "BandarEyeGlow"
 	_eye_light.position = Vector3(0.28, 0.82, 0.0)
-	_eye_light.light_color = Color(1.0, 0.64, 0.22)
-	_eye_light.light_energy = 0.42
-	_eye_light.omni_range = 2.0
+	_eye_light.light_color = Color(0.95, 0.62, 0.26)
+	_eye_light.light_energy = 0.15
+	_eye_light.omni_range = 1.3
 	_visual.add_child(_eye_light)
 
 	_impact_vfx = GPUParticles3D.new()
@@ -128,8 +128,8 @@ func _physics_process(delta: float) -> void:
 	if d < guard_radius and not player.is_in_crawlspace:
 		GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.75)
 		if _eye_light:
-			_eye_light.light_color = Color(1.0, 0.32, 0.14)
-			_eye_light.light_energy = 1.25
+			_eye_light.light_color = Color(1.0, 0.36, 0.16)
+			_eye_light.light_energy = 0.48
 		if player.is_sprinting and _cooldown <= 0.0:
 			_cooldown = cooldown_sec
 			_play_anim("attack", 0.08, 1.35)
@@ -145,8 +145,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_play_anim("idle", 0.2, 1.0)
 		if _eye_light:
-			_eye_light.light_color = Color(1.0, 0.64, 0.22)
-			_eye_light.light_energy = 0.42
+			_eye_light.light_color = Color(0.95, 0.62, 0.26)
+			_eye_light.light_energy = 0.15
 		if _visual:
 			_visual.position.y = lerpf(_visual.position.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)

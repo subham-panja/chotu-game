@@ -27,19 +27,28 @@ func _setup_splash_vfx() -> void:
 	pm.initial_velocity_min = 1.6
 	pm.initial_velocity_max = 3.2
 	pm.gravity = Vector3(0.0, -10.5, 0.0)
-	pm.scale_min = 0.03
-	pm.scale_max = 0.07
-	pm.color = Color(0.76, 0.88, 0.98, 0.78)
+	pm.scale_min = 0.60
+	pm.scale_max = 1.15
+	pm.color = Color(0.76, 0.88, 0.98, 0.70)
 	_splash_vfx.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.09, 0.09)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = Color(0.78, 0.90, 1.0, 0.75)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.material = mat
+	qm.size = Vector2(0.045, 0.045)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sh.set_shader_parameter("tint_color", Vector3(0.74, 0.86, 0.96))
+		sh.set_shader_parameter("opacity", 0.68)
+		sh.set_shader_parameter("softness", 2.6)
+		sh.set_shader_parameter("hot_core", 0.25)
+		qm.material = sh
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.albedo_color = Color(0.78, 0.90, 1.0, 0.68)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.material = mat
 	_splash_vfx.draw_pass_1 = qm
 	add_child(_splash_vfx)
 

@@ -112,71 +112,89 @@ func _build_scurry_visuals() -> void:
 		})
 
 	if not ambient_scurry_only:
-		# Subtle dark-crimson swarm threat glint + twinkling eyes in rain shadows
+		# Subtle dark-crimson swarm threat glint + tiny glistening eye specks in rain shadows
 		var glint := OmniLight3D.new()
 		glint.name = "SwarmThreatGlint"
-		glint.position = Vector3(0.0, 0.35, 0.25)
-		glint.light_color = Color(0.95, 0.26, 0.16)
-		glint.light_energy = 0.44
-		glint.omni_range = 2.8
+		glint.position = Vector3(0.0, 0.28, 0.22)
+		glint.light_color = Color(0.92, 0.28, 0.16)
+		glint.light_energy = 0.18
+		glint.omni_range = 2.0
 		visual_root.add_child(glint)
 
 		_eye_glints_vfx = GPUParticles3D.new()
 		_eye_glints_vfx.name = "VFX_RatEyeGlints"
-		_eye_glints_vfx.position = Vector3(0.0, 0.20, 0.15)
-		_eye_glints_vfx.amount = 16
+		_eye_glints_vfx.position = Vector3(0.0, 0.18, 0.12)
+		_eye_glints_vfx.amount = 10
 		_eye_glints_vfx.lifetime = 0.55
 		_eye_glints_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var e_pm := ParticleProcessMaterial.new()
 		e_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		e_pm.emission_box_extents = Vector3(1.35, 0.12, 0.45)
+		e_pm.emission_box_extents = Vector3(1.25, 0.10, 0.40)
 		e_pm.gravity = Vector3.ZERO
-		e_pm.initial_velocity_min = 0.05
-		e_pm.initial_velocity_max = 0.18
-		e_pm.scale_min = 0.028
-		e_pm.scale_max = 0.05
-		e_pm.color = Color(1.0, 0.34, 0.18, 0.92)
+		e_pm.initial_velocity_min = 0.04
+		e_pm.initial_velocity_max = 0.14
+		e_pm.scale_min = 0.55
+		e_pm.scale_max = 0.95
+		e_pm.color = Color(1.0, 0.36, 0.18, 0.85)
 		_eye_glints_vfx.process_material = e_pm
 		var e_qm := QuadMesh.new()
-		e_qm.size = Vector2(0.05, 0.05)
-		var e_mat := StandardMaterial3D.new()
-		e_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		e_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		e_mat.albedo_color = Color(1.0, 0.34, 0.16, 0.92)
-		e_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		e_qm.material = e_mat
+		e_qm.size = Vector2(0.026, 0.026)
+		if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+			var e_sh := ShaderMaterial.new()
+			e_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+			e_sh.set_shader_parameter("tint_color", Vector3(1.0, 0.34, 0.16))
+			e_sh.set_shader_parameter("opacity", 0.78)
+			e_sh.set_shader_parameter("softness", 2.2)
+			e_sh.set_shader_parameter("hot_core", 0.65)
+			e_qm.material = e_sh
+		else:
+			var e_mat := StandardMaterial3D.new()
+			e_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			e_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			e_mat.albedo_color = Color(1.0, 0.34, 0.16, 0.78)
+			e_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			e_qm.material = e_mat
 		_eye_glints_vfx.draw_pass_1 = e_qm
 		visual_root.add_child(_eye_glints_vfx)
 
 	# Water splash burst when rats get flushed or scatter
 	_flush_splash_vfx = GPUParticles3D.new()
 	_flush_splash_vfx.name = "VFX_RatWaterSplash"
-	_flush_splash_vfx.position = Vector3(0.0, 0.12, 0.0)
-	_flush_splash_vfx.amount = 22
-	_flush_splash_vfx.lifetime = 0.45
+	_flush_splash_vfx.position = Vector3(0.0, 0.10, 0.0)
+	_flush_splash_vfx.amount = 18
+	_flush_splash_vfx.lifetime = 0.42
 	_flush_splash_vfx.one_shot = true
 	_flush_splash_vfx.explosiveness = 0.85
 	_flush_splash_vfx.emitting = false
 	_flush_splash_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var w_pm := ParticleProcessMaterial.new()
 	w_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	w_pm.emission_box_extents = Vector3(1.2, 0.08, 0.35)
+	w_pm.emission_box_extents = Vector3(1.15, 0.06, 0.32)
 	w_pm.direction = Vector3(0.0, 1.0, 0.0)
 	w_pm.spread = 58.0
-	w_pm.initial_velocity_min = 1.4
-	w_pm.initial_velocity_max = 3.2
+	w_pm.initial_velocity_min = 1.3
+	w_pm.initial_velocity_max = 2.8
 	w_pm.gravity = Vector3(0.0, -9.8, 0.0)
-	w_pm.scale_min = 0.03
-	w_pm.scale_max = 0.07
+	w_pm.scale_min = 0.55
+	w_pm.scale_max = 1.05
 	_flush_splash_vfx.process_material = w_pm
 	var w_qm := QuadMesh.new()
-	w_qm.size = Vector2(0.08, 0.08)
-	var w_mat := StandardMaterial3D.new()
-	w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	w_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	w_mat.albedo_color = Color(0.76, 0.88, 0.98, 0.78)
-	w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	w_qm.material = w_mat
+	w_qm.size = Vector2(0.044, 0.044)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var w_sh := ShaderMaterial.new()
+		w_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		w_sh.set_shader_parameter("tint_color", Vector3(0.74, 0.86, 0.96))
+		w_sh.set_shader_parameter("opacity", 0.68)
+		w_sh.set_shader_parameter("softness", 2.6)
+		w_sh.set_shader_parameter("hot_core", 0.22)
+		w_qm.material = w_sh
+	else:
+		var w_mat := StandardMaterial3D.new()
+		w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		w_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		w_mat.albedo_color = Color(0.76, 0.88, 0.98, 0.68)
+		w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		w_qm.material = w_mat
 	_flush_splash_vfx.draw_pass_1 = w_qm
 	visual_root.add_child(_flush_splash_vfx)
 

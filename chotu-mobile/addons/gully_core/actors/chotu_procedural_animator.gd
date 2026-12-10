@@ -3,17 +3,21 @@ extends Node
 ## Procedural 54-Bone Skeleton3D Animation Layer for Chotu (chotu_front.glb).
 ## Runs right after AnimationPlayer (process_priority = 100) and smoothly blends anatomically
 ## calibrated poses onto Mixamo bones for:
-## - Grabbing Idle, Grabbing Push Walk, Grabbing Pull Walk
+## - Grabbing Idle, Front Push Walk, Front Pull Walk, Drag From Back Idle & Pull Walk
+## - Fear Idle (tremble & glance), Fear Creep, Fear Flinch (recoil guard), Fear Flee (over-shoulder look)
+## - Heavy Landing Squat & Cold Monsoon Rain Shiver
 ## - Pick Up (bend down & reach), Lift Up, Holding Idle, Holding Walk, Put Down
 ## - Ledge Grab & Hang, Pulling Body Up (hoist), Settling Down onto ledge
 ## - Cable/Pipe Climb Hold, Climb Up, Climb Down
-## - Valve Turning, plus subtle 3D Head Look into turns.
+## - Valve Turning, plus subtle 3D Head Look into turns & threats.
 
 enum ActionPose {
 	NONE,
 	GRAB_IDLE,
 	GRAB_PUSH_WALK,
 	GRAB_PULL_WALK,
+	DRAG_BACK_IDLE,
+	DRAG_BACK_PULL,
 	PICKUP_DOWN,
 	LIFT_UP,
 	HOLD_IDLE,
@@ -26,6 +30,12 @@ enum ActionPose {
 	CLIMB_UP,
 	CLIMB_DOWN,
 	VALVE_TURN,
+	FEAR_IDLE,
+	FEAR_CREEP,
+	FEAR_FLINCH,
+	FEAR_FLEE,
+	LAND_HEAVY,
+	RAIN_SHIVER,
 }
 
 var _skeleton: Skeleton3D = null
@@ -39,6 +49,7 @@ var _pose_weight: float = 0.0
 var _phase_time: float = 0.0
 var _action_progress: float = 0.0
 var _turn_look_yaw: float = 0.0
+var _threat_look_yaw: float = 0.0
 var _last_emitted_name: StringName = &"locomotion"
 
 func _ready() -> void:
@@ -84,7 +95,7 @@ func bind_skeleton(root: Node) -> bool:
 			_right_fingers.append(i)
 	return true
 
-func set_pose_state(pose: ActionPose, progress: float = 0.0, turn_look: float = 0.0) -> void:
+func set_pose_state(pose: ActionPose, progress: float = 0.0, turn_look: float = 0.0, threat_look: float = 0.0) -> void:
 	if pose != current_pose:
 		current_pose = pose
 		_phase_time = 0.0
@@ -94,12 +105,15 @@ func set_pose_state(pose: ActionPose, progress: float = 0.0, turn_look: float = 
 			GullyEventBus.chotu_anim_state_changed.emit(state_name)
 	_action_progress = clampf(progress, 0.0, 1.0)
 	_turn_look_yaw = clampf(turn_look, -0.45, 0.45)
+	_threat_look_yaw = clampf(threat_look, -0.85, 0.85)
 
 static func get_pose_name(pose: ActionPose) -> StringName:
 	match pose:
 		ActionPose.GRAB_IDLE: return &"grab_idle"
 		ActionPose.GRAB_PUSH_WALK: return &"grab_push_walk"
 		ActionPose.GRAB_PULL_WALK: return &"grab_pull_walk"
+		ActionPose.DRAG_BACK_IDLE: return &"drag_back_idle"
+		ActionPose.DRAG_BACK_PULL: return &"drag_back_pull"
 		ActionPose.PICKUP_DOWN: return &"pickup_down"
 		ActionPose.LIFT_UP: return &"lift_up"
 		ActionPose.HOLD_IDLE: return &"hold_idle"
@@ -112,6 +126,12 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.CLIMB_UP: return &"climb_up"
 		ActionPose.CLIMB_DOWN: return &"climb_down"
 		ActionPose.VALVE_TURN: return &"valve_turn"
+		ActionPose.FEAR_IDLE: return &"fear_idle"
+		ActionPose.FEAR_CREEP: return &"fear_creep"
+		ActionPose.FEAR_FLINCH: return &"fear_flinch"
+		ActionPose.FEAR_FLEE: return &"fear_flee"
+		ActionPose.LAND_HEAVY: return &"land_heavy"
+		ActionPose.RAIN_SHIVER: return &"rain_shiver"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
@@ -120,7 +140,7 @@ func _process(delta: float) -> void:
 	_phase_time += delta
 
 	var target_w := 0.0 if current_pose == ActionPose.NONE else 1.0
-	var blend_rate := 11.5 if target_w > _pose_weight else 8.5
+	var blend_rate := 16.0 if current_pose == ActionPose.FEAR_FLINCH else (11.5 if target_w > _pose_weight else 8.5)
 	_pose_weight = lerpf(_pose_weight, target_w, clampf(delta * blend_rate, 0.0, 1.0))
 
 	# Subtle head look into 3D turns even during normal locomotion
@@ -139,6 +159,10 @@ func _process(delta: float) -> void:
 			_pose_grab_push_walk(w)
 		ActionPose.GRAB_PULL_WALK:
 			_pose_grab_pull_walk(w)
+		ActionPose.DRAG_BACK_IDLE:
+			_pose_drag_back(w, false)
+		ActionPose.DRAG_BACK_PULL:
+			_pose_drag_back(w, true)
 		ActionPose.PICKUP_DOWN:
 			_pose_pickup_down(w, _action_progress)
 		ActionPose.LIFT_UP:
@@ -163,6 +187,18 @@ func _process(delta: float) -> void:
 			_pose_climb(w, -1.0)
 		ActionPose.VALVE_TURN:
 			_pose_valve_turn(w)
+		ActionPose.FEAR_IDLE:
+			_pose_fear_idle(w)
+		ActionPose.FEAR_CREEP:
+			_pose_fear_creep(w)
+		ActionPose.FEAR_FLINCH:
+			_pose_fear_flinch(w, _action_progress)
+		ActionPose.FEAR_FLEE:
+			_pose_fear_flee(w)
+		ActionPose.LAND_HEAVY:
+			_pose_land_heavy(w, _action_progress)
+		ActionPose.RAIN_SHIVER:
+			_pose_rain_shiver(w)
 
 # =============================================================================
 # PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
@@ -207,6 +243,26 @@ func _pose_grab_pull_walk(w: float) -> void:
 	_aim_bone_to_dir("LeftForeArm", Vector3(-0.14, 0.18 + haul * 0.06, 0.96).normalized(), w)
 	_aim_bone_to_dir("RightForeArm", Vector3(0.14, 0.18 - haul * 0.06, 0.96).normalized(), w)
 	_apply_finger_curl(0.78 * w)
+
+func _pose_drag_back(w: float, pulling: bool) -> void:
+	# Dragging FROM BACK: Chotu turns away from crate, leans forward, and reaches BOTH arms behind hips hauling it!
+	var heave := sin(_phase_time * (6.8 if pulling else 2.6))
+	var lean_s := (0.34 + heave * 0.045) if pulling else (0.16 + heave * 0.02)
+	var lean_s1 := 0.24 if pulling else 0.10
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lean_s, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lean_s1, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, heave * (0.13 if pulling else 0.02), w)
+	_rotate_bone_armature("Neck", Vector3.RIGHT, -0.14 if pulling else -0.06, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.22 if pulling else -0.10, w)
+	# Arms extended backward behind Chotu's hips gripping the crate behind him
+	var y_arm := -0.34 if pulling else -0.46
+	var y_fore := -0.12 if pulling else -0.24
+	var tug := heave * (0.06 if pulling else 0.015)
+	_aim_bone_to_dir("LeftArm", Vector3(0.16, y_arm + tug, -0.92).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.16, y_arm - tug, -0.92).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.08, y_fore + tug, -0.98).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.08, y_fore - tug, -0.98).normalized(), w)
+	_apply_finger_curl((0.90 if pulling else 0.80) * w)
 
 func _pose_pickup_down(w: float, t: float) -> void:
 	var crouch := sin(clampf(t, 0.0, 1.0) * PI * 0.5)
@@ -353,6 +409,93 @@ func _pose_valve_turn(w: float) -> void:
 	_aim_bone_to_dir("LeftForeArm", Vector3(-0.10 + lx, 0.18 + ly, 0.94).normalized(), w)
 	_aim_bone_to_dir("RightForeArm", Vector3(0.10 - lx, 0.18 - ly, 0.94).normalized(), w)
 	_apply_finger_curl(0.85 * w)
+
+func _pose_fear_idle(w: float) -> void:
+	# Frozen in dread: hunched shoulders, defensive tucked arms, nervous tremble & anxious glances toward threat
+	var tremble := sin(_phase_time * 26.0) * 0.022
+	var glance := sin(_phase_time * 2.1) * 0.24 + _threat_look_yaw * 0.65
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.15 + tremble, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.16, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, tremble * 1.4, w)
+	_rotate_bone_armature("Neck", Vector3.UP, glance * 0.45, w)
+	_rotate_bone_armature("Head", Vector3.UP, glance * 0.55, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.08, w)
+	# Protective arms tucked close to chest / gripping raincoat hood straps
+	_aim_bone_to_dir("LeftArm", Vector3(0.20, -0.66 + tremble, 0.72).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.20, -0.66 - tremble, 0.72).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.48, 0.54 + tremble, 0.69).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.48, 0.54 - tremble, 0.69).normalized(), w)
+	_apply_finger_curl(0.68 * w)
+
+func _pose_fear_creep(w: float) -> void:
+	# Trembling defensive stealth crouch when predator is nearby
+	var tremble := sin(_phase_time * 22.0) * 0.018
+	var peek := _threat_look_yaw * 0.70 + sin(_phase_time * 1.7) * 0.16
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.18, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.16, w)
+	_rotate_bone_armature("Neck", Vector3.UP, peek * 0.45, w)
+	_rotate_bone_armature("Head", Vector3.UP, peek * 0.55, w)
+	# Right hand clutches raincoat chest/collar, left arm low ready to bolt
+	_aim_bone_to_dir("RightArm", Vector3(-0.18, -0.62 + tremble, 0.76).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.54, 0.48, 0.68).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.78, 0.58).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.22, -0.35, 0.90).normalized(), w)
+	_apply_finger_curl(0.58 * w)
+
+func _pose_fear_flinch(w: float, t: float) -> void:
+	# Sudden shock recoil (thunderclap, dog growl, crow alarm): arms fly up guarding face & hood!
+	var recoil := sin(clampf(t, 0.0, 1.0) * PI)
+	var jolt := pow(recoil, 0.65)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.16 * jolt, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.24 * jolt, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, -0.18 * jolt, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.24 * jolt, w)
+	_rotate_bone_armature("Head", Vector3.UP, _threat_look_yaw * 0.55 * jolt, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.32, 0.26, 0.90).normalized(), w * jolt)
+	_aim_bone_to_dir("RightArm", Vector3(-0.32, 0.30, 0.88).normalized(), w * jolt)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.62, 0.72, 0.30).normalized(), w * jolt)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.62, 0.74, 0.28).normalized(), w * jolt)
+	_apply_finger_curl(lerpf(0.15, 0.72, t) * w)
+
+func _pose_fear_flee(w: float) -> void:
+	# Terrified sprint: hunched forward with quick panicked glances back over shoulder toward pursuer!
+	var panic_cycle := sin(_phase_time * 2.4)
+	var look_back := clampf(panic_cycle, 0.0, 1.0) * 0.75
+	var look_sign := -1.0 if _threat_look_yaw < 0.0 else 1.0
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.22, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.16, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, look_back * 0.28 * look_sign, w)
+	_rotate_bone_armature("Neck", Vector3.UP, look_back * 0.45 * look_sign, w)
+	_rotate_bone_armature("Head", Vector3.UP, look_back * 0.55 * look_sign, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.16, w)
+
+func _pose_land_heavy(w: float, t: float) -> void:
+	# Deep impact squat steadying hands near wet cobbles after high drop
+	var squat := sin(clampf(t, 0.0, 1.0) * PI)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.38 * squat, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.26 * squat, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.18 * squat, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.10, -0.58, 0.80).normalized(), w * squat)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.05, -0.80, -0.58).normalized(), w * squat)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, -0.58, 0.80).normalized(), w * squat)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.05, -0.80, -0.58).normalized(), w * squat)
+	_aim_bone_to_dir("LeftArm", Vector3(0.28, -0.68, 0.66).normalized(), w * squat)
+	_aim_bone_to_dir("RightArm", Vector3(-0.28, -0.68, 0.66).normalized(), w * squat)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.12, -0.82, 0.55).normalized(), w * squat)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.12, -0.82, 0.55).normalized(), w * squat)
+
+func _pose_rain_shiver(w: float) -> void:
+	# Cold midnight monsoon shiver: gentle body tremble, right hand pulling hood collar tight
+	var shiver := sin(_phase_time * 18.0) * 0.016 * (0.5 + 0.5 * sin(_phase_time * 2.2))
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.08 + shiver, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.08, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.10, w)
+	_rotate_bone_armature("Head", Vector3.UP, sin(_phase_time * 0.9) * 0.14, w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.18, -0.56 + shiver, 0.80).normalized(), w * 0.85)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.52, 0.58, 0.62).normalized(), w * 0.85)
+	_aim_bone_to_dir("LeftArm", Vector3(0.14, -0.78 - shiver, 0.60).normalized(), w * 0.72)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.56, 0.22, 0.80).normalized(), w * 0.72)
+	_apply_finger_curl(0.52 * w)
 
 # =============================================================================
 # LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS

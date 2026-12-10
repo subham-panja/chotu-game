@@ -81,8 +81,8 @@ func _setup_giant_vfx() -> void:
 		_beam_cone_mat = ShaderMaterial.new()
 		_beam_cone_mat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 		_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.82, 0.42, 1.0))
-		_beam_cone_mat.set_shader_parameter("intensity", 0.48)
-		_beam_cone_mat.set_shader_parameter("dust_speed", 0.45)
+		_beam_cone_mat.set_shader_parameter("intensity", 0.22)
+		_beam_cone_mat.set_shader_parameter("dust_speed", 0.38)
 		cone.material_override = _beam_cone_mat
 		_beam_node.add_child(cone)
 
@@ -159,7 +159,7 @@ func _physics_process(delta: float) -> void:
 		if _beam_cone_mat:
 			var t := clampf(_caught_timer / exposure_kill_sec, 0.0, 1.0)
 			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, lerpf(0.75, 0.22, t), lerpf(0.36, 0.14, t), 1.0))
-			_beam_cone_mat.set_shader_parameter("intensity", lerpf(0.52, 0.85, t))
+			_beam_cone_mat.set_shader_parameter("intensity", lerpf(0.24, 0.42, t))
 		if _caught_timer >= exposure_kill_sec:
 			_caught_timer = 0.0
 			GullyEventBus.player_died.emit(&"giant_searchlight", global_position)
@@ -168,7 +168,7 @@ func _physics_process(delta: float) -> void:
 		_play_anim("walk" if absf(cos(_time * sweep_speed)) > 0.35 else "idle", 0.25, 0.52)
 		if _beam_cone_mat:
 			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.82, 0.42, 1.0))
-			_beam_cone_mat.set_shader_parameter("intensity", 0.48)
+			_beam_cone_mat.set_shader_parameter("intensity", 0.22)
 
 func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
 	if tag == &"decoy_clang":

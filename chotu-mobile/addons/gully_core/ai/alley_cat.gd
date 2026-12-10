@@ -74,9 +74,9 @@ func _setup_cat_vfx() -> void:
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "CatEyeGlint"
 	_eye_light.position = Vector3(0.42, 0.44, 0.0)
-	_eye_light.light_color = Color(0.76, 0.98, 0.34)
-	_eye_light.light_energy = 0.52
-	_eye_light.omni_range = 1.9
+	_eye_light.light_color = Color(0.84, 0.92, 0.44)
+	_eye_light.light_energy = 0.18
+	_eye_light.omni_range = 1.35
 	_visual.add_child(_eye_light)
 
 	_pounce_dust = GPUParticles3D.new()
@@ -133,8 +133,8 @@ func _physics_process(delta: float) -> void:
 		_pounce_timer += delta
 		_play_anim("attack", 0.08, 1.25)
 		if _eye_light:
-			_eye_light.light_color = Color(1.0, 0.42, 0.14)
-			_eye_light.light_energy = 1.45
+			_eye_light.light_color = Color(1.0, 0.46, 0.18)
+			_eye_light.light_energy = 0.58
 		if _visual:
 			_visual.position.y = lerpf(_visual.position.y, -0.14, clampf(delta * 10.0, 0.0, 1.0))
 		if _pounce_timer >= 0.55:
@@ -147,8 +147,8 @@ func _physics_process(delta: float) -> void:
 		_pounce_timer = maxf(0.0, _pounce_timer - delta * 2.0)
 		_play_anim("sneak", 0.16, 1.05)
 		if _eye_light:
-			_eye_light.light_color = Color(0.76, 0.98, 0.34)
-			_eye_light.light_energy = 0.58
+			_eye_light.light_color = Color(0.84, 0.92, 0.44)
+			_eye_light.light_energy = 0.22
 		if _visual:
 			_visual.position.y = lerpf(_visual.position.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 
@@ -177,7 +177,7 @@ func _process_ambient_prowl(player: ChotuController25D, freq: float, delta: floa
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, clampf(delta * 8.0, 0.0, 1.0))
 	_play_anim("run" if boost > 1.2 else "walk", 0.15, 1.15 if boost > 1.2 else 0.95)
 	if _eye_light:
-		_eye_light.light_energy = 0.55 + sin(_time * 3.1) * 0.15
+		_eye_light.light_energy = 0.18 + sin(_time * 3.1) * 0.05
 
 func reset_to_anchor() -> void:
 	_pounce_timer = 0.0

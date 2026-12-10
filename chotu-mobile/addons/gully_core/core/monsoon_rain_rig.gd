@@ -1,17 +1,18 @@
 class_name MonsoonRainRig
 extends Node3D
-## Camera-following Old Delhi Monsoon Weather & Atmospheric VFX Rig:
-## - 700 dense 3D slanted rain streaks (zero shadow casting for Forward Mobile)
-## - 3 parallax lightning-reactive rain sheets
-## - Cobble rain-splash spray mist particles along the ground plane
-## - Drifting low-lying monsoon fog bank & sky lightning backdrop flash
-## - Live footstep ripple & lightning-sheen broadcaster for all wet_walkway_water shaders
+## Photorealistic Old Delhi Monsoon Weather & Atmospheric VFX Rig:
+## - Razor-thin tapered 3D rain needles kept strictly in alley depth (NEVER large blobs near camera lens!)
+## - Soft circular micro-mist cobble raindrop splashes
+## - 3 hair-fine parallax monsoon drizzle curtains
+## - Subtle low-lying humid night mist & sky lightning flash
+## - Live footstep water-ripple & lightning-reflection broadcaster for all wet_surface_vfx shaders
 
 @export var target_path: NodePath
 
 var _target: Node3D
 var _rain_streaks: GPUParticles3D
 var _ground_splashes: GPUParticles3D
+var _rain_streak_mat: ShaderMaterial
 var _sheet_mats: Array[ShaderMaterial] = []
 var _mist_mats: Array[ShaderMaterial] = []
 var _sky_flash_mat: StandardMaterial3D
@@ -28,71 +29,86 @@ func _ready() -> void:
 	GullyEventBus.foot_ripple_requested.connect(_on_foot_ripple_requested)
 
 func _build_rain_particles() -> void:
+	# Kept strictly within alley Z = [-4.0 .. +0.8] so no drop ever gets huge near the camera at Z = +7.8!
 	_rain_streaks = GPUParticles3D.new()
 	_rain_streaks.name = "RainStreakParticles"
 	_rain_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rain_streaks.position = Vector3(0.0, 10.0, 0.4)
-	_rain_streaks.amount = 680
-	_rain_streaks.lifetime = 0.82
-	_rain_streaks.preprocess = 0.9
-	_rain_streaks.visibility_aabb = AABB(Vector3(-24, -15, -12), Vector3(48, 26, 24))
+	_rain_streaks.position = Vector3(0.0, 9.2, -1.6)
+	_rain_streaks.amount = 420
+	_rain_streaks.lifetime = 0.62
+	_rain_streaks.preprocess = 0.8
+	_rain_streaks.visibility_aabb = AABB(Vector3(-22, -13, -8), Vector3(44, 22, 16))
 
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(17.5, 1.8, 7.2)
-	pm.direction = Vector3(-0.20, -1.0, 0.0)
-	pm.spread = 3.2
-	pm.initial_velocity_min = 15.5
-	pm.initial_velocity_max = 20.5
-	pm.gravity = Vector3(0.0, -4.5, 0.0)
-	pm.scale_min = 0.75
-	pm.scale_max = 1.35
+	pm.emission_box_extents = Vector3(15.0, 1.4, 2.3)
+	pm.direction = Vector3(-0.14, -1.0, 0.0)
+	pm.spread = 2.0
+	pm.initial_velocity_min = 18.5
+	pm.initial_velocity_max = 24.0
+	pm.gravity = Vector3(0.0, -4.0, 0.0)
+	pm.scale_min = 0.55
+	pm.scale_max = 0.92
 	_rain_streaks.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.022, 0.68)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	mat.albedo_color = Color(0.66, 0.82, 0.98, 0.38)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	qm.material = mat
+	qm.size = Vector2(0.0085, 0.34)
+	if ResourceLoader.exists("res://game/assets/vfx/rain_drop_streak.gdshader"):
+		_rain_streak_mat = ShaderMaterial.new()
+		_rain_streak_mat.shader = load("res://game/assets/vfx/rain_drop_streak.gdshader")
+		_rain_streak_mat.set_shader_parameter("rain_tint", Color(0.68, 0.78, 0.90))
+		_rain_streak_mat.set_shader_parameter("alpha_scale", 0.32)
+		qm.material = _rain_streak_mat
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		mat.albedo_color = Color(0.66, 0.78, 0.90, 0.26)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.material = mat
 	_rain_streaks.draw_pass_1 = qm
 	add_child(_rain_streaks)
 
 func _build_ground_rain_splashes() -> void:
+	# Fine, soft circular micro-mist droplets popping off wet cobbles (no white squares!)
 	_ground_splashes = GPUParticles3D.new()
 	_ground_splashes.name = "RainGroundSplashParticles"
 	_ground_splashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ground_splashes.position = Vector3(0.0, 0.08, 0.0)
-	_ground_splashes.amount = 140
-	_ground_splashes.lifetime = 0.24
+	_ground_splashes.position = Vector3(0.0, 0.04, -0.2)
+	_ground_splashes.amount = 110
+	_ground_splashes.lifetime = 0.22
 	_ground_splashes.preprocess = 0.5
-	_ground_splashes.visibility_aabb = AABB(Vector3(-18, -3, -6), Vector3(36, 8, 12))
+	_ground_splashes.visibility_aabb = AABB(Vector3(-16, -2, -5), Vector3(32, 6, 10))
 
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(13.0, 0.04, 2.2)
+	pm.emission_box_extents = Vector3(12.0, 0.03, 1.8)
 	pm.direction = Vector3(0.0, 1.0, 0.0)
-	pm.spread = 48.0
-	pm.initial_velocity_min = 0.65
-	pm.initial_velocity_max = 1.65
-	pm.gravity = Vector3(0.0, -10.5, 0.0)
-	pm.scale_min = 0.02
-	pm.scale_max = 0.05
-	pm.color = Color(0.72, 0.86, 1.0, 0.62)
+	pm.spread = 46.0
+	pm.initial_velocity_min = 0.45
+	pm.initial_velocity_max = 1.15
+	pm.gravity = Vector3(0.0, -9.8, 0.0)
+	pm.scale_min = 0.45
+	pm.scale_max = 0.85
+	pm.color = Color(0.76, 0.86, 0.96, 0.55)
 	_ground_splashes.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.08, 0.08)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = Color(0.74, 0.88, 1.0, 0.52)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	qm.material = mat
+	qm.size = Vector2(0.036, 0.036)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sm.set_shader_parameter("tint_color", Color(0.74, 0.85, 0.96))
+		sm.set_shader_parameter("opacity", 0.42)
+		sm.set_shader_parameter("softness", 2.6)
+		qm.material = sm
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.albedo_color = Color(0.74, 0.86, 0.96, 0.36)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.material = mat
 	_ground_splashes.draw_pass_1 = qm
 	add_child(_ground_splashes)
 
@@ -100,10 +116,11 @@ func _build_rain_sheets() -> void:
 	if not ResourceLoader.exists("res://game/assets/vfx/monsoon_rain_sheet.gdshader"):
 		return
 	var shader := load("res://game/assets/vfx/monsoon_rain_sheet.gdshader")
+	# Subtle hair-fine drizzle curtains at safe alley depths (no close camera clipping)
 	var depths := [
-		{"z": 3.3, "opacity": 0.16, "density": 32.0, "speed": 5.2, "slant": -0.18},
-		{"z": -2.0, "opacity": 0.22, "density": 46.0, "speed": 4.4, "slant": -0.15},
-		{"z": -5.6, "opacity": 0.28, "density": 60.0, "speed": 3.6, "slant": -0.13},
+		{"z": 1.65, "opacity": 0.09, "density": 88.0, "speed": 6.2, "slant": -0.15},
+		{"z": -2.15, "opacity": 0.14, "density": 112.0, "speed": 5.2, "slant": -0.13},
+		{"z": -5.80, "opacity": 0.19, "density": 138.0, "speed": 4.2, "slant": -0.11},
 	]
 	for i in range(depths.size()):
 		var cfg: Dictionary = depths[i]
@@ -112,7 +129,7 @@ func _build_rain_sheets() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3(0.0, 4.6, float(cfg["z"]))
 		var qm := QuadMesh.new()
-		qm.size = Vector2(40.0, 19.0)
+		qm.size = Vector2(38.0, 18.0)
 		mi.mesh = qm
 		var sm := ShaderMaterial.new()
 		sm.shader = shader
@@ -129,8 +146,8 @@ func _build_drifting_alley_mist() -> void:
 		return
 	var shader := load("res://game/assets/vfx/monsoon_ground_mist.gdshader")
 	var mist_layers := [
-		{"y": 0.72, "z": -1.9, "w": 36.0, "h": 2.2, "opacity": 0.20, "speed": 0.10},
-		{"y": 1.45, "z": -4.6, "w": 42.0, "h": 3.4, "opacity": 0.24, "speed": -0.07},
+		{"y": 0.65, "z": -2.1, "w": 36.0, "h": 2.0, "opacity": 0.10, "speed": 0.07},
+		{"y": 1.35, "z": -5.0, "w": 42.0, "h": 3.2, "opacity": 0.13, "speed": -0.05},
 	]
 	for i in range(mist_layers.size()):
 		var cfg: Dictionary = mist_layers[i]
@@ -145,7 +162,7 @@ func _build_drifting_alley_mist() -> void:
 		sm.shader = shader
 		sm.set_shader_parameter("opacity", float(cfg["opacity"]))
 		sm.set_shader_parameter("drift_speed", float(cfg["speed"]))
-		sm.set_shader_parameter("mist_color", Color(0.24, 0.36, 0.52))
+		sm.set_shader_parameter("mist_color", Color(0.18, 0.26, 0.38))
 		mi.material_override = sm
 		add_child(mi)
 		_mist_mats.append(sm)
@@ -182,15 +199,17 @@ func _process(delta: float) -> void:
 		global_position.x = lerpf(global_position.x, _target.global_position.x, clampf(delta * 8.0, 0.0, 1.0))
 		global_position.y = lerpf(global_position.y, _target.global_position.y, clampf(delta * 4.0, 0.0, 1.0))
 
-	var flash := clampf(GullyChaosDirector.lightning_timer * 2.4, 0.0, 1.0)
+	var flash := clampf(GullyChaosDirector.lightning_timer * 2.2, 0.0, 1.0)
+	if _rain_streak_mat:
+		_rain_streak_mat.set_shader_parameter("lightning_flash", flash)
 	for sm in _sheet_mats:
 		sm.set_shader_parameter("lightning_flash", flash)
 	for mm in _mist_mats:
 		mm.set_shader_parameter("lightning_flash", flash)
 	if _sky_flash_mat:
-		_sky_flash_mat.albedo_color = Color(0.62, 0.80, 1.0, flash * 0.42)
+		_sky_flash_mat.albedo_color = Color(0.58, 0.74, 0.96, flash * 0.34)
 	if _rain_streaks:
-		_rain_streaks.amount_ratio = clampf(0.75 + flash * 0.25, 0.5, 1.0)
+		_rain_streaks.amount_ratio = clampf(0.80 + flash * 0.20, 0.6, 1.0)
 
 	# Drive dynamic footstep water ripples & lightning reflections on all wet cobble/puddle surfaces
 	_ripple_time = minf(_ripple_time + delta, 10.0)

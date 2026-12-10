@@ -55,7 +55,7 @@ func _build_3d_diorama() -> void:
 		{"roughness": 0.85}
 	)
 	GrayboxStageFactory.add_puddle(root, "MenuPuddle", 1.35, 0.0, 3.2)
-	GrayboxStageFactory.add_ground_mist_band(root, "MenuGroundMist", Vector3(1.5, 0.24, -0.4), Vector2(14.0, 4.6), 0.28)
+	GrayboxStageFactory.add_ground_mist_band(root, "MenuGroundMist", Vector3(1.5, 0.24, -0.4), Vector2(14.0, 4.6), 0.14)
 	GrayboxStageFactory.add_awning_rain_runoff(root, "MenuRickshawRunoff", Vector3(3.2, 2.0, -0.1), 2.2)
 
 	# Ambient perched crow watching from the rickshaw canopy
@@ -76,21 +76,21 @@ func _build_3d_diorama() -> void:
 					canim.loop_mode = Animation.LOOP_LINEAR
 				cap.play("idle")
 
-	# Prowling Old Delhi alley cat along the rear haveli cornice & roosting pigeons
+	# Grounded alley cat prowling along the wet rear cobble curb & roosting pigeons by the jute sacks
 	var menu_cat := AlleyCat.new()
 	menu_cat.name = "MenuAlleyCat"
-	menu_cat.position = Vector3(1.8, 2.95, -2.05)
-	menu_cat.patrol_span_x = 2.6
-	menu_cat.patrol_speed = 1.6
+	menu_cat.position = Vector3(1.6, 0.0, -1.78)
+	menu_cat.patrol_span_x = 1.8
+	menu_cat.patrol_speed = 1.35
 	menu_cat.ambient_prowl_only = true
 	root.add_child(menu_cat)
 
 	var menu_pigeons := PigeonFlock.new()
 	menu_pigeons.name = "MenuPigeons"
-	menu_pigeons.position = Vector3(0.4, 0.0, -1.65)
+	menu_pigeons.position = Vector3(0.45, 0.0, -1.45)
 	menu_pigeons.pigeon_count = 3
-	menu_pigeons.roost_y = 0.02
-	menu_pigeons.roost_span_x = 1.4
+	menu_pigeons.roost_y = 0.0
+	menu_pigeons.roost_span_x = 1.1
 	menu_pigeons.ambient_only = true
 	root.add_child(menu_pigeons)
 

@@ -10,18 +10,24 @@ const GLB_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb
 static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.036, 0.062, 0.112)
+	env.background_color = Color(0.028, 0.048, 0.088)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.14, 0.20, 0.30)
-	env.ambient_light_energy = 0.78
+	env.ambient_light_color = Color(0.11, 0.16, 0.25)
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 1.08
+	env.tonemap_white = 4.5
+	env.ssao_enabled = true
+	env.ssao_radius = 0.85
+	env.ssao_intensity = 1.65
+	env.ssao_power = 1.5
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.055, 0.088, 0.148)
-	env.fog_density = 0.015
+	env.fog_light_color = Color(0.045, 0.072, 0.125)
+	env.fog_density = 0.018
+	env.fog_aerial_perspective = 0.32
 	env.glow_enabled = true
-	env.glow_intensity = 0.72
-	env.glow_bloom = 0.22
+	env.glow_intensity = 0.52
+	env.glow_bloom = 0.12
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -30,9 +36,10 @@ static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
-	moon.light_color = Color(0.36, 0.49, 0.70)
-	moon.light_energy = 0.85
+	moon.light_color = Color(0.36, 0.50, 0.72)
+	moon.light_energy = 0.76
 	moon.shadow_enabled = true
+	moon.shadow_blur = 1.8
 	moon.rotation_degrees = Vector3(-40.0, -26.0, 0.0)
 	root.add_child(moon)
 
@@ -115,8 +122,8 @@ static func add_warm_lantern(
 			var sm := ShaderMaterial.new()
 			sm.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 			sm.set_shader_parameter("shaft_color", Color(color.r, color.g, color.b, 1.0))
-			sm.set_shader_parameter("intensity", clampf(energy * 0.14, 0.18, 0.42))
-			sm.set_shader_parameter("dust_speed", 0.36)
+			sm.set_shader_parameter("intensity", clampf(energy * 0.045, 0.07, 0.14))
+			sm.set_shader_parameter("dust_speed", 0.28)
 			cone_mesh.material_override = sm
 			holder.add_child(cone_mesh)
 
@@ -124,31 +131,40 @@ static func add_warm_lantern(
 			var moths := GPUParticles3D.new()
 			moths.name = "VFX_LanternMoths"
 			moths.position = Vector3(0.0, -0.18, 0.0)
-			moths.amount = 8
-			moths.lifetime = 1.6
+			moths.amount = 7
+			moths.lifetime = 1.7
 			moths.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var m_pm := ParticleProcessMaterial.new()
 			m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-			m_pm.emission_sphere_radius = 0.55
+			m_pm.emission_sphere_radius = 0.52
 			m_pm.direction = Vector3(0.0, 0.3, 0.0)
 			m_pm.spread = 180.0
-			m_pm.initial_velocity_min = 0.18
-			m_pm.initial_velocity_max = 0.55
-			m_pm.gravity = Vector3(0.0, 0.05, 0.0)
+			m_pm.initial_velocity_min = 0.16
+			m_pm.initial_velocity_max = 0.48
+			m_pm.gravity = Vector3(0.0, 0.04, 0.0)
 			m_pm.orbit_velocity_min = 0.35
-			m_pm.orbit_velocity_max = 0.95
-			m_pm.scale_min = 0.025
-			m_pm.scale_max = 0.05
+			m_pm.orbit_velocity_max = 0.90
+			m_pm.scale_min = 0.65
+			m_pm.scale_max = 1.15
 			m_pm.color = Color(color.r, color.g, color.b, 0.82)
 			moths.process_material = m_pm
 			var m_qm := QuadMesh.new()
-			m_qm.size = Vector2(0.05, 0.05)
-			var m_mat := StandardMaterial3D.new()
-			m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			m_mat.albedo_color = Color(1.0, 0.88, 0.62, 0.85)
-			m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m_qm.material = m_mat
+			m_qm.size = Vector2(0.028, 0.028)
+			if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+				var m_sh := ShaderMaterial.new()
+				m_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+				m_sh.set_shader_parameter("tint_color", Vector3(color.r, color.g, color.b))
+				m_sh.set_shader_parameter("opacity", 0.72)
+				m_sh.set_shader_parameter("softness", 2.2)
+				m_sh.set_shader_parameter("hot_core", 0.45)
+				m_qm.material = m_sh
+			else:
+				var m_mat := StandardMaterial3D.new()
+				m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+				m_mat.albedo_color = Color(1.0, 0.88, 0.62, 0.78)
+				m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m_qm.material = m_mat
 			moths.draw_pass_1 = m_qm
 			holder.add_child(moths)
 
@@ -421,8 +437,8 @@ static func add_haveli_beacon_landmark(
 		var rmat := ShaderMaterial.new()
 		rmat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 		rmat.set_shader_parameter("shaft_color", Color(1.0, 0.72, 0.30, 1.0))
-		rmat.set_shader_parameter("intensity", 0.44)
-		rmat.set_shader_parameter("dust_speed", 0.48)
+		rmat.set_shader_parameter("intensity", 0.20)
+		rmat.set_shader_parameter("dust_speed", 0.36)
 		ray.material_override = rmat
 		holder.add_child(ray)
 
@@ -691,18 +707,27 @@ static func add_inspectable_clue(
 	m_pm.initial_velocity_min = 0.18
 	m_pm.initial_velocity_max = 0.45
 	m_pm.gravity = Vector3(0.0, 0.06, 0.0)
-	m_pm.scale_min = 0.025
-	m_pm.scale_max = 0.055
-	m_pm.color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.78)
+	m_pm.scale_min = 0.65
+	m_pm.scale_max = 1.15
+	m_pm.color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
 	motes.process_material = m_pm
 	var m_qm := QuadMesh.new()
-	m_qm.size = Vector2(0.06, 0.06)
-	var m_mat := StandardMaterial3D.new()
-	m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m_mat.albedo_color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.80)
-	m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m_qm.material = m_mat
+	m_qm.size = Vector2(0.036, 0.036)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var m_sh := ShaderMaterial.new()
+		m_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		m_sh.set_shader_parameter("tint_color", Vector3(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b))
+		m_sh.set_shader_parameter("opacity", 0.72)
+		m_sh.set_shader_parameter("softness", 2.4)
+		m_sh.set_shader_parameter("hot_core", 0.50)
+		m_qm.material = m_sh
+	else:
+		var m_mat := StandardMaterial3D.new()
+		m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m_mat.albedo_color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
+		m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m_qm.material = m_mat
 	motes.draw_pass_1 = m_qm
 	prop.add_child(motes)
 
@@ -938,18 +963,27 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 	f_pm.initial_velocity_min = 0.6
 	f_pm.initial_velocity_max = 1.65
 	f_pm.gravity = Vector3(0.0, -4.5, 0.0)
-	f_pm.scale_min = 0.04
-	f_pm.scale_max = 0.11
-	f_pm.color = Color(0.76, 0.88, 0.96, 0.62)
+	f_pm.scale_min = 0.65
+	f_pm.scale_max = 1.25
+	f_pm.color = Color(0.76, 0.86, 0.94, 0.56)
 	foam.process_material = f_pm
 	var f_qm := QuadMesh.new()
-	f_qm.size = Vector2(0.11, 0.11)
-	var f_mat := StandardMaterial3D.new()
-	f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	f_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	f_mat.albedo_color = Color(0.80, 0.90, 0.98, 0.65)
-	f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	f_qm.material = f_mat
+	f_qm.size = Vector2(0.065, 0.065)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var f_sh := ShaderMaterial.new()
+		f_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		f_sh.set_shader_parameter("tint_color", Vector3(0.76, 0.86, 0.94))
+		f_sh.set_shader_parameter("opacity", 0.56)
+		f_sh.set_shader_parameter("softness", 2.8)
+		f_sh.set_shader_parameter("hot_core", 0.15)
+		f_qm.material = f_sh
+	else:
+		var f_mat := StandardMaterial3D.new()
+		f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		f_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		f_mat.albedo_color = Color(0.80, 0.90, 0.98, 0.55)
+		f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		f_qm.material = f_mat
 	foam.draw_pass_1 = f_qm
 	pit.add_child(foam)
 
@@ -1183,8 +1217,8 @@ static func add_ground_mist_band(
 	node_name: String,
 	pos: Vector3,
 	size_xz: Vector2 = Vector2(22.0, 5.2),
-	density: float = 0.24,
-	tint: Color = Color(0.46, 0.60, 0.78, 1.0)
+	density: float = 0.15,
+	tint: Color = Color(0.42, 0.55, 0.72, 1.0)
 ) -> MeshInstance3D:
 	var mist := MeshInstance3D.new()
 	mist.name = node_name
@@ -1197,7 +1231,7 @@ static func add_ground_mist_band(
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://game/assets/vfx/monsoon_ground_mist.gdshader")
 		sm.set_shader_parameter("mist_color", tint)
-		sm.set_shader_parameter("opacity", density)
+		sm.set_shader_parameter("opacity", minf(density, 0.17))
 		mist.material_override = sm
 		mist.add_to_group("wet_surface_vfx")
 	parent.add_child(mist)
@@ -1207,31 +1241,39 @@ static func add_awning_rain_runoff(parent: Node3D, node_name: String, pos: Vecto
 	var runoff := GPUParticles3D.new()
 	runoff.name = node_name
 	runoff.position = pos
-	runoff.amount = clampi(int(span_x * 9.0), 18, 56)
-	runoff.lifetime = 0.62
+	runoff.amount = clampi(int(span_x * 8.0), 16, 48)
+	runoff.lifetime = 0.56
 	runoff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(span_x * 0.5, 0.04, 0.06)
-	pm.direction = Vector3(-0.08, -1.0, 0.14)
-	pm.spread = 8.0
-	pm.initial_velocity_min = 3.2
-	pm.initial_velocity_max = 5.4
+	pm.emission_box_extents = Vector3(span_x * 0.5, 0.03, 0.05)
+	pm.direction = Vector3(-0.06, -1.0, 0.10)
+	pm.spread = 5.0
+	pm.initial_velocity_min = 3.4
+	pm.initial_velocity_max = 5.6
 	pm.gravity = Vector3(0.0, -9.8, 0.0)
 	pm.scale_min = 0.55
-	pm.scale_max = 1.0
-	pm.color = Color(0.76, 0.88, 0.98, 0.66)
+	pm.scale_max = 0.92
+	pm.color = Color(0.70, 0.82, 0.94, 0.52)
 	runoff.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.022, 0.34)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	mat.albedo_color = Color(0.76, 0.88, 1.0, 0.65)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.material = mat
+	qm.size = Vector2(0.0085, 0.24)
+	if ResourceLoader.exists("res://game/assets/vfx/rain_drop_streak.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/rain_drop_streak.gdshader")
+		sh.set_shader_parameter("rain_tint", Vector3(0.70, 0.80, 0.92))
+		sh.set_shader_parameter("alpha_scale", 0.34)
+		sh.set_shader_parameter("lightning_flash", 0.0)
+		qm.material = sh
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		mat.albedo_color = Color(0.76, 0.88, 1.0, 0.45)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.material = mat
 	runoff.draw_pass_1 = qm
 	parent.add_child(runoff)
 	return runoff
@@ -1241,30 +1283,39 @@ static func add_meter_spark_vfx(parent: Node3D, node_name: String, pos: Vector3)
 	sparks.name = node_name
 	sparks.position = pos
 	sparks.amount = 14
-	sparks.lifetime = 0.42
-	sparks.explosiveness = 0.72
+	sparks.lifetime = 0.38
+	sparks.explosiveness = 0.76
 	sparks.randomness = 0.65
 	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.0, 0.25, 1.0)
-	pm.spread = 68.0
+	pm.spread = 65.0
 	pm.initial_velocity_min = 1.8
-	pm.initial_velocity_max = 4.5
+	pm.initial_velocity_max = 4.4
 	pm.gravity = Vector3(0.0, -10.5, 0.0)
-	pm.scale_min = 0.025
-	pm.scale_max = 0.06
-	pm.color = Color(0.72, 0.90, 1.0, 0.96)
+	pm.scale_min = 0.55
+	pm.scale_max = 1.15
+	pm.color = Color(0.78, 0.92, 1.0, 0.96)
 	sparks.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.06, 0.06)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = Color(0.78, 0.92, 1.0, 0.95)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.material = mat
+	qm.size = Vector2(0.036, 0.036)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sh.set_shader_parameter("tint_color", Vector3(0.76, 0.92, 1.0))
+		sh.set_shader_parameter("opacity", 0.92)
+		sh.set_shader_parameter("softness", 2.0)
+		sh.set_shader_parameter("hot_core", 0.85)
+		qm.material = sh
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.albedo_color = Color(0.78, 0.92, 1.0, 0.92)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.material = mat
 	sparks.draw_pass_1 = qm
 	parent.add_child(sparks)
 	return sparks
