@@ -468,15 +468,16 @@ static func add_inspectable_clue(
 	var prop := InspectableClueProp.new()
 	prop.name = node_name
 	prop.position = pos
+	prop.clue_id = String(opts.get("clue_id", node_name))
 	prop.interact_label = label
 	prop.inspected_label = String(opts.get("inspected_label", label))
-	prop.story_whisper = whisper_text
+	prop.whisper_text = whisper_text
 	prop.whisper_duration = float(opts.get("whisper_duration", 4.6))
-	prop.sfx_id = String(opts.get("sfx_id", ""))
-	prop.emits_noise = bool(opts.get("emits_noise", false))
-	prop.noise_intensity = float(opts.get("noise_intensity", 0.45))
+	prop.interact_sfx_id = String(opts.get("sfx_id", "sfx_ui_menu_select_oneshot"))
+	var emits_noise := bool(opts.get("emits_noise", false))
+	prop.noise_on_interact = float(opts.get("noise_intensity", 0.45)) if emits_noise else 0.0
 	prop.noise_radius = float(opts.get("noise_radius", 10.0))
-	prop.one_shot = bool(opts.get("one_shot", false))
+	prop.one_shot_pulse_light = not bool(opts.get("one_shot", false))
 	prop.highlight_color = opts.get("highlight_color", Color(1.0, 0.68, 0.28)) as Color
 	prop.highlight_energy = float(opts.get("highlight_energy", 0.9))
 
