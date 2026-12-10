@@ -130,7 +130,7 @@ var _anim_player: AnimationPlayer
 var _proc_anim: ChotuProceduralAnimator
 var _rim_light: OmniLight3D
 
-var _stand_ceiling_ray: RayCast3D
+var _stand_ceiling_cast: ShapeCast3D
 var _ledge_chest_ray: RayCast3D
 var _ledge_head_ray: RayCast3D
 var _ledge_surface_ray: RayCast3D
@@ -151,8 +151,12 @@ func _ready() -> void:
 	collision_layer = 1 << 1 # Layer 2: Player
 	collision_mask = (1 << 0) | (1 << 3) # World + Interactable
 	floor_max_angle = deg_to_rad(52.0)
-	floor_snap_length = 0.24
-	safe_margin = 0.006
+	floor_stop_on_slope = true
+	floor_constant_speed = true
+	floor_block_on_wall = true
+	floor_snap_length = 0.18
+	safe_margin = 0.012
+	max_slides = 6
 
 	_collision_shape = get_node_or_null("CollisionShape3D")
 	if _collision_shape and _collision_shape.shape is CapsuleShape3D:
@@ -183,32 +187,40 @@ func _ready() -> void:
 	GullyEventBus.movement_mode_changed.emit(false, "")
 
 func _setup_raycasts() -> void:
-	_stand_ceiling_ray = RayCast3D.new()
-	_stand_ceiling_ray.target_position = Vector3(0.0, 0.42, 0.0)
-	_stand_ceiling_ray.position = Vector3(0.0, 0.28, 0.0)
-	_stand_ceiling_ray.collision_mask = 1 << 0
-	add_child(_stand_ceiling_ray)
+	# Wide full-capsule-radius ShapeCast3D so Chotu cannot stand up with his back shoulder clipping into a crawlspace lip
+	_stand_ceiling_cast = ShapeCast3D.new()
+	_stand_ceiling_cast.name = "StandCeilingShapeCast"
+	var cyl := CylinderShape3D.new()
+	cyl.radius = CAPSULE_RADIUS * 0.96
+	cyl.height = 0.08
+	_stand_ceiling_cast.shape = cyl
+	_stand_ceiling_cast.position = Vector3(0.0, 0.24, 0.0)
+	_stand_ceiling_cast.target_position = Vector3(0.0, 0.44, 0.0)
+	_stand_ceiling_cast.collision_mask = (1 << 0) | (1 << 3)
+	_stand_ceiling_cast.exclude_parent = true
+	add_child(_stand_ceiling_cast)
 
+	# Calibrated for tiny 0.64m Chotu (chest at 0.42m, head clearance at 0.90m, surface probe down from 0.98m)
 	_ledge_chest_ray = RayCast3D.new()
-	_ledge_chest_ray.position = Vector3(0.0, 0.46, 0.0)
-	_ledge_chest_ray.target_position = Vector3(0.42, 0.0, 0.0)
+	_ledge_chest_ray.position = Vector3(0.0, 0.42, 0.0)
+	_ledge_chest_ray.target_position = Vector3(0.38, 0.0, 0.0)
 	_ledge_chest_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_chest_ray)
 
 	_ledge_head_ray = RayCast3D.new()
-	_ledge_head_ray.position = Vector3(0.0, 1.06, 0.0)
-	_ledge_head_ray.target_position = Vector3(0.54, 0.0, 0.0)
+	_ledge_head_ray.position = Vector3(0.0, 0.90, 0.0)
+	_ledge_head_ray.target_position = Vector3(0.48, 0.0, 0.0)
 	_ledge_head_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_head_ray)
 
 	_ledge_surface_ray = RayCast3D.new()
-	_ledge_surface_ray.position = Vector3(0.50, 1.24, 0.0)
-	_ledge_surface_ray.target_position = Vector3(0.0, -1.04, 0.0)
+	_ledge_surface_ray.position = Vector3(0.42, 0.98, 0.0)
+	_ledge_surface_ray.target_position = Vector3(0.0, -0.80, 0.0)
 	_ledge_surface_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_surface_ray)
 
 	_edge_drop_ray = RayCast3D.new()
-	_edge_drop_ray.position = Vector3(0.32, 0.24, 0.0)
+	_edge_drop_ray.position = Vector3(0.30, 0.24, 0.0)
 	_edge_drop_ray.target_position = Vector3(0.0, -1.15, 0.0)
 	_edge_drop_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_edge_drop_ray)
@@ -589,11 +601,11 @@ func _update_ledge_ray_directions() -> void:
 	var dir := facing_dir.normalized()
 	if dir.length_squared() < 0.01:
 		dir = Vector3(float(facing_sign), 0.0, 0.0)
-	_ledge_chest_ray.target_position = dir * 0.42
-	_ledge_head_ray.target_position = dir * 0.54
-	_ledge_surface_ray.position = Vector3(dir.x * 0.50, 1.24, dir.z * 0.50)
+	_ledge_chest_ray.target_position = dir * 0.38
+	_ledge_head_ray.target_position = dir * 0.48
+	_ledge_surface_ray.position = Vector3(dir.x * 0.42, 0.98, dir.z * 0.42)
 	if _edge_drop_ray:
-		_edge_drop_ray.position = Vector3(dir.x * 0.32, 0.24, dir.z * 0.32)
+		_edge_drop_ray.position = Vector3(dir.x * 0.30, 0.24, dir.z * 0.30)
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
@@ -654,10 +666,12 @@ func _physics_process(delta: float) -> void:
 			_target_visual_yaw = 0.0 if facing_sign > 0 else PI
 			_update_ledge_ray_directions()
 
-	# Crouch & ceiling check (cannot crouch while holding an object or grabbing a heavy crate)
+	# Crouch & full-width ceiling check (cannot crouch while holding an object or grabbing a heavy crate)
 	var want_crouch := (Input.is_action_pressed("crouch") and _carried_prop == null and _grabbed_prop == null) or is_in_crawlspace
-	if not want_crouch and is_crouching and _stand_ceiling_ray.is_colliding():
-		want_crouch = true
+	if not want_crouch and is_crouching and _stand_ceiling_cast:
+		_stand_ceiling_cast.force_shapecast_update()
+		if _stand_ceiling_cast.is_colliding():
+			want_crouch = true
 	if want_crouch != is_crouching:
 		is_crouching = want_crouch
 		_apply_crouch_capsule(is_crouching)
@@ -724,9 +738,24 @@ func _physics_process(delta: float) -> void:
 		else:
 			_pull_sustain_timer = maxf(0.0, _pull_sustain_timer - delta * 1.5)
 
-		# Move Chotu and swept crate cleanly in lockstep at exact physical hand contact distance
+		# Move Chotu and swept crate cleanly in lockstep at exact physical hand contact distance.
+		# When pulling away from the crate, also sweep Chotu's own body backward so he never clips into a wall behind him!
 		var drag_spd := GRAB_MOVE_SPEED * (1.08 if _drag_from_back else 1.0)
-		var crate_dx := _grabbed_prop.apply_push_pull(input_x * drag_spd, delta)
+		var eff_speed_x := input_x * drag_spd
+		if toward_crate < -0.08 and absf(eff_speed_x) > 0.001:
+			var desired_pull_dx := eff_speed_x * delta
+			var player_sweep_xf := global_transform.translated(Vector3(0.0, 0.04, 0.0))
+			if test_move(player_sweep_xf, Vector3(desired_pull_dx, 0.0, 0.0)):
+				var lo := 0.0
+				var hi := 1.0
+				for _step in range(6):
+					var mid := (lo + hi) * 0.5
+					if test_move(player_sweep_xf, Vector3(desired_pull_dx * mid, 0.0, 0.0)):
+						hi = mid
+					else:
+						lo = mid
+				eff_speed_x = (desired_pull_dx * lo) / maxf(delta, 0.001)
+		var crate_dx := _grabbed_prop.apply_push_pull(eff_speed_x, delta)
 		var contact_dist := _grabbed_prop.get_half_width() + CAPSULE_RADIUS + 0.04
 		var ideal_chotu_x := _grabbed_prop.global_position.x - float(_drag_crate_side) * contact_dist
 		var align_vel_x := clampf((ideal_chotu_x - global_position.x) * 14.0, -3.0, 3.0)
@@ -941,7 +970,7 @@ func _process_carry_transition(delta: float) -> void:
 				var down_y := lerpf(_carried_prop.hold_offset_local.y, 0.14, minf(t * 1.4, 1.0))
 				_carried_prop.global_position = global_position + fwd * (_carried_prop.hold_offset_local.x + 0.10) + Vector3(0.0, down_y, 0.0)
 				if t >= 0.55:
-					var drop_pos := global_position + fwd * 0.42 + Vector3(0.0, 0.16, 0.0)
+					var drop_pos := _safe_forward_point(fwd, 0.42, 0.16)
 					_carried_prop.release_carry(drop_pos, Vector3.ZERO)
 					_carried_prop = null
 					_trigger_particle(_vfx_grab_dust)
@@ -969,7 +998,7 @@ func _process_carry_transition(delta: float) -> void:
 				var fwd := facing_dir.normalized()
 				if fwd.length_squared() < 0.01:
 					fwd = Vector3(float(facing_sign), 0.0, 0.0)
-				var release_pos := global_position + fwd * 0.42 + Vector3(0.0, 0.42, 0.0)
+				var release_pos := _safe_forward_point(fwd, 0.42, 0.42)
 				var impulse := fwd * THROW_SPEED_HORIZ + Vector3(0.0, THROW_SPEED_UP, 0.0)
 				_carried_prop.release_carry(release_pos, impulse)
 				_carried_prop = null
@@ -980,6 +1009,24 @@ func _process_carry_transition(delta: float) -> void:
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 
 	_update_secondary_motion(delta, 0.0, 0.0, 0.0)
+
+func _safe_forward_point(fwd: Vector3, dist: float, y_offset: float) -> Vector3:
+	var origin := global_position + Vector3(0.0, y_offset, 0.0)
+	var dir := Vector3(fwd.x, 0.0, fwd.z)
+	if dir.length_squared() < 0.001:
+		dir = Vector3(float(facing_sign), 0.0, 0.0)
+	else:
+		dir = dir.normalized()
+	var world := get_world_3d()
+	if world != null and world.direct_space_state != null:
+		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * (dist + 0.16), 1 << 0)
+		q.exclude = [get_rid()]
+		var hit := world.direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var hit_pos: Vector3 = hit["position"]
+			var safe_d := maxf(0.14, origin.distance_to(hit_pos) - 0.18)
+			return origin + dir * minf(dist, safe_d)
+	return origin + dir * dist
 
 func _handle_interactions() -> void:
 	_is_turning_valve = false
@@ -1028,17 +1075,21 @@ func _handle_interactions() -> void:
 	if Input.is_action_pressed("interact"):
 		if _grabbed_prop == null and nearest != null:
 			if nearest is InteractableProp and not is_crouching:
-				_grabbed_prop = nearest as InteractableProp
-				_grabbed_prop.begin_grab(self)
-				_drag_crate_side = 1 if (_grabbed_prop.global_position.x >= global_position.x) else -1
-				# If Chotu is already facing AWAY from the crate, start immediately in Drag-From-Back mode!
-				_drag_from_back = (facing_sign == -_drag_crate_side)
-				_pull_sustain_timer = 0.0
-				facing_sign = (-_drag_crate_side) if _drag_from_back else _drag_crate_side
-				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
-				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
-				_grab_offset_x = global_position.x - _grabbed_prop.global_position.x
-				_trigger_particle(_vfx_grab_dust)
+				var prop := nearest as InteractableProp
+				# Only grab from the side of the crate, never while standing on top of it!
+				var crate_top_guard := prop.global_position.y + prop.get_half_height() - 0.14
+				if global_position.y < crate_top_guard and absf(global_position.z - prop.global_position.z) < 0.75:
+					_grabbed_prop = prop
+					_grabbed_prop.begin_grab(self)
+					_drag_crate_side = 1 if (_grabbed_prop.global_position.x >= global_position.x) else -1
+					# If Chotu is already facing AWAY from the crate, start immediately in Drag-From-Back mode!
+					_drag_from_back = (facing_sign == -_drag_crate_side)
+					_pull_sustain_timer = 0.0
+					facing_sign = (-_drag_crate_side) if _drag_from_back else _drag_crate_side
+					facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+					_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+					_grab_offset_x = global_position.x - _grabbed_prop.global_position.x
+					_trigger_particle(_vfx_grab_dust)
 			elif nearest is ClimbableCable:
 				is_climbing = true
 				_active_cable = nearest as ClimbableCable
@@ -1079,18 +1130,28 @@ func _check_ledge_grab(move_mag: float) -> void:
 		return
 	if _ledge_chest_ray.is_colliding() and not _ledge_head_ray.is_colliding():
 		_ledge_surface_ray.force_raycast_update()
+		if not _ledge_surface_ray.is_colliding():
+			return
+		# Only hoist onto walkable top surfaces, never steep vertical faces
+		if _ledge_surface_ray.get_collision_normal().y < 0.72:
+			return
 		var dir := facing_dir.normalized()
 		if dir.length_squared() < 0.01:
 			dir = Vector3(float(facing_sign), 0.0, 0.0)
-		var top_y := global_position.y + 0.68
-		if _ledge_surface_ray.is_colliding():
-			top_y = _ledge_surface_ray.get_collision_point().y + 0.03
+		var top_y := _ledge_surface_ray.get_collision_point().y + 0.03
+		var ledge_dy := top_y - global_position.y
+		if ledge_dy < 0.22 or ledge_dy > 0.92:
+			return
+		var candidate_top := Vector3(global_position.x + dir.x * 0.44, top_y, global_position.z + dir.z * 0.44)
+		# Verify standing headroom at destination so Chotu never hoists into solid geometry
+		if test_move(Transform3D(Basis.IDENTITY, candidate_top), Vector3(0.0, 0.02, 0.0)):
+			return
 		is_hoisting_ledge = true
 		_ledge_phase = LedgePhase.HANG
 		_ledge_timer = 0.0
 		_ledge_start_pos = global_position
-		_ledge_hang_pos = Vector3(global_position.x + dir.x * 0.12, top_y - 0.58, global_position.z + dir.z * 0.12)
-		_ledge_top_pos = Vector3(global_position.x + dir.x * 0.50, top_y, global_position.z + dir.z * 0.50)
+		_ledge_hang_pos = Vector3(global_position.x + dir.x * 0.10, top_y - 0.56, global_position.z + dir.z * 0.10)
+		_ledge_top_pos = candidate_top
 		velocity = Vector3.ZERO
 		GullyAudioManager.play_sfx("sfx_chotu_ledge_grab_hoist", global_position, true, 10.0)
 		GullyEventBus.noise_emitted.emit(global_position, 0.25, 8.0, &"ledge_hoist")

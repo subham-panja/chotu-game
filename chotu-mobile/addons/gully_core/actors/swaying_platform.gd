@@ -11,8 +11,9 @@ var _time: float = 0.0
 
 func _ready() -> void:
 	_origin = global_position
+	sync_to_physics = true
 	collision_layer = 1 << 0
-	collision_mask = 1 << 1
+	collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 
 func _physics_process(delta: float) -> void:
 	_time += delta

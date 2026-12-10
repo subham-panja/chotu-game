@@ -12,12 +12,18 @@ var _is_grabbed: bool = false
 var _scrape_particles: GPUParticles3D
 var _scrape_timer: float = 0.0
 var _half_width: float = 0.56
+var _half_height: float = 0.56
+var _fall_vy: float = 0.0
 
 func _ready() -> void:
 	add_to_group("resettable_prop")
 	_initial_transform = global_transform
 	collision_layer = 1 << 3 # Layer 4: Interactable
 	collision_mask = (1 << 0) | (1 << 1) | (1 << 3)
+	# Kinematic freeze keeps the crate 100% rock-steady when Chotu stands or jumps on it,
+	# while swept test_move handles walls, other crates, and falling off ledges cleanly in Jolt.
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
 	axis_lock_linear_z = true
 	axis_lock_angular_x = true
 	axis_lock_angular_y = true
@@ -28,7 +34,9 @@ func _ready() -> void:
 		if child is CollisionShape3D:
 			var cs := child as CollisionShape3D
 			if cs.shape is BoxShape3D:
-				_half_width = (cs.shape as BoxShape3D).size.x * 0.5
+				var bs := cs.shape as BoxShape3D
+				_half_width = bs.size.x * 0.5
+				_half_height = bs.size.y * 0.5
 				break
 
 	var detector := Area3D.new()
@@ -37,7 +45,7 @@ func _ready() -> void:
 	detector.collision_mask = 1 << 1
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(_half_width * 2.0 + 0.72, 1.32, 1.55)
+	box.size = Vector3(_half_width * 2.0 + 0.72, _half_height * 2.0 + 0.20, 1.55)
 	col.shape = box
 	detector.add_child(col)
 	add_child(detector)
@@ -50,7 +58,7 @@ func _setup_scrape_vfx() -> void:
 	_scrape_particles = GPUParticles3D.new()
 	_scrape_particles.name = "VFX_PropDragWake"
 	_scrape_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_scrape_particles.position = Vector3(0.0, -0.48, 0.0)
+	_scrape_particles.position = Vector3(0.0, -_half_height + 0.08, 0.0)
 	_scrape_particles.amount = 18
 	_scrape_particles.lifetime = 0.45
 	_scrape_particles.emitting = false
@@ -85,10 +93,30 @@ func _setup_scrape_vfx() -> void:
 	_scrape_particles.draw_pass_1 = qm
 	add_child(_scrape_particles)
 
-func _physics_process(_delta: float) -> void:
-	# Prevent crate from sliding when Chotu jumps on top of it while ungrabbed
+func _physics_process(delta: float) -> void:
+	# Swept downward gravity settling so crates rest solid on floors yet still fall if pushed off a ledge
+	var saved_mask := collision_mask
+	collision_mask = (1 << 0) | (1 << 3)
+	var step_down := maxf(_fall_vy * delta, 0.025)
+	if not test_move(global_transform, Vector3(0.0, -step_down, 0.0)):
+		_fall_vy = minf(_fall_vy + 24.0 * delta, 18.0)
+		global_position.y -= _fall_vy * delta
+	elif _fall_vy > 0.01:
+		var lo := 0.0
+		var hi := 1.0
+		for _step in range(6):
+			var mid := (lo + hi) * 0.5
+			if test_move(global_transform, Vector3(0.0, -step_down * mid, 0.0)):
+				hi = mid
+			else:
+				lo = mid
+		global_position.y -= step_down * lo
+		_fall_vy = 0.0
+	else:
+		_fall_vy = 0.0
+	collision_mask = saved_mask
+
 	if not _is_grabbed:
-		linear_velocity.x = 0.0
 		global_position.x = clampf(global_position.x, min_x_limit, max_x_limit)
 
 func get_interact_label() -> String:
@@ -97,13 +125,14 @@ func get_interact_label() -> String:
 func get_half_width() -> float:
 	return _half_width
 
+func get_half_height() -> float:
+	return _half_height
+
 func begin_grab(_player: Node) -> void:
 	_is_grabbed = true
-	sleeping = false
 
 func end_grab() -> void:
 	_is_grabbed = false
-	linear_velocity.x = 0.0
 	if _scrape_particles:
 		_scrape_particles.emitting = false
 
@@ -118,16 +147,17 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 			_scrape_particles.emitting = false
 		return 0.0
 
-	# Sweep against world/other solid props (temporarily ignoring player mask bit so Chotu doesn't block own pull)
+	# Sweep against world/other solid props with +0.03m floor clearance so cobble seams never block movement
 	var saved_mask := collision_mask
 	collision_mask = (1 << 0) | (1 << 3)
+	var sweep_xf := global_transform.translated(Vector3(0.0, 0.03, 0.0))
 	var allowed_dx := desired_dx
-	if test_move(global_transform, Vector3(desired_dx, 0.0, 0.0)):
+	if test_move(sweep_xf, Vector3(desired_dx, 0.0, 0.0)):
 		var lo := 0.0
 		var hi := 1.0
 		for _step in range(6):
 			var mid := (lo + hi) * 0.5
-			if test_move(global_transform, Vector3(desired_dx * mid, 0.0, 0.0)):
+			if test_move(sweep_xf, Vector3(desired_dx * mid, 0.0, 0.0)):
 				hi = mid
 			else:
 				lo = mid
@@ -136,7 +166,6 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 
 	global_position.x = clampf(prev_x + allowed_dx, min_x_limit, max_x_limit)
 	var dx := global_position.x - prev_x
-	linear_velocity.x = 0.0
 	var moved := absf(dx) > 0.0012
 	if _scrape_particles:
 		_scrape_particles.emitting = moved
@@ -145,13 +174,13 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 		if _scrape_timer >= 0.35:
 			_scrape_timer = 0.0
 			GullyEventBus.camera_trauma_requested.emit(0.035, global_position)
-			GullyEventBus.foot_ripple_requested.emit(Vector3(global_position.x, global_position.y - 0.5, global_position.z), 0.45)
+			GullyEventBus.foot_ripple_requested.emit(Vector3(global_position.x, global_position.y - _half_height, global_position.z), 0.45)
 	return dx
 
 func reset_prop() -> void:
 	_is_grabbed = false
-	linear_velocity = Vector3.ZERO
-	angular_velocity = Vector3.ZERO
+	_fall_vy = 0.0
+	freeze = true
 	global_transform = _initial_transform
 	if _scrape_particles:
 		_scrape_particles.emitting = false

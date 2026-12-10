@@ -24,18 +24,41 @@ static func instantiate_glb(res_path: String) -> Node3D:
 		return null
 	var inst := packed.instantiate()
 	if inst is Node3D:
+		strip_embedded_physics(inst)
 		return inst as Node3D
 	inst.queue_free()
 	return null
 
-static func compute_local_aabb(root: Node3D) -> AABB:
-	return _compute_aabb_recursive(root, Transform3D.IDENTITY)
+static func strip_embedded_physics(root: Node) -> void:
+	## Removes any accidental physics bodies/shapes exported inside raw AI/Blender GLB files
+	## so calibrated game colliders never fight phantom embedded collision shapes.
+	var to_strip: Array[Node] = []
+	for child in root.get_children():
+		if child is CollisionShape3D or child is CollisionPolygon3D:
+			to_strip.append(child)
+		elif child is PhysicsBody3D:
+			# Reparent any visual meshes inside an embedded StaticBody3D before stripping the body
+			for sub in child.get_children():
+				if not (sub is CollisionShape3D or sub is CollisionPolygon3D):
+					child.remove_child(sub)
+					root.add_child(sub)
+					strip_embedded_physics(sub)
+			to_strip.append(child)
+		else:
+			strip_embedded_physics(child)
+	for n in to_strip:
+		if n.get_parent() == root:
+			root.remove_child(n)
+		n.queue_free()
 
-static func _compute_aabb_recursive(node: Node, parent_xform: Transform3D) -> AABB:
+static func compute_local_aabb(root: Node3D) -> AABB:
+	return _compute_aabb_recursive(root, Transform3D.IDENTITY, true)
+
+static func _compute_aabb_recursive(node: Node, parent_xform: Transform3D, is_root: bool = false) -> AABB:
 	var combined := AABB()
 	var has_any := false
 	var cur_xform := parent_xform
-	if node is Node3D and node.get_parent() != null:
+	if not is_root and node is Node3D:
 		cur_xform = parent_xform * (node as Node3D).transform
 
 	if node is MeshInstance3D:
@@ -47,7 +70,7 @@ static func _compute_aabb_recursive(node: Node, parent_xform: Transform3D) -> AA
 			has_any = true
 
 	for child in node.get_children():
-		var child_aabb := _compute_aabb_recursive(child, cur_xform)
+		var child_aabb := _compute_aabb_recursive(child, cur_xform, false)
 		if child_aabb.size.length_squared() > 0.000001:
 			if has_any:
 				combined = combined.merge(child_aabb)
@@ -55,6 +78,54 @@ static func _compute_aabb_recursive(node: Node, parent_xform: Transform3D) -> AA
 				combined = child_aabb
 				has_any = true
 	return combined
+
+static func build_mesh_colliders(
+	target_body: CollisionObject3D,
+	visual_root: Node3D,
+	opts: Dictionary = {}
+) -> int:
+	## Generates silhouette-accurate Jolt-friendly collision shapes matching every MeshInstance3D
+	## under visual_root, transformed into target_body's exact local coordinate space.
+	if target_body == null or visual_root == null:
+		return 0
+	var mode := String(opts.get("collider_mode", "convex"))
+	var start_xform := visual_root.transform if visual_root.get_parent() == target_body else Transform3D.IDENTITY
+	var count := _collect_mesh_colliders_recursive(target_body, visual_root, start_xform, true, mode)
+	return count
+
+static func _collect_mesh_colliders_recursive(
+	target_body: CollisionObject3D,
+	node: Node,
+	parent_xform: Transform3D,
+	is_root: bool,
+	mode: String
+) -> int:
+	var cur_xform := parent_xform
+	if not is_root and node is Node3D:
+		cur_xform = parent_xform * (node as Node3D).transform
+
+	var created := 0
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var aabb := mi.mesh.get_aabb()
+			if aabb.size.length_squared() > 0.0001:
+				var shape: Shape3D = null
+				if mode == "trimesh":
+					shape = mi.mesh.create_trimesh_shape()
+				else:
+					shape = mi.mesh.create_convex_shape(true, true)
+				if shape != null:
+					var col := CollisionShape3D.new()
+					col.name = "MeshCol_" + mi.name
+					col.shape = shape
+					col.transform = cur_xform
+					target_body.add_child(col)
+					created += 1
+
+	for child in node.get_children():
+		created += _collect_mesh_colliders_recursive(target_body, child, cur_xform, false, mode)
+	return created
 
 static func _transform_aabb(aabb: AABB, xform: Transform3D) -> AABB:
 	var p := aabb.position
@@ -138,7 +209,7 @@ static func mount_uniform_grounded(
 	if inst == null:
 		return null
 
-	var aabb := _compute_aabb_recursive(inst, Transform3D.IDENTITY)
+	var aabb := _compute_aabb_recursive(inst, Transform3D.IDENTITY, true)
 	var scale_factor := 1.0
 	if opts.has("target_width") and aabb.size.x > 0.001:
 		scale_factor = float(opts["target_width"]) / aabb.size.x
@@ -188,7 +259,7 @@ static func mount_box_fitted(
 	if inst == null:
 		return null
 
-	var aabb := _compute_aabb_recursive(inst, Transform3D.IDENTITY)
+	var aabb := _compute_aabb_recursive(inst, Transform3D.IDENTITY, true)
 	var rotated_90 := absf(fmod(absf(yaw_deg), 180.0) - 90.0) < 25.0
 	var fit_x := target_size.z if rotated_90 else target_size.x
 	var fit_z := target_size.x if rotated_90 else target_size.z

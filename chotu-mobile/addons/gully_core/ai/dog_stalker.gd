@@ -36,6 +36,7 @@ var _graybox_root: Node3D
 var _mounted_model: Node3D
 var _eye_light: OmniLight3D
 var _kill_zone: Area3D
+var _body_col: CollisionShape3D
 var _breath_vfx: GPUParticles3D
 var _wet_shake_vfx: GPUParticles3D
 var _paw_splash_vfx: GPUParticles3D
@@ -47,8 +48,12 @@ func _ready() -> void:
 	_target_pos = global_position
 	state = DogState.SLEEPING if start_sleeping else DogState.STALKING
 	collision_layer = 1 << 2 # Layer 3: Enemy
-	collision_mask = 1 << 0  # World
+	collision_mask = (1 << 0) | (1 << 3) # World + Interactable crates
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.20
+	safe_margin = 0.015
 
+	_body_col = get_node_or_null("CollisionShape3D") as CollisionShape3D
 	_visual_root = get_node_or_null("VisualRoot")
 	_graybox_root = get_node_or_null("VisualRoot/GrayboxVisuals")
 	_mount_glb_if_present()
@@ -339,6 +344,10 @@ func _update_visual_posture(delta: float) -> void:
 	_motion_time += delta
 	if _visual_root:
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_yaw, clampf(delta * 10.0, 0.0, 1.0))
+		if _body_col:
+			_body_col.rotation.y = _visual_root.rotation.y
+		if _kill_zone:
+			_kill_zone.rotation.y = _visual_root.rotation.y
 
 	var eye_col := Color(0.95, 0.62, 0.16)
 	var eye_energy := 0.0

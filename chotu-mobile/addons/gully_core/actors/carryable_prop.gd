@@ -38,6 +38,10 @@ func _ready() -> void:
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
+	var pmat := PhysicsMaterial.new()
+	pmat.friction = 0.75
+	pmat.bounce = 0.36 if prop_kind == "lota" else 0.16
+	physics_material_override = pmat
 	body_entered.connect(_on_rigid_body_impact)
 
 	_intact_visual = get_node_or_null("IntactVisual") as Node3D

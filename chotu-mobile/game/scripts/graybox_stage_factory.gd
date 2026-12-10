@@ -216,7 +216,7 @@ static func add_tiled_cobble_floor(
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.collision_layer = 1
-	body.collision_mask = 2
+	body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 	body.position = Vector3(center_x, top_y - 1.5, 0.0)
 
 	var col := CollisionShape3D.new()
@@ -306,6 +306,20 @@ static func add_tiled_lakhori_walls(
 	var holder := Node3D.new()
 	holder.name = "LakhoriWallBackdrop"
 	parent.add_child(holder)
+
+	# Continuous solid masonry rear boundary so Chotu, enemies & thrown decoys collide cleanly with brick walls
+	var wall_span := maxf(end_x - start_x, 2.0)
+	var wall_body := StaticBody3D.new()
+	wall_body.name = "LakhoriRearWallCollider"
+	wall_body.collision_layer = 1
+	wall_body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+	wall_body.position = Vector3((start_x + end_x) * 0.5, base_y + 6.5, wall_z + 0.45)
+	var wcol := CollisionShape3D.new()
+	var wbox := BoxShape3D.new()
+	wbox.size = Vector3(wall_span, 15.0, 0.90)
+	wcol.shape = wbox
+	wall_body.add_child(wcol)
+	holder.add_child(wall_body)
 
 	var tile_w := 5.8
 	var tile_h := 6.2
@@ -523,7 +537,7 @@ static func add_glb_prop(
 	if wants_solid:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
-		body.collision_mask = 2
+		body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 		root_node = body
 	else:
 		root_node = Node3D.new()
@@ -555,28 +569,38 @@ static func add_glb_prop(
 		root_node.add_child(fallback)
 
 	if wants_solid:
-		var col := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
 		if opts.has("solid_size"):
+			var col := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
 			var sz := opts["solid_size"] as Vector3
 			shape.size = sz
 			col.position = opts.get("solid_offset", Vector3(0.0, sz.y * 0.5, 0.0)) as Vector3
+			col.shape = shape
+			root_node.add_child(col)
 		elif model != null:
-			var aabb := GlbAssetLoader.compute_local_aabb(mount)
-			var margin_xz := float(opts.get("solid_margin_xz", 0.88))
-			var sz := Vector3(
-				maxf(aabb.size.x * margin_xz, 0.26),
-				maxf(aabb.size.y * 0.94, 0.26),
-				maxf(aabb.size.z * margin_xz, 0.26)
-			)
-			shape.size = sz
-			col.position = aabb.get_center()
+			# Silhouette-accurate Jolt convex mesh colliders eliminate invisible box-corner walls!
+			var built := GlbAssetLoader.build_mesh_colliders(root_node as CollisionObject3D, mount, opts)
+			if built <= 0:
+				var col := CollisionShape3D.new()
+				var shape := BoxShape3D.new()
+				var aabb := GlbAssetLoader.compute_local_aabb(mount)
+				var margin_xz := float(opts.get("solid_margin_xz", 0.86))
+				shape.size = Vector3(
+					maxf(aabb.size.x * margin_xz, 0.26),
+					maxf(aabb.size.y * 0.94, 0.26),
+					maxf(aabb.size.z * margin_xz, 0.26)
+				)
+				col.position = aabb.get_center()
+				col.shape = shape
+				root_node.add_child(col)
 		else:
+			var col := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
 			var fsz := opts.get("box_size", Vector3(target_height, target_height, target_height)) as Vector3
 			shape.size = fsz
 			col.position = Vector3(0.0, fsz.y * 0.5, 0.0)
-		col.shape = shape
-		root_node.add_child(col)
+			col.shape = shape
+			root_node.add_child(col)
 
 	parent.add_child(root_node)
 	return root_node
@@ -660,20 +684,21 @@ static func add_glb_crawlspace(
 			var pm := BoxMesh.new()
 			pm.size = Vector3(0.38, pier_h, 0.54)
 			pier.mesh = pm
-			pier.position = Vector3(center_offset_x + sx * (real_w * 0.44), -pier_h * 0.5 + 0.04, -0.58)
+			pier.position = Vector3(center_offset_x + sx * (real_w * 0.44), -pier_h * 0.5 + 0.04, -0.84)
 			pier.material_override = pier_mat
 			visual.add_child(pier)
 	parent.add_child(visual)
 
 	# Upper solid obstacle blocking standing capsule (0.64m) while cleanly admitting crouch (0.38m)
+	var roof_depth := maxf(real_z_depth, 2.35)
 	var roof := StaticBody3D.new()
 	roof.name = node_name + "_Roof"
 	roof.collision_layer = 1
-	roof.collision_mask = 2
+	roof.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 	roof.position = Vector3(center_x + center_offset_x, floor_y + clearance_y + real_roof_h * 0.5, 0.0)
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(real_w, real_roof_h, real_z_depth)
+	shape.size = Vector3(real_w, real_roof_h, roof_depth)
 	col.shape = shape
 	roof.add_child(col)
 	parent.add_child(roof)
@@ -684,7 +709,7 @@ static func add_glb_crawlspace(
 	zone.position = Vector3(center_x + center_offset_x, floor_y + clearance_y * 0.5, 0.0)
 	var zcol := CollisionShape3D.new()
 	var zbox := BoxShape3D.new()
-	zbox.size = Vector3(real_w, clearance_y, real_z_depth)
+	zbox.size = Vector3(maxf(real_w - 0.10, 0.70), clearance_y, roof_depth)
 	zcol.shape = zbox
 	zone.add_child(zcol)
 	parent.add_child(zone)
@@ -699,23 +724,27 @@ static func add_smooth_step_ramp(
 	end_y: float,
 	depth_z: float = 3.2
 ) -> StaticBody3D:
-	## Smooth collision-only wedge ramp beneath stone stairs so tiny Chotu walks up cleanly without snagging.
+	## Smooth collision-only wedge ramp beneath stone stairs with top-landing lip overlap so Chotu never snags.
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.collision_layer = 1
-	body.collision_mask = 2
+	body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 	var hz := depth_z * 0.5
-	var base_y := minf(start_y, end_y) - 0.4
+	var base_y := minf(start_y, end_y) - 0.35
+	var dir_sign := 1.0 if end_x >= start_x else -1.0
+	var top_ext_x := end_x + dir_sign * 0.12
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = PackedVector3Array([
 		Vector3(start_x, base_y, -hz),
 		Vector3(start_x, base_y, hz),
-		Vector3(end_x, base_y, -hz),
-		Vector3(end_x, base_y, hz),
+		Vector3(top_ext_x, base_y, -hz),
+		Vector3(top_ext_x, base_y, hz),
 		Vector3(start_x, start_y, -hz),
 		Vector3(start_x, start_y, hz),
 		Vector3(end_x, end_y, -hz),
 		Vector3(end_x, end_y, hz),
+		Vector3(top_ext_x, end_y, -hz),
+		Vector3(top_ext_x, end_y, hz),
 	])
 	var col := CollisionShape3D.new()
 	col.shape = shape
@@ -738,36 +767,45 @@ static func add_glb_push_crate(
 	crate.max_x_limit = max_x
 	crate.mass = 12.0
 
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.12, 1.12, 1.12)
-	col.shape = box
-	crate.add_child(col)
-
 	var mount := Node3D.new()
 	mount.name = "ModelMount"
 	mount.set_meta("glb_slot", glb_path)
 	crate.add_child(mount)
 
+	var crate_h := 1.12
+	var crate_w := 1.12
+	var crate_d := 1.12
 	var mounted: Node3D = null
 	if ResourceLoader.exists(glb_path):
 		mounted = GlbAssetLoader.mount_uniform_grounded(
 			mount,
 			glb_path,
-			1.14,
+			crate_h,
 			0.0,
-			Vector3(0.0, -0.56, 0.0),
+			Vector3(0.0, -crate_h * 0.5, 0.0),
 			{
 				"name": "CrateGlb",
 				"roughness": 0.72,
 				"enable_rim": true,
 			}
 		)
+		if mounted != null:
+			var aabb := GlbAssetLoader.compute_local_aabb(mount)
+			if aabb.size.x > 0.25:
+				crate_w = clampf(aabb.size.x * 0.94, 0.78, 1.34)
+			if aabb.size.z > 0.25:
+				crate_d = clampf(aabb.size.z * 0.94, 0.78, 1.34)
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(crate_w, crate_h, crate_d)
+	col.shape = box
+	crate.add_child(col)
 
 	if mounted == null:
 		var mesh := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(1.12, 1.12, 1.12)
+		bm.size = Vector3(crate_w, crate_h, crate_d)
 		mesh.mesh = bm
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.45, 0.31, 0.19)
@@ -909,7 +947,7 @@ static func add_solid_box(
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.collision_layer = 1
-	body.collision_mask = 2
+	body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 	body.position = pos
 
 	var col := CollisionShape3D.new()
@@ -1499,7 +1537,7 @@ static func add_tiled_deck_glb(
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.collision_layer = 1
-	body.collision_mask = 2
+	body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
 	body.position = Vector3(center_x, top_y - deck_h * 0.5, 0.0)
 
 	var col := CollisionShape3D.new()
