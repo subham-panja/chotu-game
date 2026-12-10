@@ -19,7 +19,7 @@ material_override = SubResource("StandardMaterial3D_giant")
 mesh = SubResource("BoxMesh_giant")
 
 [node name="ModelMount" type="Node3D" parent="VisualRoot"]
-metadata/glb_slot = "res://game/assets/models/act1/ai/giant_colossus.glb"
+metadata/glb_slot = "res://assets/enemies/giant_colossus_front.glb"
 
 [node name="SearchlightBeam" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 5.5)

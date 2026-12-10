@@ -110,7 +110,7 @@ static func add_tiled_cobble_floor(
 	start_x: float,
 	end_x: float,
 	top_y: float = 0.0,
-	depth_z: float = 3.4,
+	depth_z: float = 3.6,
 	glb_path: String = GLB_COBBLE_SLAB
 ) -> StaticBody3D:
 	var span := maxf(end_x - start_x, 1.0)
@@ -127,37 +127,55 @@ static func add_tiled_cobble_floor(
 	col.shape = shape
 	body.add_child(col)
 
-	# Dark wet under-slab curb to prevent any gaps beneath the cobble tiles
+	# Dark wet foundation curb directly beneath the cobble slab
 	var curb := MeshInstance3D.new()
 	curb.name = "FoundationCurb"
 	var cm := BoxMesh.new()
-	cm.size = Vector3(span, 2.55, depth_z - 0.1)
+	cm.size = Vector3(span, 2.60, depth_z + 0.4)
 	curb.mesh = cm
-	curb.position = Vector3(0.0, -0.22, 0.0)
+	curb.position = Vector3(0.0, -0.20, -0.15)
 	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.09, 0.11, 0.14)
-	cmat.roughness = 0.55
+	cmat.albedo_color = Color(0.08, 0.10, 0.13)
+	cmat.roughness = 0.50
 	curb.material_override = cmat
 	body.add_child(curb)
 
+	# Thin reflective wet rainwater film sitting flush in the cobble seams
+	var sheen := MeshInstance3D.new()
+	sheen.name = "WetRainSheen"
+	var sm := BoxMesh.new()
+	sm.size = Vector3(span, 0.02, depth_z + 0.35)
+	sheen.mesh = sm
+	sheen.position = Vector3(0.0, 1.485, -0.12)
+	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
+		sh.set_shader_parameter("base_color", Color(0.08, 0.13, 0.20))
+		sheen.material_override = sh
+	else:
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.08, 0.13, 0.20, 0.85)
+		smat.roughness = 0.08
+		sheen.material_override = smat
+	body.add_child(sheen)
+
 	if ResourceLoader.exists(glb_path):
-		var tile_w := 3.6
+		var tile_w := 3.4
 		var count := maxi(1, int(ceil(span / tile_w)))
 		var actual_w := span / float(count)
 		for i in range(count):
 			var local_x := -span * 0.5 + actual_w * (float(i) + 0.5)
-			var yaw := 0.0 if (i % 2 == 0) else 180.0
 			GlbAssetLoader.mount_box_fitted(
 				body,
 				glb_path,
-				Vector3(actual_w + 0.08, 0.52, depth_z + 0.35),
-				yaw,
-				Vector3(local_x, 1.50, 0.0),
+				Vector3(actual_w + 0.06, 0.44, depth_z + 0.45),
+				0.0,
+				Vector3(local_x, 1.525, -0.10),
 				{
 					"name": "CobbleTile_%02d" % i,
 					"align_top": true,
-					"roughness": 0.32,
-					"metallic": 0.08,
+					"roughness": 0.30,
+					"metallic": 0.10,
 					"tint": Color(0.86, 0.90, 0.96),
 				}
 			)
@@ -181,27 +199,34 @@ static func add_tiled_lakhori_walls(
 	start_x: float,
 	end_x: float,
 	base_y: float = 0.0,
-	wall_z: float = -2.45,
+	wall_z: float = -3.15,
 	glb_path: String = GLB_LAKHORI_WALL,
-	tint: Color = Color(0.84, 0.80, 0.78)
+	tint: Color = Color(0.84, 0.78, 0.74)
 ) -> void:
 	var holder := Node3D.new()
 	holder.name = "LakhoriWallBackdrop"
 	parent.add_child(holder)
 
-	var tile_w := 6.4
-	var tile_h := 6.8
+	var tile_w := 5.8
+	var tile_h := 6.2
 	var x := start_x
 	var idx := 0
 	var has_glb := ResourceLoader.exists(glb_path)
+	var upper_mat := StandardMaterial3D.new()
+	upper_mat.albedo_color = Color(0.09, 0.08, 0.11)
+	upper_mat.roughness = 0.90
+	var ledge_mat := StandardMaterial3D.new()
+	ledge_mat.albedo_color = Color(0.16, 0.14, 0.16)
+	ledge_mat.roughness = 0.80
+
 	while x < end_x:
 		var cx := x + tile_w * 0.5
 		if has_glb:
-			var shade := 0.94 if (idx % 2 == 0) else 0.84
+			var shade := 0.95 if (idx % 2 == 0) else 0.86
 			GlbAssetLoader.mount_box_fitted(
 				holder,
 				glb_path,
-				Vector3(tile_w + 0.14, tile_h, 1.4),
+				Vector3(tile_w + 0.12, tile_h, 1.05),
 				0.0,
 				Vector3(cx, base_y - 0.15, wall_z),
 				{
@@ -211,18 +236,24 @@ static func add_tiled_lakhori_walls(
 					"tint": Color(tint.r * shade, tint.g * shade, tint.b * shade),
 				}
 			)
-			# Upper dark Old Delhi haveli masonry story above the Lakhori bricks
+			# Old Delhi upper haveli masonry story + overhanging sandstone cornice
 			var upper := MeshInstance3D.new()
 			upper.name = "UpperMasonry_%02d" % idx
 			var ubm := BoxMesh.new()
-			ubm.size = Vector3(tile_w + 0.08, 6.0, 1.2)
+			ubm.size = Vector3(tile_w + 0.08, 6.8, 1.2)
 			upper.mesh = ubm
-			upper.position = Vector3(cx, base_y + tile_h + 2.75, wall_z - 0.35)
-			var umat := StandardMaterial3D.new()
-			umat.albedo_color = Color(0.11, 0.09, 0.11)
-			umat.roughness = 0.88
-			upper.material_override = umat
+			upper.position = Vector3(cx, base_y + tile_h + 3.15, wall_z - 0.25)
+			upper.material_override = upper_mat
 			holder.add_child(upper)
+
+			var cornice := MeshInstance3D.new()
+			cornice.name = "Cornice_%02d" % idx
+			var cbm := BoxMesh.new()
+			cbm.size = Vector3(tile_w + 0.12, 0.26, 0.72)
+			cornice.mesh = cbm
+			cornice.position = Vector3(cx, base_y + tile_h - 0.18, wall_z + 0.55)
+			cornice.material_override = ledge_mat
+			holder.add_child(cornice)
 		else:
 			add_decor_box(
 				holder,
@@ -233,6 +264,57 @@ static func add_tiled_lakhori_walls(
 			)
 		x += tile_w
 		idx += 1
+
+static func add_alley_atmosphere_dressing(
+	parent: Node3D,
+	start_x: float,
+	end_x: float,
+	base_y: float = 0.0
+) -> void:
+	## Adds Old Delhi sagging overhead monsoon cables & subtle foreground parallax silhouettes (Z = +2.85).
+	var holder := Node3D.new()
+	holder.name = "AlleyAtmosphereDressing"
+	parent.add_child(holder)
+
+	var wire_mat := StandardMaterial3D.new()
+	wire_mat.albedo_color = Color(0.06, 0.07, 0.09)
+	wire_mat.roughness = 0.5
+	var fg_mat := StandardMaterial3D.new()
+	fg_mat.albedo_color = Color(0.05, 0.06, 0.09)
+	fg_mat.roughness = 0.85
+
+	# Overhead crossing cable spans
+	var span := maxf(end_x - start_x, 10.0)
+	var wire_count := 3
+	for w in range(wire_count):
+		var wy := base_y + 4.35 + float(w) * 0.42
+		var wz := -1.85 + float(w) * 1.45
+		var wire := MeshInstance3D.new()
+		wire.name = "OverheadCable_%d" % w
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.018
+		cm.bottom_radius = 0.018
+		cm.height = span
+		wire.mesh = cm
+		wire.position = Vector3((start_x + end_x) * 0.5, wy, wz)
+		wire.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		wire.material_override = wire_mat
+		holder.add_child(wire)
+
+	# Periodic subtle dark foreground masonry/arch framing posts at Z = +2.95 (never blocking Chotu)
+	var px := start_x + 18.0
+	var pidx := 0
+	while px < end_x - 10.0:
+		var post := MeshInstance3D.new()
+		post.name = "FgParallaxPost_%02d" % pidx
+		var pbm := BoxMesh.new()
+		pbm.size = Vector3(0.42, 7.6, 0.42)
+		post.mesh = pbm
+		post.position = Vector3(px, base_y + 3.4, 2.95)
+		post.material_override = fg_mat
+		holder.add_child(post)
+		px += 26.0
+		pidx += 1
 
 static func add_haveli_beacon_landmark(
 	parent: Node3D,
@@ -355,12 +437,29 @@ static func add_glb_crawlspace(
 	roof.add_child(col)
 	parent.add_child(roof)
 
-	# Visual GLB holder anchored at floor_y or clearance_y
+	# Visual GLB holder: keeps natural uniform proportions and true crawl clearance
 	var visual := Node3D.new()
 	visual.name = node_name + "_Visual"
 	var ground_at_floor := bool(opts.get("ground_at_floor", false))
-	var visual_y := floor_y if ground_at_floor else (floor_y + clearance_y - 0.04)
-	visual.position = Vector3(center_x, visual_y, float(opts.get("visual_z", 0.0)))
+	var lift_y := float(opts.get("visual_y_offset", 0.0))
+	var visual_y := (floor_y + lift_y) if ground_at_floor else (floor_y + clearance_y + lift_y)
+	visual.position = Vector3(center_x, visual_y, float(opts.get("visual_z", -0.18)))
+
+	# Optional stacked brick/stone jack-piers supporting elevated crawlspace roofs cleanly from floor_y
+	if bool(opts.get("add_support_piers", false)):
+		var pier_h := maxf(visual_y - floor_y + 0.08, 0.25)
+		var pier_mat := StandardMaterial3D.new()
+		pier_mat.albedo_color = Color(0.24, 0.16, 0.14)
+		pier_mat.roughness = 0.88
+		for sx in [-1.0, 1.0]:
+			var pier := MeshInstance3D.new()
+			pier.name = "SupportPier_%s" % ("L" if sx < 0.0 else "R")
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.42, pier_h, 0.58)
+			pier.mesh = pm
+			pier.position = Vector3(sx * (width_x * 0.44), -pier_h * 0.5 + 0.04, -0.58)
+			pier.material_override = pier_mat
+			visual.add_child(pier)
 
 	var mount := Node3D.new()
 	mount.name = "ModelMount"
@@ -369,7 +468,14 @@ static func add_glb_crawlspace(
 
 	var mounted: Node3D = null
 	if ResourceLoader.exists(glb_path):
-		if opts.has("box_size"):
+		var repeat_x := int(opts.get("repeat_x", 1))
+		if repeat_x > 1:
+			var step_x := width_x / float(repeat_x)
+			var target_h := float(opts.get("target_height", roof_h + 0.12))
+			for r in range(repeat_x):
+				var lx := -width_x * 0.5 + step_x * (float(r) + 0.5)
+				mounted = GlbAssetLoader.mount_uniform_grounded(mount, glb_path, target_h, yaw_deg, Vector3(lx, 0.0, 0.0), opts)
+		elif opts.has("box_size"):
 			mounted = GlbAssetLoader.mount_box_fitted(mount, glb_path, opts["box_size"] as Vector3, yaw_deg, Vector3.ZERO, opts)
 		else:
 			var target_h := float(opts.get("target_height", roof_h + (clearance_y if ground_at_floor else 0.1)))
@@ -427,15 +533,14 @@ static func add_glb_push_crate(
 
 	var mounted: Node3D = null
 	if ResourceLoader.exists(glb_path):
-		mounted = GlbAssetLoader.mount_box_fitted(
+		mounted = GlbAssetLoader.mount_uniform_grounded(
 			mount,
 			glb_path,
-			Vector3(1.18, 1.14, 1.18),
+			1.14,
 			0.0,
 			Vector3(0.0, -0.56, 0.0),
 			{
 				"name": "CrateGlb",
-				"align_bottom": true,
 				"roughness": 0.72,
 				"enable_rim": true,
 			}
@@ -487,6 +592,17 @@ static func add_inspectable_clue(
 	col.shape = box
 	col.position = opts.get("trigger_offset", Vector3(0.0, 0.7, 0.0)) as Vector3
 	prop.add_child(col)
+
+	var accent := FlickeringLight.new()
+	accent.name = "AccentLight"
+	accent.position = opts.get("light_offset", Vector3(0.0, minf(target_height * 0.8 + 0.25, 1.4), 0.45)) as Vector3
+	accent.light_color = prop.highlight_color
+	accent.base_energy = prop.highlight_energy
+	accent.light_energy = prop.highlight_energy
+	accent.omni_range = 3.2
+	accent.flicker_amplitude = 0.16
+	accent.flicker_speed = 3.2
+	prop.add_child(accent)
 
 	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 		GlbAssetLoader.mount_uniform_grounded(
@@ -835,5 +951,5 @@ static func add_exit_portal(parent: Node3D, stage_id: int, pos: Vector3) -> void
 	parent.add_child(portal)
 
 static func add_backdrop_walls(parent: Node3D, start_x: float, end_x: float, base_y: float, tint: Color) -> void:
-	add_tiled_lakhori_walls(parent, start_x, end_x, base_y, -2.55, GLB_LAKHORI_WALL, tint)
+	add_tiled_lakhori_walls(parent, start_x, end_x, base_y, -3.15, GLB_LAKHORI_WALL, tint)
 	add_haveli_beacon_landmark(parent, Vector3(end_x - 10.0, base_y + 18.0, -34.0), 6.2, 0.0)

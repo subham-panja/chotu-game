@@ -31,4 +31,4 @@ material_override = SubResource("StandardMaterial3D_rat")
 mesh = SubResource("BoxMesh_swarm")
 
 [node name="ModelMount" type="Node3D" parent="VisualRoot"]
-metadata/glb_slot = "res://game/assets/models/act1/ai/rat_single.glb"
+metadata/glb_slot = "res://assets/enemies/rat_swarm_front.glb"

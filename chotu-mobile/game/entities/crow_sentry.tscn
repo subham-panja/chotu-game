@@ -19,7 +19,7 @@ material_override = SubResource("StandardMaterial3D_crow")
 mesh = SubResource("BoxMesh_crow")
 
 [node name="ModelMount" type="Node3D" parent="VisualRoot"]
-metadata/glb_slot = "res://game/assets/models/act1/ai/crow_sentry.glb"
+metadata/glb_slot = "res://assets/enemies/crow_sentry_front.glb"
 
 [node name="GazeBeam" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.6, 0)

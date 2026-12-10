@@ -89,7 +89,7 @@ material_override = SubResource("StandardMaterial3D_dog")
 mesh = SubResource("BoxMesh_dog_leg")
 
 [node name="ModelMount" type="Node3D" parent="VisualRoot"]
-metadata/glb_slot = "res://assets/enemies/dog_stalker.glb"
+metadata/glb_slot = "res://assets/enemies/dog_stalker_front.glb"
 
 [node name="KillZone" type="Area3D" parent="."]
 collision_layer = 4

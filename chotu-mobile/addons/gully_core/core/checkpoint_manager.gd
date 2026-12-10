@@ -1,7 +1,9 @@
 extends Node
-## CheckpointManager Autoload — Zero-HUD auto-save, instant respawn (<0.8s), and death tracking.
+## CheckpointManager Autoload — Auto-save, dramatic slow-motion B&W death cadence,
+## clean Engine.time_scale recovery, manual checkpoint reload, and death tracking.
 
 const SAVE_PATH := "user://chotu_save.json"
+const DEATH_SEQUENCE_REAL_SEC := 2.38
 
 var active_checkpoint_id: String = "CP_01A"
 var active_spawn_position: Vector3 = Vector3(0.5, 0.2, 0.0)
@@ -10,16 +12,23 @@ var total_deaths: int = 0
 var play_time_seconds: float = 0.0
 var is_respawning: bool = false
 
+var _time_scale_tween: Tween = null
+
 func _ready() -> void:
 	load_progress()
 	GullyEventBus.checkpoint_activated.connect(_on_checkpoint_activated)
 	GullyEventBus.player_died.connect(_on_player_died)
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 func _process(delta: float) -> void:
 	if not get_tree().paused:
 		play_time_seconds += delta
 
 func set_stage_spawn(stage_id: int, checkpoint_id: String, spawn_pos: Vector3) -> void:
+	Engine.time_scale = 1.0
+	is_respawning = false
 	active_stage_id = stage_id
 	active_checkpoint_id = checkpoint_id
 	active_spawn_position = spawn_pos
@@ -33,21 +42,37 @@ func _on_checkpoint_activated(checkpoint_id: String, world_pos: Vector3, stage_i
 	GullyAudioManager.play_ui("sfx_ui_checkpoint_ember_oneshot")
 	save_progress()
 
-func _on_player_died(_cause: StringName, _killer_pos: Vector3) -> void:
+func _on_player_died(cause: StringName, killer_pos: Vector3) -> void:
 	if is_respawning:
 		return
 	is_respawning = true
-	total_deaths += 1
-	GullyAudioManager.play_ui("sfx_player_caught_hurt_oneshot")
-	GullyEventBus.camera_trauma_requested.emit(0.65, active_spawn_position)
-	PlatformBridge.trigger_haptic(140, 0.9)
-	save_progress()
+	if cause != &"manual_reload":
+		total_deaths += 1
+		GullyAudioManager.play_ui("sfx_player_caught_hurt_oneshot")
+		GullyEventBus.camera_trauma_requested.emit(0.65, killer_pos)
+		PlatformBridge.trigger_haptic(160, 0.92)
+		save_progress()
 
-	# 0.75s visceral fail cut then instant respawn
-	await get_tree().create_timer(0.75, false).timeout
+	# Smoothly dilate time into dramatic slow motion while B&W shader drains color
+	if _time_scale_tween and _time_scale_tween.is_running():
+		_time_scale_tween.kill()
+	_time_scale_tween = create_tween().set_ignore_time_scale(true)
+	_time_scale_tween.tween_property(Engine, "time_scale", 0.24, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	# Wait in real-time (ignore_time_scale = true) for the slow B&W + fade-to-black animation
+	await get_tree().create_timer(DEATH_SEQUENCE_REAL_SEC, true, false, true).timeout
 	respawn_player_now()
 
+func manual_reload_checkpoint() -> void:
+	if is_respawning:
+		return
+	GullyEventBus.player_died.emit(&"manual_reload", active_spawn_position)
+
 func respawn_player_now() -> void:
+	if _time_scale_tween and _time_scale_tween.is_running():
+		_time_scale_tween.kill()
+	Engine.time_scale = 1.0
+
 	var players := get_tree().get_nodes_in_group("player")
 	for p in players:
 		if p is Node3D:
@@ -60,6 +85,7 @@ func respawn_player_now() -> void:
 	for prop in get_tree().get_nodes_in_group("resettable_prop"):
 		if prop.has_method("reset_prop"):
 			prop.reset_prop()
+
 	is_respawning = false
 	GullyEventBus.player_respawned.emit(active_spawn_position)
 

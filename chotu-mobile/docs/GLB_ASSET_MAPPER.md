@@ -5,7 +5,7 @@
 
 - **Total Mapped Assets:** 111 across 12 folders
 - **Generated Concept PNGs:** 58 / 111 (single-object, pure `#00FF00` chroma-key)
-- **Live Mounted 3D `.glb` Assets:** **21 / 111** (`chotu_front.glb` + Stage 01 10/10 + Stage 02 10/10) mounted via `GlbAssetLoader` (`chotu-mobile/addons/gully_core/core/glb_asset_loader.gd`) with automatic AABB grounding & unlit-emissive -> lit PBR material conversion.
+- **Live Mounted 3D `.glb` Assets:** **31 / 111** (`chotu_front.glb` + **10/10 Enemies** + **10/10 Stage 01** + **10/10 Stage 02**) mounted via `GlbAssetLoader` (`chotu-mobile/addons/gully_core/core/glb_asset_loader.gd`) with automatic AABB grounding, skeletal `AnimationPlayer` binding, and unlit-emissive -> lit PBR material conversion.
 - **Canonical Rule:** Every concept PNG and `.glb` is **strictly ONE single object or creature**. Swarms, flocks, stacked plates, candy jar rows, and debris rafts are **instanced multiple times inside Godot** from that single `.glb`.
 
 ---
@@ -16,10 +16,10 @@ Drop your converted `.glb` files into these exact paths inside `chotu-mobile/`:
 
 ```text
 chotu-mobile/assets/
-├── characters/          # chotu_front.glb (MOUNTED — 52-joint rig, 5 animations: idle, walk, sprint, crouch_walk, jump)
+├── characters/          # 1/1 MOUNTED — chotu_front.glb (52-joint rig, 5 animations + secondary lean/squash/breath)
+├── enemies/             # 10/10 MOUNTED — all 10 rigged enemies & giants with live skeletal animations
 ├── stage01/             # 10/10 MOUNTED (s01_wet_cobble_gutter_slab_34.glb .. s01_haveli_beacon_window_34.glb)
 ├── stage02/             # 10/10 MOUNTED (s02_delhi_auto_rickshaw_34.glb .. s02_retaining_wall_ledge_34.glb)
-├── enemies/             # Pending single-unit enemy & giant GLBs (dog_stalker.glb, rat_single.glb, ...)
 ├── stage03/ .. stage10/ # Pending per-stage environmental, cover, hazard, and landmark GLBs
 ```
 
@@ -29,11 +29,11 @@ chotu-mobile/assets/
 
 Do **not** model multi-creature swarms or multi-item clusters inside a single `.glb`. Export ONE clean mesh per `.glb` and let Godot instance it:
 
-| Asset ID | Single Concept PNG | Single `.glb` File | How Godot Instances It |
+| Asset ID | Single Concept PNG | Live `.glb` File | How Godot Instances It |
 | :--- | :--- | :--- | :--- |
-| `rat_swarm` | `assets_concept/enemies/rat_swarm_front.png` | `res://assets/enemies/rat_swarm.glb` | `RatSwarm` node spawns 11 individual scurrying rats with staggered offsets |
-| `pigeon_flock` | `assets_concept/enemies/pigeon_flock_front.png` | `res://assets/enemies/pigeon.glb` | `PigeonFlock_05` spawns 5–8 individual pigeons perched along `RafterBeam` |
-| `drain_swarm` | `assets_concept/enemies/drain_swarm_front.png` | `res://assets/enemies/drain_rat.glb` | Stage 08 storm-nala spawner instances 6–10 wet drain rats on floating debris |
+| `rat_swarm` | `assets_concept/enemies/rat_swarm_front.png` | `res://assets/enemies/rat_swarm_front.glb` | `RatSwarm` spawns 7 rigged animated rats (`run`, `walk`, `jump` on flush) with staggered scurry orbits |
+| `pigeon_flock` | `assets_concept/enemies/pigeon_flock_front.png` | `res://assets/enemies/pigeon_flock_front.glb` | `PigeonFlock` spawns 4–5 rigged pigeons (`idle` on perch -> `fly`/`takeoff` scatter burst) in Stage 02 & 05 |
+| `drain_swarm` | `assets_concept/enemies/drain_swarm_front.png` | `res://assets/enemies/drain_swarm_front.glb` | Stage 08 `DrainSwarm_08` spawns 6 rigged wet drain rats (`run`/`jump`) on the exit culvert pier |
 | `s04_hanging_spice_sacks` | `assets_concept/stage04/s04_hanging_spice_sacks_34.png` | `res://assets/stage04/s04_hanging_spice_sacks_34.glb` | `stage_runner.gd` instances 4x `HangingSpiceSack_00..03` swaying platforms |
 | `s04_brass_thali_stack` | `assets_concept/stage04/s04_brass_thali_stack_34.png` | `res://assets/stage04/s04_brass_thali_stack_34.glb` | Stacked vertically in Godot on `BrassThaliStack` pushable prop |
 | `s04_glass_candy_jars` | `assets_concept/stage04/s04_glass_candy_jars_34.png` | `res://assets/stage04/s04_glass_candy_jars_34.glb` | Instanced 2–3x side-by-side along `GlassCandyJarsCover` stealth counter |
@@ -47,52 +47,52 @@ Do **not** model multi-creature swarms or multi-item clusters inside a single `.
 
 | Sec | Asset Name | Concept PNG (`assets_concept/`) | Live Godot `.glb` Path | Target Scene & `ModelMount` Hook | Scale / Instancing / Animation Notes | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1.1 | Chotu (Hands-Free Canon) | `characters/chotu_front.png` | `res://assets/characters/chotu_front.glb` | `res://game/entities/chotu.tscn -> VisualRoot/ModelMount` & `main_menu.gd` | Height 1.06u grounded (`+90°` Y facing `+X`); Embedded 5 clips bound: `idle`, `walk`, `sprint`, `crouch_walk` (frozen hold when idle-crouched), `jump`; wet raincoat PBR + moonlight rim | **MOUNTED** |
+| 1.1 | Chotu (Hands-Free Canon) | `characters/chotu_front.png` | `res://assets/characters/chotu_front.glb` | `res://game/entities/chotu.tscn -> VisualRoot/ModelMount` & `main_menu.gd` | Height 1.06u grounded (`+90°` Y facing `+X`); Embedded 5 clips (`idle`, `walk`, `sprint`, `crouch_walk`, `jump`) + procedural sprint/push lean, jump stretch, landing squash, crouch breath, slow-mo death collapse | **MOUNTED** |
 
-### Enemies & Giants (`enemies/` — 10 Single-Unit Assets)
+### Enemies & Giants (`enemies/` — 10 Single-Unit Assets · **10/10 MOUNTED**)
 
-| Sec | Asset Name | Concept PNG (`assets_concept/`) | Target Godot `.glb` Path | Target Scene & `ModelMount` Hook | Scale / Instancing / Animation Notes | Status |
+| Sec | Asset Name | Concept PNG (`assets_concept/`) | Live Godot `.glb` Path | Target Scene & `ModelMount` Hook | Scale / Instancing / Animation Notes | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1.2 | Dog Stalker | `enemies/dog_stalker_front.png` | `res://assets/enemies/dog_stalker.glb` | `res://game/entities/dog_stalker.tscn -> ModelMount (Stages 02, 05, 10, Gym)` | Single actor (auto-loads if placed); sculpted silhouette + reactive eye glow active meantime | PNG Ready |
-| 1.3 | Crow Sentry | `enemies/crow_sentry_front.png` | `res://assets/enemies/crow_sentry.glb` | `res://game/entities/crow_sentry.tscn -> ModelMount (Stage 06)` | Single actor; Clips: perch_idle, alert_caw, swoop_dive | PNG Ready |
-| 1.4 | Sewer Rat (Single Unit — Swarm Instanced) | `enemies/rat_swarm_front.png` | `res://assets/enemies/rat_single.glb` | `res://game/entities/rat_swarm.tscn -> ModelMount (Stage 01, 06)` | SINGLE RAT GLB — 11 scurrying dark rats with crimson eyes active until GLB dropped | PNG Ready |
-| 1.5 | Alley Cat | `enemies/alley_cat_front.png` | `res://assets/enemies/cat.glb` | `stage04_halwai_spice_lane.tscn -> AlleyCat_04/CatVisual/ModelMount` | Single actor perched on spice shelves; Clips: perch_idle, hiss_alert, pounce_leap | PNG Ready |
-| 1.6 | Old Delhi Rock Pigeon (Single Unit — Flock Instanced) | `enemies/pigeon_flock_front.png` | `res://assets/enemies/pigeon.glb` | `stage05_tailor_cloth_gully.tscn -> PigeonFlock_05/ModelMount` | SINGLE PIGEON GLB — instanced 5–8x along RafterBeam; Clips: roost_idle, startled_takeoff, flutter_loop | PNG Ready |
-| 1.7 | Rooftop Bandar | `enemies/rooftop_bandar_front.png` | `res://assets/enemies/monkey.glb` | `stage07_bandar_rooftops.tscn -> RooftopBandar_07/BandarVisual/ModelMount` | Single actor guarding rooftop parapet; Clips: crouch_idle, screech_warn, chase_bound | PNG Ready |
-| 1.8 | Storm-Drain Rat (Single Unit — Swarm Instanced) | `enemies/drain_swarm_front.png` | `res://assets/enemies/drain_rat.glb` | `stage08_flooded_storm_nala.tscn -> RatSwarm (Storm Nala variant)` | SINGLE DRAIN RAT GLB — instanced 6–10x on floating debris; Clips: scurry_loop, swim_paddle, flee_scatter | PNG Ready |
-| 1.9 | Chai Stall Giant | `enemies/chai_stall_giant_front.png` | `res://assets/enemies/chai_stall_giant.glb` | `res://game/entities/giant_colossus.tscn -> ModelMount (Stage 03)` | Foreground/background giant silhouette; Clips: idle_sweep, alert_spot, slam_grab | PNG Ready |
-| 1.10 | Giant Sweeper | `enemies/giant_sweeper_front.png` | `res://assets/enemies/giant_sweeper.glb` | `res://game/entities/giant_colossus.tscn -> ModelMount (Stage 09)` | Broom-sweeping giant silhouette; Clips: idle_sweep, alert_spot, slam_grab | PNG Ready |
-| 1.11 | Giant Colossus | `enemies/giant_colossus_front.png` | `res://assets/enemies/giant_colossus.glb` | `res://game/entities/giant_colossus.tscn -> ModelMount (Stage 10)` | Climax courtyard colossus; Clips: idle_sweep, alert_spot, slam_grab | PNG Ready |
+| 1.2 | Dog Stalker | `enemies/dog_stalker_front.png` | `res://assets/enemies/dog_stalker_front.glb` | `res://game/entities/dog_stalker.tscn -> VisualRoot/ModelMount` (Stages 02, 05, 10, Gym) | 33-joint rig (`+90°` Y facing `+X`); drives `idle`, `walk`, `sneak`, `run`, `attack` + reactive crimson eye glow | **MOUNTED** |
+| 1.3 | Crow Sentry | `enemies/crow_sentry_front.png` | `res://assets/enemies/crow_sentry_front.glb` | `res://game/entities/crow_sentry.tscn -> VisualRoot/ModelMount` (Stage 01 ambient, Stage 06, Menu) | 33-joint rig; drives `idle` (perched watch), `glide`, `fly`, `takeoff` + red alert spotlight | **MOUNTED** |
+| 1.4 | Sewer Rat (Single Unit — Swarm Instanced) | `enemies/rat_swarm_front.png` | `res://assets/enemies/rat_swarm_front.glb` | `res://game/entities/rat_swarm.tscn -> VisualRoot/SwarmCluster` (Stage 01) | 7 rigged instances (`+90°` Y); drives `run`, `walk`, `jump` (when storm-flushed) + staggered orbits | **MOUNTED** |
+| 1.5 | Alley Cat | `enemies/alley_cat_front.png` | `res://assets/enemies/alley_cat_front.glb` | `stage04_halwai_spice_lane.tscn -> AlleyCat_04/VisualRoot/ModelMount` | 33-joint rig; drives `sneak` (perch stalk) & `attack` (pounce dive) + glowing predator eyes | **MOUNTED** |
+| 1.6 | Old Delhi Rock Pigeon (Single Unit — Flock Instanced) | `enemies/pigeon_flock_front.png` | `res://assets/enemies/pigeon_flock_front.glb` | `stage02` (`YardPigeons_Awning`) & `stage05` (`PigeonFlock_05`) | 4–5 rigged instances; drives `idle` on roof/rafter -> startled `fly`/`takeoff` burst | **MOUNTED** |
+| 1.7 | Rooftop Bandar | `enemies/rooftop_bandar_front.png` | `res://assets/enemies/rooftop_bandar_front.glb` | `stage07_bandar_rooftops.tscn -> RooftopBandar_07/VisualRoot/ModelMount` | 33-joint rig; drives `idle`, `sneak` (screech charge), `attack` (projectile throw) | **MOUNTED** |
+| 1.8 | Storm-Drain Rat (Single Unit — Swarm Instanced) | `enemies/drain_swarm_front.png` | `res://assets/enemies/drain_swarm_front.glb` | `stage08_flooded_storm_nala.tscn -> DrainSwarm_08` | 6 rigged instances (`glb_model_path` override on `RatSwarm`); drives `run`, `walk`, `jump` | **MOUNTED** |
+| 1.9 | Chai Stall Giant | `enemies/chai_stall_giant_front.png` | `res://assets/enemies/chai_stall_giant_front.glb` | `stage03_chai_bazaar.tscn -> ChaiStallGiant/VisualRoot/ModelMount` | 52-joint rig (7.8u tall facing `+Z`); drives looming `idle`, `walk`, `crouch_walk` | **MOUNTED** |
+| 1.10 | Giant Sweeper | `enemies/giant_sweeper_front.png` | `res://assets/enemies/giant_sweeper_front.glb` | `stage09_raddi_press.tscn -> GiantSweeper_09/VisualRoot/ModelMount` | 52-joint rig (8.4u tall facing `+Z`); drives looming `idle`, `walk`, `crouch_walk` | **MOUNTED** |
+| 1.11 | Giant Colossus | `enemies/giant_colossus_front.png` | `res://assets/enemies/giant_colossus_front.glb` | `stage10_haveli_courtyard.tscn -> GiantColossus_10/VisualRoot/ModelMount` | 52-joint rig (9.2u tall facing `+Z`); drives looming `idle`, `walk`, `crouch_walk` | **MOUNTED** |
 
 ### Stage 01 — The Flooded Back-Alley (`stage01/` — 10 Assets · **10/10 MOUNTED**)
 
 | Sec | Asset Name | Concept PNG (`assets_concept/`) | Live Godot `.glb` Path | Target Scene & Node Hook | Scale / Instancing / Interactive Notes | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2.1 | Jute Sacks | `stage01/s01_jute_sacks_34.png` | `res://assets/stage01/s01_jute_sacks_34.glb` | `stage01_flooded_alley.tscn -> JuteSacks_Spawn / Gutter / StallFlank` & `main_menu.gd` | Grounded at spawn (`X=-0.35`), gutter (`X=21.2`), and stall (`X=48.4`) | **MOUNTED** |
-| 2.2 | Lakhori Brick Wall | `stage01/s01_lakhori_brick_wall_34.png` | `res://assets/stage01/s01_lakhori_brick_wall_34.glb` | `stage01` & `stage02` & `gym` & `main_menu.gd` (`LakhoriWallBackdrop`) | Modular 6.4u x 6.8u tiled backdrop along `Z=-2.45` with upper haveli masonry | **MOUNTED** |
-| 2.3 | Wet Cobble Gutter Slab | `stage01/s01_wet_cobble_gutter_slab_34.png` | `res://assets/stage01/s01_wet_cobble_gutter_slab_34.glb` | `WalkFloor_01A`, `WalkFloor_01B`, `ElevatedLanding_01`, `WalkFloor_02A`, `GymFloor` | Seamlessly tiled top-aligned (`align_top: true`) wet glossy cobbles (`roughness=0.32`) | **MOUNTED** |
+| 2.1 | Jute Sacks | `stage01/s01_jute_sacks_34.png` | `res://assets/stage01/s01_jute_sacks_34.glb` | `stage01_flooded_alley.tscn -> JuteSacks_Spawn / Gutter / StallFlank` & `main_menu.gd` | Grounded flush against alley walls (`Z=-1.55..-1.65`) clear of player track | **MOUNTED** |
+| 2.2 | Lakhori Brick Wall | `stage01/s01_lakhori_brick_wall_34.png` | `res://assets/stage01/s01_lakhori_brick_wall_34.glb` | `stage01`, `stage02`, `gym`, `main_menu.gd` (`LakhoriWallBackdrop`) | Modular 5.8u x 6.2u tiled backdrop at `Z=-3.15` (front `-2.62`) + overhanging sandstone cornice + overhead monsoon cables | **MOUNTED** |
+| 2.3 | Wet Cobble Gutter Slab | `stage01/s01_wet_cobble_gutter_slab_34.png` | `res://assets/stage01/s01_wet_cobble_gutter_slab_34.glb` | `WalkFloor_01A`, `WalkFloor_01B`, `ElevatedLanding_01`, `WalkFloor_02A`, `GymFloor` | Top-aligned (`local_y=1.525`) glossy cobbles + `WetRainSheen` rain-film shader flush beneath shoes | **MOUNTED** |
 | 2.4 | Rusted Storm Grate | `stage01/s01_rusted_storm_grate_34.png` | `res://assets/stage01/s01_rusted_storm_grate_34.glb` | `LeftStormGrate` (`X=-2.4`) & `YardLeftGrate` (`X=107.6`) | Rotated `90°` Y with solid boundary collider preventing off-map backtracking | **MOUNTED** |
-| 2.5 | Fallen Teal Shutter | `stage01/s01_fallen_teal_shutter_34.png` | `res://assets/stage01/s01_fallen_teal_shutter_34.glb` | `FallenShutter_Gate_Visual` (`X=32.0`) & `GymCrawl` | Box-fitted crawlspace roof over `0.72u` clearance + tight `CameraZone3D` | **MOUNTED** |
-| 2.6 | Shuttered Paan Stall | `stage01/s01_shuttered_paan_stall_34.png` | `res://assets/stage01/s01_shuttered_paan_stall_34.glb` | `ShutteredPaanStall` (`X=43.0`) & Stage 02 `OutskirtsPaanKiosk` | Interactive `InspectableClueProp` (`[E] Check Paan Stall`) with amber lamp + rattle SFX | **MOUNTED** |
-| 2.7 | Rat Drain Archway | `stage01/s01_rat_drain_archway_34.png` | `res://assets/stage01/s01_rat_drain_archway_34.glb` | `RatDrainArchway` (`X=68.0`) | Rotated `90°` Y framing `RatSwarm_01` + 3-phase `DrainFlush_01` water surge & spray VFX | **MOUNTED** |
-| 2.8 | Extinguished Clay Diya Clue | `stage01/s01_extinguished_clay_diya_clue_34.png` | `res://assets/stage01/s01_extinguished_clay_diya_clue_34.glb` | `StoryClue_ClayDiya` (`X=35.6`) | Interactive `InspectableClueProp` (`[E] Examine Clay Diya`) with warm ember pulse & whisper | **MOUNTED** |
-| 2.9 | Mossy Stone Steps | `stage01/s01_mossy_stone_steps_34.png` | `res://assets/stage01/s01_mossy_stone_steps_34.glb` | `MossyStoneSteps_Visual` (`X=93.5`) | Box-fitted over walkable 3-step collider ascending `Y=0.0 -> 1.2u` to Stage 01 Exit | **MOUNTED** |
+| 2.5 | Fallen Teal Shutter | `stage01/s01_fallen_teal_shutter_34.png` | `res://assets/stage01/s01_fallen_teal_shutter_34.glb` | `FallenShutter_Gate_Visual` (`X=32.0`) & `GymCrawl` | 2x uniform-scaled shutters propped on masonry piers over true `0.74u` crawlspace clearance | **MOUNTED** |
+| 2.6 | Shuttered Paan Stall | `stage01/s01_shuttered_paan_stall_34.png` | `res://assets/stage01/s01_shuttered_paan_stall_34.glb` | `ShutteredPaanStall` (`X=43.2, Z=-1.72`) & Stage 02 `OutskirtsPaanKiosk` | Interactive `InspectableClueProp` (`[E] Check Paan Stall`) with ambient perched `CrowSentry` overhead | **MOUNTED** |
+| 2.7 | Rat Drain Archway | `stage01/s01_rat_drain_archway_34.png` | `res://assets/stage01/s01_rat_drain_archway_34.glb` | `RatDrainArchway` (`X=68.0, Z=-1.92`) | Rotated `90°` Y flush in rear wall framing `RatSwarm_01` + 3-phase `DrainFlush_01` water surge | **MOUNTED** |
+| 2.8 | Extinguished Clay Diya Clue | `stage01/s01_extinguished_clay_diya_clue_34.png` | `res://assets/stage01/s01_extinguished_clay_diya_clue_34.glb` | `StoryClue_ClayDiya` (`X=36.2`) | Interactive `InspectableClueProp` (`[E] Examine Clay Diya`) with warm `AccentLight` ember pulse & whisper | **MOUNTED** |
+| 2.9 | Mossy Stone Steps | `stage01/s01_mossy_stone_steps_34.png` | `res://assets/stage01/s01_mossy_stone_steps_34.glb` | `MossyStoneSteps_Visual` (`X=93.5`) | Rotated **`-90°` Y** so steps climb `-X -> +X` cleanly over walkable 3-step collider to `ElevatedLanding_01` | **MOUNTED** |
 | 2.10 | Haveli Beacon Window | `stage01/s01_haveli_beacon_window_34.png` | `res://assets/stage01/s01_haveli_beacon_window_34.glb` | `HaveliBeaconWindow` (`Stage 01`, `Stage 02`, `main_menu.gd`) | Emissive North Star landmark (`keep_emissive: true`) + flickering golden beacon glow | **MOUNTED** |
 
 ### Stage 02 — The Auto-Rickshaw Yard & Chai Outskirts (`stage02/` — 10 Assets · **10/10 MOUNTED**)
 
 | Sec | Asset Name | Concept PNG (`assets_concept/`) | Live Godot `.glb` Path | Target Scene & Node Hook | Scale / Instancing / Interactive Notes | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 3.1 | Delhi Auto Rickshaw | `stage02/s02_delhi_auto_rickshaw_34.png` | `res://assets/stage02/s02_delhi_auto_rickshaw_34.glb` | `DelhiAutoRickshaw_01_Visual` (`X=118.0`) & `main_menu.gd` | Rotated `90°` Y crawlspace (`0.76u` clearance, `CP_02A`) + live yellow headlight `SpotLight3D` + clue | **MOUNTED** |
-| 3.2 | Tilted Rickshaw Shell | `stage02/s02_tilted_rickshaw_shell_34.png` | `res://assets/stage02/s02_tilted_rickshaw_shell_34.glb` | `ScrappedRickshaw_02_Visual` (`X=178.0`) | Rotated `90°` Y crawlspace shelter (`0.75u` clearance) at `CP_02B` | **MOUNTED** |
-| 3.3 | Raddi Push Crate | `stage02/s02_raddi_push_crate_34.png` | `res://assets/stage02/s02_raddi_push_crate_34.glb` | `RaddiCrate_02` (`X=204.0`) & `GymCrate` | Physics push/pull `InteractableProp` (1.12u box, mass 12.0) with scrape dust VFX | **MOUNTED** |
-| 3.4 | Overturned Veg Crate | `stage02/s02_overturned_veg_crate_34.png` | `res://assets/stage02/s02_overturned_veg_crate_34.glb` | `OverturnedVegCrate_Visual` (`X=165.0`) | Grounded stealth crouch-hidebox right past `DogStalker_02` | **MOUNTED** |
+| 3.1 | Delhi Auto Rickshaw | `stage02/s02_delhi_auto_rickshaw_34.png` | `res://assets/stage02/s02_delhi_auto_rickshaw_34.glb` | `DelhiAutoRickshaw_01_Visual` (`X=118.0`) & `main_menu.gd` | Uniform scale (`90°` Y) jacked on brick repair piers (`0.76u` clearance, `CP_02A`) + live headlight `SpotLight3D` | **MOUNTED** |
+| 3.2 | Tilted Rickshaw Shell | `stage02/s02_tilted_rickshaw_shell_34.png` | `res://assets/stage02/s02_tilted_rickshaw_shell_34.glb` | `ScrappedRickshaw_02_Visual` (`X=178.0`) | Uniform scale (`90°` Y) on brick blocks (`0.75u` clearance) at `CP_02B` | **MOUNTED** |
+| 3.3 | Raddi Push Crate | `stage02/s02_raddi_push_crate_34.png` | `res://assets/stage02/s02_raddi_push_crate_34.glb` | `RaddiCrate_02` (`X=204.0`) & `GymCrate` | Uniform physics push/pull `InteractableProp` (1.12u box, mass 12.0) with scrape dust VFX | **MOUNTED** |
+| 3.4 | Overturned Veg Crate | `stage02/s02_overturned_veg_crate_34.png` | `res://assets/stage02/s02_overturned_veg_crate_34.glb` | `OverturnedVegCrate_Visual` (`X=165.0`) | Uniform stealth crouch-hidebox propped cleanly above `0.72u` clearance past `DogStalker_02` | **MOUNTED** |
 | 3.5 | Tin Can Noise Trap | `stage02/s02_tin_can_noise_trap_34.png` | `res://assets/stage02/s02_tin_can_noise_trap_34.glb` | `TinCanTrap_02/TinCanVisual` (`X=138.0`) | Scatters/tumbles with Tween + wakes `DogStalker_02` if walked upright; safe when crouching | **MOUNTED** |
-| 3.6 | Corrugated Dog Awning | `stage02/s02_corrugated_dog_awning_34.png` | `res://assets/stage02/s02_corrugated_dog_awning_34.glb` | `DogShelterAwning` (`X=154.0`) | Shelters sleeping `DogStalker_02` under warm dim awning lamp | **MOUNTED** |
-| 3.7 | Wooden Chai Bench | `stage02/s02_wooden_chai_bench_34.png` | `res://assets/stage02/s02_wooden_chai_bench_34.glb` | `WoodenChaiBench_Visual` (`X=194.0`) | Low crawl-under chai bench (`0.74u` clearance) before Raddi crate puzzle | **MOUNTED** |
-| 3.8 | Scrap Tire Stack | `stage02/s02_scrap_tire_stack_34.png` | `res://assets/stage02/s02_scrap_tire_stack_34.glb` | `ScrapTires_01..03` (`X=147.8`, `171.4`, `186.2`) | Yard silhouette flanks and environmental storytelling | **MOUNTED** |
-| 3.9 | Delhi Electric Meter Box | `stage02/s02_delhi_electric_meter_box_34.png` | `res://assets/stage02/s02_delhi_electric_meter_box_34.glb` | `ElectricMeterBox_02` (`X=127.0`) | Interactive `InspectableClueProp` (`[E] Pull Fuse Lever`) with spark flicker toggling yard floodlight | **MOUNTED** |
-| 3.10 | Retaining Wall Ledge | `stage02/s02_retaining_wall_ledge_34.png` | `res://assets/stage02/s02_retaining_wall_ledge_34.glb` | `KulhadStep_Low` (`X=219.5`), `KulhadPlatform_Exit` (`X=225.5`), `GymLedge` | Box-fitted stepped retaining wall ledges leading to Stage 02 Exit Portal | **MOUNTED** |
+| 3.6 | Corrugated Dog Awning | `stage02/s02_corrugated_dog_awning_34.png` | `res://assets/stage02/s02_corrugated_dog_awning_34.glb` | `DogShelterAwning` (`X=154.0, Z=-1.68`) | Shelters sleeping `DogStalker_02` + hosts startled `YardPigeons_Awning` flock on tin roof | **MOUNTED** |
+| 3.7 | Wooden Chai Bench | `stage02/s02_wooden_chai_bench_34.png` | `res://assets/stage02/s02_wooden_chai_bench_34.glb` | `WoodenChaiBench_Visual` (`X=194.0`) | Grounded open-legged uniform chai bench (`0.74u` clearance) before Raddi crate puzzle | **MOUNTED** |
+| 3.8 | Scrap Tire Stack | `stage02/s02_scrap_tire_stack_34.png` | `res://assets/stage02/s02_scrap_tire_stack_34.glb` | `ScrapTires_01..03` (`X=147.8`, `171.4`, `186.2`, `Z=-1.75`) | Wall-flush yard silhouette flanks and environmental storytelling | **MOUNTED** |
+| 3.9 | Delhi Electric Meter Box | `stage02/s02_delhi_electric_meter_box_34.png` | `res://assets/stage02/s02_delhi_electric_meter_box_34.glb` | `ElectricMeterBox_02` (`X=127.0, Z=-2.28`) | Mounted flush onto rear brick wall; `[E] Pull Fuse Lever` toggles yard floodlight + sparks | **MOUNTED** |
+| 3.10 | Retaining Wall Ledge | `stage02/s02_retaining_wall_ledge_34.png` | `res://assets/stage02/s02_retaining_wall_ledge_34.glb` | `KulhadStep_Low` (`X=219.5`), `KulhadPlatform_Exit` (`X=225.5`), `GymLedge` | Stepped retaining wall ledges leading cleanly to Stage 02 Exit Portal | **MOUNTED** |
 
 
 ### Stage 03 — The Boiling Chai Bazaar (`stage03/` — 10 Assets)

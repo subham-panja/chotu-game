@@ -7,6 +7,7 @@ const WALL_GLB := "res://assets/stage01/s01_lakhori_brick_wall_34.glb"
 const RICKSHAW_GLB := "res://assets/stage02/s02_delhi_auto_rickshaw_34.glb"
 const SACKS_GLB := "res://assets/stage01/s01_jute_sacks_34.glb"
 const BEACON_GLB := "res://assets/stage01/s01_haveli_beacon_window_34.glb"
+const CROW_GLB := "res://assets/enemies/crow_sentry_front.glb"
 
 var _diorama_cam: Camera3D
 var _cam_time: float = 0.0
@@ -37,22 +38,41 @@ func _build_3d_diorama() -> void:
 
 	GrayboxStageFactory.setup_monsoon_environment(root)
 	GrayboxStageFactory.add_tiled_cobble_floor(root, "MenuCobbles", -6.0, 9.0, 0.0, 4.2, COBBLE_GLB)
-	GrayboxStageFactory.add_tiled_lakhori_walls(root, -7.0, 10.0, 0.0, -2.2, WALL_GLB, Color(0.84, 0.74, 0.68))
+	GrayboxStageFactory.add_tiled_lakhori_walls(root, -7.0, 10.0, 0.0, -2.75, WALL_GLB, Color(0.84, 0.74, 0.68))
+	GrayboxStageFactory.add_alley_atmosphere_dressing(root, -6.0, 9.0, 0.0)
 
 	# Warm Old Delhi street lantern + golden Haveli window behind Chotu
-	GrayboxStageFactory.add_warm_lantern(root, "MenuLantern", Vector3(1.15, 3.1, -1.15), Color(1.0, 0.68, 0.28), 3.0, 10.0)
+	GrayboxStageFactory.add_warm_lantern(root, "MenuLantern", Vector3(1.15, 3.1, -1.75), Color(1.0, 0.68, 0.28), 3.0, 10.0)
 	GrayboxStageFactory.add_haveli_beacon_landmark(root, Vector3(4.2, 4.0, -6.5), 3.8, -12.0)
 
 	# Auto-rickshaw parked in right background + jute sacks + puddle
 	GrayboxStageFactory.add_glb_prop(
-		root, "MenuRickshaw", Vector3(3.35, 0.0, -0.55), RICKSHAW_GLB, 2.05, 72.0,
+		root, "MenuRickshaw", Vector3(3.35, 0.0, -0.65), RICKSHAW_GLB, 2.05, 72.0,
 		{"roughness": 0.44, "metallic": 0.25, "enable_rim": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		root, "MenuSacks", Vector3(-0.35, 0.0, -0.95), SACKS_GLB, 1.05, 24.0,
+		root, "MenuSacks", Vector3(-0.35, 0.0, -1.45), SACKS_GLB, 1.05, 24.0,
 		{"roughness": 0.85}
 	)
 	GrayboxStageFactory.add_puddle(root, "MenuPuddle", 1.35, 0.0, 3.2)
+
+	# Ambient perched crow watching from the rickshaw canopy
+	if ResourceLoader.exists(CROW_GLB):
+		var crow_holder := Node3D.new()
+		crow_holder.name = "MenuCrow"
+		crow_holder.position = Vector3(3.25, 2.04, -0.58)
+		root.add_child(crow_holder)
+		var crow_model := GlbAssetLoader.mount_uniform_grounded(
+			crow_holder, CROW_GLB, 0.56, -42.0, Vector3.ZERO,
+			{"name": "CrowMenuGlb", "roughness": 0.44, "enable_rim": true}
+		)
+		if crow_model:
+			var cap := _find_anim_player(crow_model)
+			if cap and cap.has_animation("idle"):
+				var canim := cap.get_animation("idle")
+				if canim:
+					canim.loop_mode = Animation.LOOP_LINEAR
+				cap.play("idle")
 
 	# Hero Chotu idling in the rain on the right rule-of-thirds vertical!
 	var chotu_holder := Node3D.new()

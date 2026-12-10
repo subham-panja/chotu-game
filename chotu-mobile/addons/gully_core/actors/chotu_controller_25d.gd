@@ -54,6 +54,13 @@ var _external_wind_x: float = 0.0
 var _target_visual_yaw: float = 0.0
 var _anim_lookup: Dictionary = {}
 var _current_logical_anim: String = ""
+var _anim_time: float = 0.0
+var _squash_y: float = 1.0
+var _squash_vel: float = 0.0
+var _lean_pitch: float = 0.0
+var _bank_roll: float = 0.0
+var _last_air_vy: float = 0.0
+var _death_tween: Tween = null
 
 var _collision_shape: CollisionShape3D
 var _capsule: CapsuleShape3D
@@ -297,14 +304,17 @@ func unregister_interactable(node: Node) -> void:
 		_release_grab()
 
 func _physics_process(delta: float) -> void:
+	_anim_time += delta
 	if is_dead:
 		return
 
-	# Smoothly rotate visual root toward facing direction
+	# Smoothly rotate visual root toward facing direction & track turn angular delta for banking
+	var prev_yaw := _visual_root.rotation.y if _visual_root else 0.0
 	if _visual_root:
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_visual_yaw, clampf(turn_lerp_speed * delta, 0.0, 1.0))
 
 	if is_hoisting_ledge:
+		_update_secondary_motion(delta, 0.0, 0.0)
 		return
 
 	var input_x := Input.get_axis("move_left", "move_right")
@@ -372,10 +382,15 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_VELOCITY
 		_coyote_timer = 0.0
 		_jump_buffer_timer = 0.0
+		_squash_y = 1.15
+		_squash_vel = 0.0
 		GullyAudioManager.play_sfx("sfx_chotu_jump_takeoff", global_position, true, 10.0)
 		GullyEventBus.noise_emitted.emit(global_position, 0.30, 8.0, &"jump")
 		_trigger_splash_burst()
 		_play_anim("jump", 0.08, 1.65, true)
+
+	if not is_on_floor():
+		_last_air_vy = minf(_last_air_vy, velocity.y)
 
 	_was_on_floor = is_on_floor()
 	move_and_slide()
@@ -398,12 +413,15 @@ func _physics_process(delta: float) -> void:
 
 	_emit_exposure()
 	_update_locomotion_anim()
+	var yaw_rate := (angle_difference(prev_yaw, _visual_root.rotation.y) / maxf(delta, 0.001)) if _visual_root else 0.0
+	_update_secondary_motion(delta, input_x, yaw_rate)
 
 func _process_climbing(delta: float, input_x: float, input_z: float) -> void:
 	var climb_y := -input_z # W/Up climbs upward
 	velocity = Vector3(input_x * CLIMB_SPEED * 0.65, climb_y * CLIMB_SPEED, 0.0)
 	move_and_slide()
 	_play_anim("climb", 0.12, 1.0 if velocity.length() > 0.15 else 0.0)
+	_update_secondary_motion(delta, input_x, 0.0)
 	if Input.is_action_just_pressed("jump") or not Input.is_action_pressed("interact"):
 		is_climbing = false
 		_active_cable = null
@@ -512,11 +530,75 @@ func _emit_footstep() -> void:
 	GullyEventBus.noise_emitted.emit(global_position, noise, 6.0 + noise * 12.0, &"footstep")
 
 func _on_landed() -> void:
+	var impact := clampf(absf(_last_air_vy) / 14.0, 0.15, 1.0)
+	_last_air_vy = 0.0
+	_squash_y = lerpf(0.88, 0.74, impact)
+	_squash_vel = 0.0
 	GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 12.0)
-	GullyEventBus.noise_emitted.emit(global_position, 0.45, 10.0, &"land")
-	GullyEventBus.camera_trauma_requested.emit(0.06, global_position)
+	GullyEventBus.noise_emitted.emit(global_position, 0.35 + impact * 0.28, 8.0 + impact * 4.0, &"land")
+	GullyEventBus.camera_trauma_requested.emit(0.04 + impact * 0.08, global_position)
 	_trigger_splash_burst()
 	_current_logical_anim = ""
+
+func _update_secondary_motion(delta: float, input_x: float, yaw_rate: float) -> void:
+	if _model_mount == null:
+		return
+
+	# Critically damped spring back to 1.0 for squash & stretch
+	var spring_k := 135.0
+	var damp := 17.5
+	var force := (1.0 - _squash_y) * spring_k - _squash_vel * damp
+	_squash_vel += force * delta
+	_squash_y = clampf(_squash_y + _squash_vel * delta, 0.70, 1.24)
+
+	# Target forward pitch (in _visual_root local frame, -Z rotation leans head toward +X forward)
+	var target_lean := 0.0
+	var target_bank := clampf(-yaw_rate * 0.025, -0.18, 0.18)
+	var bob_y := 0.0
+	var breath_scale := 1.0
+
+	if is_climbing:
+		var climb_moving := velocity.length() > 0.15
+		target_lean = -0.12
+		target_bank = sin(_anim_time * 7.5) * (0.09 if climb_moving else 0.015)
+		bob_y = sin(_anim_time * 15.0) * (0.025 if climb_moving else 0.0)
+	elif is_hoisting_ledge:
+		target_lean = -0.22
+	elif not is_on_floor():
+		target_lean = clampf(-velocity.y * 0.022, -0.16, 0.14)
+	elif _grabbed_prop != null:
+		var push_dir := input_x * float(facing_sign)
+		if push_dir > 0.08:
+			target_lean = -0.22 # Leaning hard into crate while pushing
+		elif push_dir < -0.08:
+			target_lean = 0.16 # Bracing back while pulling crate
+		else:
+			target_lean = -0.06
+	elif is_crouching:
+		if absf(velocity.x) > 0.2:
+			target_lean = -0.10
+			bob_y = absf(sin(_anim_time * 8.0)) * 0.018
+		else:
+			# Subtle tense breathing while tucked in shadow or crawlspace
+			target_lean = -0.04
+			breath_scale = 1.0 + sin(_anim_time * 3.1) * 0.018
+	elif is_sprinting:
+		target_lean = -0.17
+		bob_y = absf(sin(_anim_time * 13.5)) * 0.024
+	elif absf(velocity.x) > 0.22:
+		target_lean = -0.06
+		bob_y = absf(sin(_anim_time * 9.0)) * 0.014
+	else:
+		breath_scale = 1.0 + sin(_anim_time * 2.1) * 0.010
+
+	_lean_pitch = lerpf(_lean_pitch, target_lean, clampf(delta * 10.5, 0.0, 1.0))
+	_bank_roll = lerpf(_bank_roll, target_bank, clampf(delta * 11.0, 0.0, 1.0))
+
+	var final_sy := _squash_y * breath_scale
+	var final_sxz := 1.0 / sqrt(maxf(_squash_y, 0.5))
+	_model_mount.scale = Vector3(final_sxz, final_sy, final_sxz)
+	_model_mount.position.y = bob_y
+	_model_mount.rotation = Vector3(_bank_roll, 0.0, _lean_pitch)
 
 func _emit_exposure() -> void:
 	var exp_val := 0.75
@@ -586,17 +668,27 @@ func _play_anim(logical_name: String, blend: float = 0.12, speed_scale: float = 
 		_current_logical_anim = logical_name
 	_anim_player.speed_scale = speed_scale
 
-func _on_player_died(_cause: StringName, _pos: Vector3) -> void:
+func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 	is_dead = true
 	_release_grab()
 	velocity = Vector3.ZERO
 	if _anim_player:
-		_anim_player.speed_scale = 0.25
+		_anim_player.speed_scale = 0.22
+	if _death_tween and _death_tween.is_running():
+		_death_tween.kill()
 	if _visual_root:
-		var tw := create_tween()
-		tw.tween_property(_visual_root, "rotation_degrees:z", -75.0 * facing_sign, 0.35).set_trans(Tween.TRANS_QUAD)
+		var away_dir := -facing_sign
+		if killer_pos != Vector3.ZERO and absf(killer_pos.x - global_position.x) > 0.05:
+			away_dir = 1 if (global_position.x >= killer_pos.x) else -1
+		_death_tween = create_tween().set_ignore_time_scale(true).set_parallel(true)
+		_death_tween.tween_property(_visual_root, "rotation_degrees:z", -78.0 * float(away_dir), 0.95).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_death_tween.tween_property(_visual_root, "position:y", -0.14, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		if _model_mount:
+			_death_tween.tween_property(_model_mount, "rotation", Vector3(0.18, 0.0, 0.0), 0.85).set_trans(Tween.TRANS_SINE)
 
 func reset_after_respawn(spawn_pos: Vector3) -> void:
+	if _death_tween and _death_tween.is_running():
+		_death_tween.kill()
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	is_dead = false
@@ -605,10 +697,20 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	is_crouching = false
 	_crawlspace_count = 0
 	is_in_crawlspace = false
+	_last_air_vy = 0.0
+	_squash_y = 1.0
+	_squash_vel = 0.0
+	_lean_pitch = 0.0
+	_bank_roll = 0.0
 	_apply_crouch_capsule(false)
 	_active_cable = null
 	_release_grab()
 	if _visual_root:
 		_visual_root.rotation_degrees.z = 0.0
+		_visual_root.position = Vector3.ZERO
+	if _model_mount:
+		_model_mount.position = Vector3.ZERO
+		_model_mount.rotation = Vector3.ZERO
+		_model_mount.scale = Vector3.ONE
 	_current_logical_anim = ""
 	_play_anim("idle", 0.08, 1.0, true)
