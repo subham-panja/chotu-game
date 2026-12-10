@@ -1,7 +1,7 @@
 class_name PigeonFlock
 extends Area3D
-## Acoustic Alarm Roost Flock (Stage 05 Tailor's Cloth Gully + ambient roost in Stage 02).
-## Instances multiple rigged pigeon_flock_front.glb birds playing idle/walk on perch, bursting into takeoff/fly when startled!
+## Acoustic Alarm Roost Flock (Stage 05 Tailor's Cloth Gully + ambient roosts across Old Delhi).
+## Instances multiple rigged pigeon_flock_front.glb birds pecking/walking on perch, bursting into takeoff/fly + feather burst when startled!
 
 @export var pigeon_count: int = 5
 @export var roost_y: float = 1.48
@@ -10,7 +10,9 @@ extends Area3D
 @export var glb_model_path: String = "res://assets/enemies/pigeon_flock_front.glb"
 
 var _flushed: bool = false
+var _time: float = 0.0
 var _birds: Array[Dictionary] = []
+var _feather_vfx: GPUParticles3D
 
 func _ready() -> void:
 	add_to_group("resettable_prop")
@@ -18,6 +20,7 @@ func _ready() -> void:
 	collision_mask = 1 << 1
 	body_entered.connect(_on_body_entered)
 	_spawn_pigeons()
+	_setup_feather_vfx()
 
 func _spawn_pigeons() -> void:
 	if not ResourceLoader.exists(glb_model_path):
@@ -50,15 +53,97 @@ func _spawn_pigeons() -> void:
 					ap.play(String(anims["idle"]))
 					ap.seek(fmod(float(i) * 0.41, 1.2), true)
 		add_child(bird)
-		_birds.append({"node": bird, "base_pos": base_pos, "ap": ap, "anims": anims})
+		_birds.append({
+			"node": bird,
+			"base_pos": base_pos,
+			"base_yaw": deg_to_rad(yaw),
+			"phase": float(i) * 1.37,
+			"ap": ap,
+			"anims": anims,
+			"cur_clip": "idle",
+		})
+
+func _setup_feather_vfx() -> void:
+	_feather_vfx = GPUParticles3D.new()
+	_feather_vfx.name = "VFX_PigeonFeathers"
+	_feather_vfx.position = Vector3(0.0, roost_y + 0.3, 0.0)
+	_feather_vfx.amount = 22
+	_feather_vfx.lifetime = 1.25
+	_feather_vfx.one_shot = true
+	_feather_vfx.explosiveness = 0.85
+	_feather_vfx.emitting = false
+	_feather_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(roost_span_x * 0.45, 0.25, 0.25)
+	pm.direction = Vector3(0.0, 0.85, 0.0)
+	pm.spread = 70.0
+	pm.initial_velocity_min = 1.0
+	pm.initial_velocity_max = 2.8
+	pm.gravity = Vector3(0.15, -1.6, 0.0)
+	pm.scale_min = 0.05
+	pm.scale_max = 0.11
+	pm.color = Color(0.76, 0.80, 0.86, 0.88)
+	_feather_vfx.process_material = pm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.12, 0.06)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(0.76, 0.80, 0.86, 0.88)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = mat
+	_feather_vfx.draw_pass_1 = qm
+	add_child(_feather_vfx)
+
+func _physics_process(delta: float) -> void:
+	if _flushed:
+		return
+	_time += delta
+	# Lively pecking/shuffling behavior on the roost
+	for b in _birds:
+		var bird := b["node"] as Node3D
+		if bird == null:
+			continue
+		var ph := float(b["phase"])
+		var cycle := fmod(_time + ph, 4.4)
+		var base_p := b["base_pos"] as Vector3
+		var ap := b["ap"] as AnimationPlayer
+		var anims: Dictionary = b["anims"]
+		if cycle > 3.1:
+			bird.position.x = base_p.x + sin((cycle - 3.1) * 3.8) * 0.14
+			bird.rotation.y = float(b["base_yaw"]) + sin((cycle - 3.1) * 2.5) * 0.35
+			if ap and anims.has("walk") and String(b["cur_clip"]) != "walk":
+				ap.play(String(anims["walk"]), 0.15)
+				b["cur_clip"] = "walk"
+		else:
+			bird.position.x = lerpf(bird.position.x, base_p.x, clampf(delta * 4.0, 0.0, 1.0))
+			if ap and anims.has("idle") and String(b["cur_clip"]) != "idle":
+				ap.play(String(anims["idle"]), 0.18)
+				b["cur_clip"] = "idle"
+
+	# Also startle if Chotu sprints closely past the roost
+	var players := get_tree().get_nodes_in_group("player")
+	if not players.is_empty() and players[0] is ChotuController25D:
+		var chotu := players[0] as ChotuController25D
+		if chotu.is_sprinting and global_position.distance_to(chotu.global_position) < 3.6:
+			_trigger_flush()
 
 func _on_body_entered(body: Node3D) -> void:
 	if _flushed or not body.is_in_group("player"):
 		return
 	if body is ChotuController25D and (body as ChotuController25D).is_crouching:
 		return
+	_trigger_flush()
+
+func _trigger_flush() -> void:
+	if _flushed:
+		return
 	_flushed = true
 	GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 18.0)
+	if _feather_vfx:
+		_feather_vfx.restart()
+		_feather_vfx.emitting = true
 	if not ambient_only:
 		GullyEventBus.noise_emitted.emit(global_position, 0.90, 20.0, &"pigeon_alarm")
 		GullyChaosDirector.bump_tension(0.75)
@@ -95,6 +180,7 @@ func reset_prop() -> void:
 		if ap and anims.has("idle"):
 			ap.play(String(anims["idle"]), 0.1)
 			ap.speed_scale = 1.0
+			b["cur_clip"] = "idle"
 
 func _find_anim(root: Node) -> AnimationPlayer:
 	if root is AnimationPlayer:

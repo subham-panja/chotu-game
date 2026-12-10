@@ -45,6 +45,9 @@ var _whisper_tween: Tween
 
 # Bottom-right unobtrusive controls bar
 var _controls_bar: PanelContainer
+var _controls_label: Label
+var _mode_badge_label: Label
+var _is_4d_zone: bool = false
 
 # Fullscreen dramatic Black & White death typography overlay
 var _death_overlay: Control
@@ -57,6 +60,7 @@ var _pause_instance: Control
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_overlays()
 	GullyEventBus.tension_changed.connect(_on_tension_changed)
 	GullyEventBus.exposure_changed.connect(_on_exposure_changed)
@@ -66,11 +70,15 @@ func _ready() -> void:
 	GullyEventBus.player_respawned.connect(_on_player_respawned)
 	GullyEventBus.interaction_hint_changed.connect(_on_interaction_hint)
 	GullyEventBus.story_whisper_requested.connect(_on_story_whisper)
+	GullyEventBus.movement_mode_changed.connect(_on_movement_mode_changed)
 
 func _process(delta: float) -> void:
 	var real_dt := delta / maxf(Engine.time_scale, 0.08)
 	_noise_level = maxf(0.0, _noise_level - real_dt * 1.15)
 	_update_noise_bars()
+	if _tension_rect and _tension_rect.material is ShaderMaterial:
+		var flash := clampf(GullyChaosDirector.lightning_timer * 2.5, 0.0, 1.0)
+		(_tension_rect.material as ShaderMaterial).set_shader_parameter("lightning_flash", flash)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
@@ -92,6 +100,12 @@ func _build_overlays() -> void:
 		mat.shader = t_shader
 		_tension_rect.material = mat
 	add_child(_tension_rect)
+
+	# 1b. BackBufferCopy so DeathDesaturate reads the composited TensionLens frame cleanly
+	var bbc := BackBufferCopy.new()
+	bbc.name = "PostProcessBufferCopy"
+	bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	add_child(bbc)
 
 	# 2. Noir Black-and-White Death Desaturation + Film Grain + Fade-to-Black Curtain
 	_death_rect = ColorRect.new()
@@ -215,6 +229,13 @@ func _build_top_left_cluster() -> void:
 		bar.color = Color(0.24, 0.30, 0.40, 0.45)
 		bars_row.add_child(bar)
 		_noise_bars.append(bar)
+
+	# Row 3: Contextual movement mode tag (2-Way Alley vs 4-Way Courtyard)
+	_mode_badge_label = Label.new()
+	_mode_badge_label.text = "2-WAY ALLEY · A / D"
+	_mode_badge_label.add_theme_color_override("font_color", Color(0.62, 0.72, 0.84, 0.78))
+	_mode_badge_label.add_theme_font_size_override("font_size", 10)
+	vbox.add_child(_mode_badge_label)
 
 	_hud_root.add_child(card)
 
@@ -380,12 +401,12 @@ func _build_controls_strip() -> void:
 	csb.content_margin_bottom = 4
 	_controls_bar.add_theme_stylebox_override("panel", csb)
 
-	var lbl := Label.new()
-	lbl.text = "A/D Move  ·  C Crouch  ·  Shift Sprint  ·  Space Jump  ·  E Interact  ·  R Checkpoint  ·  Esc Pause"
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	lbl.add_theme_color_override("font_color", Color(0.70, 0.77, 0.88, 0.78))
-	lbl.add_theme_font_size_override("font_size", 11)
-	_controls_bar.add_child(lbl)
+	_controls_label = Label.new()
+	_controls_label.text = "A/D Move (2-Way)  ·  C Crouch  ·  Shift Sprint  ·  Space Jump  ·  E Grab / Pick Up  ·  R Reload  ·  Esc Pause"
+	_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_controls_label.add_theme_color_override("font_color", Color(0.70, 0.77, 0.88, 0.78))
+	_controls_label.add_theme_font_size_override("font_size", 11)
+	_controls_bar.add_child(_controls_label)
 	_hud_root.add_child(_controls_bar)
 
 func _build_death_overlay() -> void:
@@ -518,9 +539,25 @@ func _update_noise_bars() -> void:
 		else:
 			bar.color = Color(0.24, 0.30, 0.40, 0.35)
 
+func _on_movement_mode_changed(is_4d: bool, zone_label: String) -> void:
+	_is_4d_zone = is_4d
+	if _mode_badge_label:
+		if is_4d:
+			var z_tag := zone_label.to_upper() if not zone_label.is_empty() else "COURTYARD"
+			_mode_badge_label.text = "4-WAY %s · W / A / S / D" % z_tag
+			_mode_badge_label.add_theme_color_override("font_color", Color(0.96, 0.76, 0.34, 0.95))
+		else:
+			_mode_badge_label.text = "2-WAY ALLEY · A / D"
+			_mode_badge_label.add_theme_color_override("font_color", Color(0.62, 0.72, 0.84, 0.78))
+	if _controls_label:
+		if is_4d:
+			_controls_label.text = "W/A/S/D Move (4-Way 3D)  ·  C Crouch  ·  Shift Sprint  ·  Space Jump  ·  E Grab / Pick Up  ·  Esc Pause"
+		else:
+			_controls_label.text = "A/D Move (2-Way)  ·  C Crouch  ·  Shift Sprint  ·  Space Jump  ·  E Grab / Pick Up  ·  R Reload  ·  Esc Pause"
+
 func _death_caption_for_cause(cause: StringName) -> String:
 	match cause:
-		&"dog_bite":
+		&"dog_bite", &"dog_stalker":
 			return "CAUGHT BY THE HOUND"
 		&"rat_swarm":
 			return "OVERWHELMED BY THE SWARM"
@@ -532,6 +569,8 @@ func _death_caption_for_cause(cause: StringName) -> String:
 			return "SPOTTED IN THE SEARCHLIGHT"
 		&"alley_cat":
 			return "AMBUSHED FROM ABOVE"
+		&"rooftop_bandar":
+			return "PELTED BY THE MACAQUE"
 		&"steam_scald":
 			return "SCALDED BY STEAM"
 		&"manual_reload":

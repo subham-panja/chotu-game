@@ -101,6 +101,57 @@ static func add_warm_lantern(
 		hood.material_override = hmat
 		holder.add_child(hood)
 
+		if not spark_mode and ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
+			var cone_mesh := MeshInstance3D.new()
+			cone_mesh.name = "VolumetricLanternCone"
+			var vc := CylinderMesh.new()
+			vc.top_radius = 0.16
+			vc.bottom_radius = clampf(light_range * 0.24, 1.4, 2.8)
+			vc.height = clampf(pos.y - 0.1, 2.2, 4.4)
+			vc.radial_segments = 14
+			cone_mesh.mesh = vc
+			cone_mesh.position = Vector3(0.0, -vc.height * 0.5, 0.0)
+			cone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var sm := ShaderMaterial.new()
+			sm.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
+			sm.set_shader_parameter("shaft_color", Color(color.r, color.g, color.b, 1.0))
+			sm.set_shader_parameter("intensity", clampf(energy * 0.14, 0.18, 0.42))
+			sm.set_shader_parameter("dust_speed", 0.36)
+			cone_mesh.material_override = sm
+			holder.add_child(cone_mesh)
+
+		if not spark_mode:
+			var moths := GPUParticles3D.new()
+			moths.name = "VFX_LanternMoths"
+			moths.position = Vector3(0.0, -0.18, 0.0)
+			moths.amount = 8
+			moths.lifetime = 1.6
+			moths.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var m_pm := ParticleProcessMaterial.new()
+			m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			m_pm.emission_sphere_radius = 0.55
+			m_pm.direction = Vector3(0.0, 0.3, 0.0)
+			m_pm.spread = 180.0
+			m_pm.initial_velocity_min = 0.18
+			m_pm.initial_velocity_max = 0.55
+			m_pm.gravity = Vector3(0.0, 0.05, 0.0)
+			m_pm.orbit_velocity_min = 0.35
+			m_pm.orbit_velocity_max = 0.95
+			m_pm.scale_min = 0.025
+			m_pm.scale_max = 0.05
+			m_pm.color = Color(color.r, color.g, color.b, 0.82)
+			moths.process_material = m_pm
+			var m_qm := QuadMesh.new()
+			m_qm.size = Vector2(0.05, 0.05)
+			var m_mat := StandardMaterial3D.new()
+			m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m_mat.albedo_color = Color(1.0, 0.88, 0.62, 0.85)
+			m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m_qm.material = m_mat
+			moths.draw_pass_1 = m_qm
+			holder.add_child(moths)
+
 	parent.add_child(holder)
 	return light
 
@@ -152,6 +203,7 @@ static func add_tiled_cobble_floor(
 		sh.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
 		sh.set_shader_parameter("base_color", Color(0.08, 0.13, 0.20))
 		sheen.material_override = sh
+		sheen.add_to_group("wet_surface_vfx")
 	else:
 		var smat := StandardMaterial3D.new()
 		smat.albedo_color = Color(0.08, 0.13, 0.20, 0.85)
@@ -189,6 +241,7 @@ static func add_tiled_cobble_floor(
 			smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
 			smat.set_shader_parameter("base_color", Color(0.14, 0.17, 0.22))
 			fallback.material_override = smat
+			fallback.add_to_group("wet_surface_vfx")
 		body.add_child(fallback)
 
 	parent.add_child(body)
@@ -352,6 +405,26 @@ static func add_haveli_beacon_landmark(
 	glow.flicker_speed = 2.6
 	glow.omni_range = 24.0
 	holder.add_child(glow)
+
+	if ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
+		var ray := MeshInstance3D.new()
+		ray.name = "HaveliGodRayShaft"
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.15
+		cyl.bottom_radius = 4.6
+		cyl.height = 12.0
+		cyl.radial_segments = 16
+		ray.mesh = cyl
+		ray.position = Vector3(0.0, target_height * 0.45 - 3.2, 4.6)
+		ray.rotation_degrees = Vector3(48.0, 0.0, 0.0)
+		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rmat := ShaderMaterial.new()
+		rmat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
+		rmat.set_shader_parameter("shaft_color", Color(1.0, 0.72, 0.30, 1.0))
+		rmat.set_shader_parameter("intensity", 0.44)
+		rmat.set_shader_parameter("dust_speed", 0.48)
+		ray.material_override = rmat
+		holder.add_child(ray)
 
 	parent.add_child(holder)
 	return holder
@@ -604,6 +677,35 @@ static func add_inspectable_clue(
 	accent.flicker_speed = 3.2
 	prop.add_child(accent)
 
+	var motes := GPUParticles3D.new()
+	motes.name = "VFX_StoryMoteHint"
+	motes.position = Vector3(0.0, 0.28, 0.0)
+	motes.amount = 8
+	motes.lifetime = 1.8
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m_pm := ParticleProcessMaterial.new()
+	m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m_pm.emission_sphere_radius = 0.36
+	m_pm.direction = Vector3(0.0, 1.0, 0.0)
+	m_pm.spread = 28.0
+	m_pm.initial_velocity_min = 0.18
+	m_pm.initial_velocity_max = 0.45
+	m_pm.gravity = Vector3(0.0, 0.06, 0.0)
+	m_pm.scale_min = 0.025
+	m_pm.scale_max = 0.055
+	m_pm.color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.78)
+	motes.process_material = m_pm
+	var m_qm := QuadMesh.new()
+	m_qm.size = Vector2(0.06, 0.06)
+	var m_mat := StandardMaterial3D.new()
+	m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m_mat.albedo_color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.80)
+	m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m_qm.material = m_mat
+	motes.draw_pass_1 = m_qm
+	prop.add_child(motes)
+
 	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 		GlbAssetLoader.mount_uniform_grounded(
 			prop,
@@ -672,6 +774,7 @@ static func add_solid_box(
 		smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
 		smat.set_shader_parameter("base_color", color)
 		mesh_inst.material_override = smat
+		mesh_inst.add_to_group("wet_surface_vfx")
 	else:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = color
@@ -776,6 +879,7 @@ static func add_puddle(parent: Node3D, node_name: String, center_x: float, floor
 		smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
 		smat.set_shader_parameter("base_color", Color(0.08, 0.16, 0.27))
 		mesh.material_override = smat
+		mesh.add_to_group("wet_surface_vfx")
 	else:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.08, 0.16, 0.26, 0.72)
@@ -818,6 +922,37 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 		smat.shader = load("res://game/assets/vfx/gutter_torrent_water.gdshader")
 		water.material_override = smat
 	pit.add_child(water)
+
+	# Continuous monsoon gutter foam spray rising from rushing storm water
+	var foam := GPUParticles3D.new()
+	foam.name = "VFX_GutterFoamTorrent"
+	foam.position = Vector3(0.0, 0.16, 0.0)
+	foam.amount = clampi(int(size.x * 6.0), 12, 48)
+	foam.lifetime = 0.65
+	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var f_pm := ParticleProcessMaterial.new()
+	f_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	f_pm.emission_box_extents = Vector3(size.x * 0.45, 0.06, size.z * 0.35)
+	f_pm.direction = Vector3(0.25, 1.0, 0.35)
+	f_pm.spread = 38.0
+	f_pm.initial_velocity_min = 0.6
+	f_pm.initial_velocity_max = 1.65
+	f_pm.gravity = Vector3(0.0, -4.5, 0.0)
+	f_pm.scale_min = 0.04
+	f_pm.scale_max = 0.11
+	f_pm.color = Color(0.76, 0.88, 0.96, 0.62)
+	foam.process_material = f_pm
+	var f_qm := QuadMesh.new()
+	f_qm.size = Vector2(0.11, 0.11)
+	var f_mat := StandardMaterial3D.new()
+	f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	f_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	f_mat.albedo_color = Color(0.80, 0.90, 0.98, 0.65)
+	f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	f_qm.material = f_mat
+	foam.draw_pass_1 = f_qm
+	pit.add_child(foam)
+
 	parent.add_child(pit)
 
 static func add_push_crate(parent: Node3D, node_name: String, pos: Vector3, min_x: float, max_x: float) -> InteractableProp:
@@ -953,3 +1088,183 @@ static func add_exit_portal(parent: Node3D, stage_id: int, pos: Vector3) -> void
 static func add_backdrop_walls(parent: Node3D, start_x: float, end_x: float, base_y: float, tint: Color) -> void:
 	add_tiled_lakhori_walls(parent, start_x, end_x, base_y, -3.15, GLB_LAKHORI_WALL, tint)
 	add_haveli_beacon_landmark(parent, Vector3(end_x - 10.0, base_y + 18.0, -34.0), 6.2, 0.0)
+
+static func add_depth_walk_zone(
+	parent: Node3D,
+	zone_id: String,
+	zone_label: String,
+	center_pos: Vector3,
+	box_size: Vector3,
+	z_min: float = -1.35,
+	z_max: float = 1.25,
+	return_z: float = 0.0
+) -> DepthWalkZone:
+	var dz := DepthWalkZone.new()
+	dz.name = zone_id
+	dz.zone_id = zone_id
+	dz.zone_label = zone_label
+	dz.z_min = z_min
+	dz.z_max = z_max
+	dz.return_z_center = return_z
+	dz.position = center_pos
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = box_size
+	col.shape = box
+	dz.add_child(col)
+	parent.add_child(dz)
+	return dz
+
+static func add_carryable_prop(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	label: String = "Pick Up Clay Kulhad",
+	prop_kind: String = "kulhad",
+	glb_path: String = ""
+) -> CarryableProp:
+	var item := CarryableProp.new()
+	item.name = node_name
+	item.prop_label = label
+	item.position = pos
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.32, 0.30, 0.32)
+	col.shape = box
+	item.add_child(col)
+
+	var mounted: Node3D = null
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+		mounted = GlbAssetLoader.mount_uniform_grounded(
+			item, glb_path, 0.34, 0.0, Vector3(0.0, -0.15, 0.0),
+			{"name": "CarryGlb", "roughness": 0.72, "enable_rim": true}
+		)
+
+	if mounted == null:
+		var mesh := MeshInstance3D.new()
+		mesh.name = "CarryMesh"
+		var mat := StandardMaterial3D.new()
+		mat.roughness = 0.65
+		if prop_kind == "brick":
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.30, 0.14, 0.18)
+			mesh.mesh = bm
+			mat.albedo_color = Color(0.64, 0.28, 0.19)
+			item.drop_sfx_id = "sfx_s1_shutter_creak_oneshot"
+		elif prop_kind == "lota":
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.09
+			cm.bottom_radius = 0.14
+			cm.height = 0.26
+			mesh.mesh = cm
+			mat.albedo_color = Color(0.84, 0.64, 0.26)
+			mat.metallic = 0.72
+			mat.roughness = 0.32
+			item.drop_sfx_id = "sfx_s2_kulhad_clink_oneshot"
+			item.drop_noise_intensity = 0.90
+			item.drop_noise_radius = 22.0
+		else:
+			var km := CylinderMesh.new()
+			km.top_radius = 0.12
+			km.bottom_radius = 0.08
+			km.height = 0.24
+			mesh.mesh = km
+			mat.albedo_color = Color(0.72, 0.38, 0.22)
+		mesh.material_override = mat
+		item.add_child(mesh)
+
+	parent.add_child(item)
+	return item
+
+static func add_ground_mist_band(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	size_xz: Vector2 = Vector2(22.0, 5.2),
+	density: float = 0.24,
+	tint: Color = Color(0.46, 0.60, 0.78, 1.0)
+) -> MeshInstance3D:
+	var mist := MeshInstance3D.new()
+	mist.name = node_name
+	var pm := PlaneMesh.new()
+	pm.size = size_xz
+	mist.mesh = pm
+	mist.position = pos
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ResourceLoader.exists("res://game/assets/vfx/monsoon_ground_mist.gdshader"):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://game/assets/vfx/monsoon_ground_mist.gdshader")
+		sm.set_shader_parameter("mist_color", tint)
+		sm.set_shader_parameter("opacity", density)
+		mist.material_override = sm
+		mist.add_to_group("wet_surface_vfx")
+	parent.add_child(mist)
+	return mist
+
+static func add_awning_rain_runoff(parent: Node3D, node_name: String, pos: Vector3, span_x: float = 4.0) -> GPUParticles3D:
+	var runoff := GPUParticles3D.new()
+	runoff.name = node_name
+	runoff.position = pos
+	runoff.amount = clampi(int(span_x * 9.0), 18, 56)
+	runoff.lifetime = 0.62
+	runoff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(span_x * 0.5, 0.04, 0.06)
+	pm.direction = Vector3(-0.08, -1.0, 0.14)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 3.2
+	pm.initial_velocity_max = 5.4
+	pm.gravity = Vector3(0.0, -9.8, 0.0)
+	pm.scale_min = 0.55
+	pm.scale_max = 1.0
+	pm.color = Color(0.76, 0.88, 0.98, 0.66)
+	runoff.process_material = pm
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.022, 0.34)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mat.albedo_color = Color(0.76, 0.88, 1.0, 0.65)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = mat
+	runoff.draw_pass_1 = qm
+	parent.add_child(runoff)
+	return runoff
+
+static func add_meter_spark_vfx(parent: Node3D, node_name: String, pos: Vector3) -> GPUParticles3D:
+	var sparks := GPUParticles3D.new()
+	sparks.name = node_name
+	sparks.position = pos
+	sparks.amount = 14
+	sparks.lifetime = 0.42
+	sparks.explosiveness = 0.72
+	sparks.randomness = 0.65
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 0.25, 1.0)
+	pm.spread = 68.0
+	pm.initial_velocity_min = 1.8
+	pm.initial_velocity_max = 4.5
+	pm.gravity = Vector3(0.0, -10.5, 0.0)
+	pm.scale_min = 0.025
+	pm.scale_max = 0.06
+	pm.color = Color(0.72, 0.90, 1.0, 0.96)
+	sparks.process_material = pm
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.06, 0.06)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(0.78, 0.92, 1.0, 0.95)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = mat
+	sparks.draw_pass_1 = qm
+	parent.add_child(sparks)
+	return sparks

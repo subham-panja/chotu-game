@@ -1,6 +1,6 @@
 extends Node
 ## CheckpointManager Autoload — Auto-save, dramatic slow-motion B&W death cadence,
-## clean Engine.time_scale recovery, manual checkpoint reload, and death tracking.
+## clean Engine.time_scale recovery, scene-change safety guard, manual checkpoint reload, and death tracking.
 
 const SAVE_PATH := "user://chotu_save.json"
 const DEATH_SEQUENCE_REAL_SEC := 2.38
@@ -13,6 +13,7 @@ var play_time_seconds: float = 0.0
 var is_respawning: bool = false
 
 var _time_scale_tween: Tween = null
+var _respawn_generation: int = 0
 
 func _ready() -> void:
 	load_progress()
@@ -27,6 +28,9 @@ func _process(delta: float) -> void:
 		play_time_seconds += delta
 
 func set_stage_spawn(stage_id: int, checkpoint_id: String, spawn_pos: Vector3) -> void:
+	_respawn_generation += 1
+	if _time_scale_tween and _time_scale_tween.is_running():
+		_time_scale_tween.kill()
 	Engine.time_scale = 1.0
 	is_respawning = false
 	active_stage_id = stage_id
@@ -46,6 +50,7 @@ func _on_player_died(cause: StringName, killer_pos: Vector3) -> void:
 	if is_respawning:
 		return
 	is_respawning = true
+	var my_gen := _respawn_generation
 	if cause != &"manual_reload":
 		total_deaths += 1
 		GullyAudioManager.play_ui("sfx_player_caught_hurt_oneshot")
@@ -61,6 +66,10 @@ func _on_player_died(cause: StringName, killer_pos: Vector3) -> void:
 
 	# Wait in real-time (ignore_time_scale = true) for the slow B&W + fade-to-black animation
 	await get_tree().create_timer(DEATH_SEQUENCE_REAL_SEC, true, false, true).timeout
+	if not is_inside_tree() or my_gen != _respawn_generation:
+		Engine.time_scale = 1.0
+		is_respawning = false
+		return
 	respawn_player_now()
 
 func manual_reload_checkpoint() -> void:
@@ -69,6 +78,7 @@ func manual_reload_checkpoint() -> void:
 	GullyEventBus.player_died.emit(&"manual_reload", active_spawn_position)
 
 func respawn_player_now() -> void:
+	_respawn_generation += 1
 	if _time_scale_tween and _time_scale_tween.is_running():
 		_time_scale_tween.kill()
 	Engine.time_scale = 1.0

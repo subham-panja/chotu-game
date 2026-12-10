@@ -19,6 +19,7 @@ func _setup_splash_vfx() -> void:
 	_splash_vfx.one_shot = true
 	_splash_vfx.explosiveness = 0.85
 	_splash_vfx.emitting = false
+	_splash_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.0, 1.0, 0.0)
@@ -45,8 +46,9 @@ func _setup_splash_vfx() -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player") and body.has_method("enter_puddle"):
 		body.enter_puddle()
+		GullyEventBus.foot_ripple_requested.emit(body.global_position, 1.15)
 		if _splash_vfx and (not (body is ChotuController25D) or not (body as ChotuController25D).is_crouching):
-			_splash_vfx.global_position = Vector3(body.global_position.x, global_position.y + 0.04, 0.0)
+			_splash_vfx.global_position = Vector3(body.global_position.x, global_position.y + 0.04, body.global_position.z)
 			_splash_vfx.restart()
 			_splash_vfx.emitting = true
 

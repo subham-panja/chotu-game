@@ -46,6 +46,7 @@ func _setup_spray_vfx() -> void:
 	_spray_particles.amount = 36
 	_spray_particles.lifetime = 0.65
 	_spray_particles.emitting = false
+	_spray_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

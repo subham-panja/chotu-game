@@ -1,0 +1,426 @@
+class_name ChotuProceduralAnimator
+extends Node
+## Procedural 54-Bone Skeleton3D Animation Layer for Chotu (chotu_front.glb).
+## Runs right after AnimationPlayer (process_priority = 100) and smoothly blends anatomically
+## calibrated poses onto Mixamo bones for:
+## - Grabbing Idle, Grabbing Push Walk, Grabbing Pull Walk
+## - Pick Up (bend down & reach), Lift Up, Holding Idle, Holding Walk, Put Down
+## - Ledge Grab & Hang, Pulling Body Up (hoist), Settling Down onto ledge
+## - Cable/Pipe Climb Hold, Climb Up, Climb Down
+## - Valve Turning, plus subtle 3D Head Look into turns.
+
+enum ActionPose {
+	NONE,
+	GRAB_IDLE,
+	GRAB_PUSH_WALK,
+	GRAB_PULL_WALK,
+	PICKUP_DOWN,
+	LIFT_UP,
+	HOLD_IDLE,
+	HOLD_WALK,
+	PUT_DOWN,
+	LEDGE_HANG,
+	LEDGE_PULL_UP,
+	LEDGE_SETTLE_DOWN,
+	CLIMB_HOLD,
+	CLIMB_UP,
+	CLIMB_DOWN,
+	VALVE_TURN,
+}
+
+var _skeleton: Skeleton3D = null
+var _bones: Dictionary = {}
+var _rest_dirs: Dictionary = {}
+var _left_fingers: Array[int] = []
+var _right_fingers: Array[int] = []
+
+var current_pose: ActionPose = ActionPose.NONE
+var _pose_weight: float = 0.0
+var _phase_time: float = 0.0
+var _action_progress: float = 0.0
+var _turn_look_yaw: float = 0.0
+var _last_emitted_name: StringName = &"locomotion"
+
+func _ready() -> void:
+	process_priority = 100
+
+func bind_skeleton(root: Node) -> bool:
+	_skeleton = _find_skeleton(root)
+	_bones.clear()
+	_rest_dirs.clear()
+	_left_fingers.clear()
+	_right_fingers.clear()
+	if _skeleton == null:
+		return false
+
+	var wanted := [
+		"Hips", "Spine", "Spine1", "Spine2", "Neck", "Head",
+		"LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
+		"RightShoulder", "RightArm", "RightForeArm", "RightHand",
+		"LeftUpLeg", "LeftLeg", "LeftFoot",
+		"RightUpLeg", "RightLeg", "RightFoot",
+	]
+	for bname in wanted:
+		var idx := _skeleton.find_bone(bname)
+		if idx >= 0:
+			_bones[bname] = idx
+
+	# Precompute exact armature-space rest direction vectors for each limb segment
+	_cache_rest_dir("LeftArm", "LeftForeArm")
+	_cache_rest_dir("LeftForeArm", "LeftHand")
+	_cache_rest_dir("RightArm", "RightForeArm")
+	_cache_rest_dir("RightForeArm", "RightHand")
+	_cache_rest_dir("LeftUpLeg", "LeftLeg")
+	_cache_rest_dir("LeftLeg", "LeftFoot")
+	_cache_rest_dir("RightUpLeg", "RightLeg")
+	_cache_rest_dir("RightLeg", "RightFoot")
+
+	# Index finger bones for crisp gripping curls
+	for i in range(_skeleton.get_bone_count()):
+		var bn := _skeleton.get_bone_name(i)
+		if bn.begins_with("LeftHand") and bn != "LeftHand":
+			_left_fingers.append(i)
+		elif bn.begins_with("RightHand") and bn != "RightHand":
+			_right_fingers.append(i)
+	return true
+
+func set_pose_state(pose: ActionPose, progress: float = 0.0, turn_look: float = 0.0) -> void:
+	if pose != current_pose:
+		current_pose = pose
+		_phase_time = 0.0
+		var state_name := get_pose_name(pose)
+		if state_name != _last_emitted_name:
+			_last_emitted_name = state_name
+			GullyEventBus.chotu_anim_state_changed.emit(state_name)
+	_action_progress = clampf(progress, 0.0, 1.0)
+	_turn_look_yaw = clampf(turn_look, -0.45, 0.45)
+
+static func get_pose_name(pose: ActionPose) -> StringName:
+	match pose:
+		ActionPose.GRAB_IDLE: return &"grab_idle"
+		ActionPose.GRAB_PUSH_WALK: return &"grab_push_walk"
+		ActionPose.GRAB_PULL_WALK: return &"grab_pull_walk"
+		ActionPose.PICKUP_DOWN: return &"pickup_down"
+		ActionPose.LIFT_UP: return &"lift_up"
+		ActionPose.HOLD_IDLE: return &"hold_idle"
+		ActionPose.HOLD_WALK: return &"hold_walk"
+		ActionPose.PUT_DOWN: return &"put_down"
+		ActionPose.LEDGE_HANG: return &"ledge_hang"
+		ActionPose.LEDGE_PULL_UP: return &"ledge_pull_up"
+		ActionPose.LEDGE_SETTLE_DOWN: return &"ledge_settle_down"
+		ActionPose.CLIMB_HOLD: return &"climb_hold"
+		ActionPose.CLIMB_UP: return &"climb_up"
+		ActionPose.CLIMB_DOWN: return &"climb_down"
+		ActionPose.VALVE_TURN: return &"valve_turn"
+		_: return &"locomotion"
+
+func _process(delta: float) -> void:
+	if _skeleton == null or not is_instance_valid(_skeleton):
+		return
+	_phase_time += delta
+
+	var target_w := 0.0 if current_pose == ActionPose.NONE else 1.0
+	var blend_rate := 11.5 if target_w > _pose_weight else 8.5
+	_pose_weight = lerpf(_pose_weight, target_w, clampf(delta * blend_rate, 0.0, 1.0))
+
+	# Subtle head look into 3D turns even during normal locomotion
+	if absf(_turn_look_yaw) > 0.01:
+		_rotate_bone_armature("Neck", Vector3.UP, _turn_look_yaw * 0.45, 0.7)
+		_rotate_bone_armature("Head", Vector3.UP, _turn_look_yaw * 0.55, 0.75)
+
+	if _pose_weight <= 0.005:
+		return
+
+	var w := _pose_weight
+	match current_pose:
+		ActionPose.GRAB_IDLE:
+			_pose_grab_idle(w)
+		ActionPose.GRAB_PUSH_WALK:
+			_pose_grab_push_walk(w)
+		ActionPose.GRAB_PULL_WALK:
+			_pose_grab_pull_walk(w)
+		ActionPose.PICKUP_DOWN:
+			_pose_pickup_down(w, _action_progress)
+		ActionPose.LIFT_UP:
+			_pose_lift_up(w, _action_progress)
+		ActionPose.HOLD_IDLE:
+			_pose_hold_object(w, false)
+		ActionPose.HOLD_WALK:
+			_pose_hold_object(w, true)
+		ActionPose.PUT_DOWN:
+			_pose_put_down(w, _action_progress)
+		ActionPose.LEDGE_HANG:
+			_pose_ledge_hang(w)
+		ActionPose.LEDGE_PULL_UP:
+			_pose_ledge_pull_up(w, _action_progress)
+		ActionPose.LEDGE_SETTLE_DOWN:
+			_pose_ledge_settle_down(w, _action_progress)
+		ActionPose.CLIMB_HOLD:
+			_pose_climb(w, 0.0)
+		ActionPose.CLIMB_UP:
+			_pose_climb(w, 1.0)
+		ActionPose.CLIMB_DOWN:
+			_pose_climb(w, -1.0)
+		ActionPose.VALVE_TURN:
+			_pose_valve_turn(w)
+
+# =============================================================================
+# PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
+# =============================================================================
+
+func _pose_grab_idle(w: float) -> void:
+	var breathe := sin(_phase_time * 3.0) * 0.03
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.14 + breathe, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.10, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.14, w)
+	# Both arms forward gripping crate edge
+	_aim_bone_to_dir("LeftArm", Vector3(0.06, -0.06 + breathe, 0.99).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.06, -0.06 + breathe, 0.99).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.06, 0.04, 0.99).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.06, 0.04, 0.99).normalized(), w)
+	_apply_finger_curl(0.55 * w)
+
+func _pose_grab_push_walk(w: float) -> void:
+	var strain := sin(_phase_time * 7.2)
+	# Heavy forward torso lean driving into crate
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.28 + strain * 0.04, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.20, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, strain * 0.07, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.26, w)
+	# Arms locked straight ahead bracing onto crate face
+	_aim_bone_to_dir("LeftArm", Vector3(0.05, 0.02 + strain * 0.03, 0.99).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.05, 0.02 - strain * 0.03, 0.99).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.04, 0.06, 0.99).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.04, 0.06, 0.99).normalized(), w)
+	_apply_finger_curl(0.62 * w)
+
+func _pose_grab_pull_walk(w: float) -> void:
+	var haul := sin(_phase_time * 6.8)
+	# Torso leaned backward counter-balancing crate weight
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.18 + haul * 0.04, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, -0.14, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, haul * 0.08, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.16, w)
+	# Arms pulling tight with bent forearms hauling backward
+	_aim_bone_to_dir("LeftArm", Vector3(0.14, -0.12, 0.98).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.14, -0.12, 0.98).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.14, 0.18 + haul * 0.06, 0.96).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.14, 0.18 - haul * 0.06, 0.96).normalized(), w)
+	_apply_finger_curl(0.78 * w)
+
+func _pose_pickup_down(w: float, t: float) -> void:
+	var crouch := sin(clampf(t, 0.0, 1.0) * PI * 0.5)
+	# Bend hips & knees down, hinge spine forward, reach both hands down to grab prop
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.42 * crouch, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.34 * crouch, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.22 * crouch, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.58, 0.80).normalized(), w * crouch)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.78, -0.62).normalized(), w * crouch)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.58, 0.80).normalized(), w * crouch)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.78, -0.62).normalized(), w * crouch)
+	_aim_bone_to_dir("LeftArm", Vector3(0.08, -0.72, 0.68).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.08, -0.72, 0.68).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.18, -0.62, 0.76).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.18, -0.62, 0.76).normalized(), w)
+	_apply_finger_curl(lerpf(0.25, 0.82, crouch) * w)
+
+func _pose_lift_up(w: float, t: float) -> void:
+	var lift := clampf(t, 0.0, 1.0)
+	var rem := 1.0 - lift
+	# Rise smoothly from low crouch into upright chest-hold
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.38, -0.06, lift), w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(0.28, -0.04, lift), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.18, 0.04, lift), w)
+	if rem > 0.05:
+		_aim_bone_to_dir("LeftUpLeg", Vector3(0.06, -0.70, 0.70).normalized(), w * rem * 0.8)
+		_aim_bone_to_dir("LeftLeg", Vector3(0.03, -0.84, -0.54).normalized(), w * rem * 0.8)
+		_aim_bone_to_dir("RightUpLeg", Vector3(-0.06, -0.70, 0.70).normalized(), w * rem * 0.8)
+		_aim_bone_to_dir("RightLeg", Vector3(-0.03, -0.84, -0.54).normalized(), w * rem * 0.8)
+	var arm_y := lerpf(-0.68, -0.22, lift)
+	var fore_y := lerpf(-0.55, 0.26, lift)
+	_aim_bone_to_dir("LeftArm", Vector3(0.14, arm_y, 0.74).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.14, arm_y, 0.74).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.46, fore_y, 0.82).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.46, fore_y, 0.82).normalized(), w)
+	_apply_finger_curl(0.84 * w)
+
+func _pose_hold_object(w: float, walking: bool) -> void:
+	var bob := sin(_phase_time * (9.0 if walking else 2.6)) * (0.05 if walking else 0.02)
+	var sway := cos(_phase_time * 4.5) * (0.04 if walking else 0.01)
+	# Slight proud counterbalance back lean while carrying weight in front of chest
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.07 + bob * 0.4, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, -0.05, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, sway, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.06, w)
+	# Elbows tucked at sides, forearms cradling inward to hold prop in both hands
+	_aim_bone_to_dir("LeftArm", Vector3(0.18, -0.44 + bob, 0.88).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.18, -0.44 + bob, 0.88).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.48, 0.16 + bob, 0.86).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.48, 0.16 + bob, 0.86).normalized(), w)
+	_apply_finger_curl(0.82 * w)
+
+func _pose_put_down(w: float, t: float) -> void:
+	var bend := sin(clampf(t, 0.0, 1.0) * PI)
+	# Bend knees & reach down gently, releasing fingers at peak extension
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.36 * bend, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.28 * bend, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.18 * bend, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.64, 0.76).normalized(), w * bend)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.82, -0.56).normalized(), w * bend)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.64, 0.76).normalized(), w * bend)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.82, -0.56).normalized(), w * bend)
+	_aim_bone_to_dir("LeftArm", Vector3(0.12, lerpf(-0.35, -0.78, bend), 0.72).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.12, lerpf(-0.35, -0.78, bend), 0.72).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.24, lerpf(0.10, -0.62, bend), 0.78).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.24, lerpf(0.10, -0.62, bend), 0.78).normalized(), w)
+	_apply_finger_curl(lerpf(0.75, 0.12, clampf(t, 0.0, 1.0)) * w)
+
+func _pose_ledge_hang(w: float) -> void:
+	var dangle := sin(_phase_time * 4.8)
+	# Both arms stretched straight UP gripping the ledge lip!
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.10, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.35, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.16, 0.94, 0.30).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.16, 0.94, 0.30).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.05, 0.92, 0.38).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.05, 0.92, 0.38).normalized(), w)
+	# Legs dangling and slightly kicking against the brick wall
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.06, -0.94, 0.25 + dangle * 0.14).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.86, -0.45 + dangle * 0.12).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.06, -0.94, 0.18 - dangle * 0.14).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.86, -0.48 - dangle * 0.12).normalized(), w)
+	_apply_finger_curl(0.88 * w)
+
+func _pose_ledge_pull_up(w: float, t: float) -> void:
+	var p := clampf(t, 0.0, 1.0)
+	# Pulling body UP over the ledge: elbows yank downward-back, torso pitches forward, right knee drives up!
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.05, 0.44, p), w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(0.0, 0.30, p), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.30, -0.10, p), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.32, lerpf(0.85, -0.15, p), lerpf(0.38, 0.85, p)).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.32, lerpf(0.85, -0.15, p), lerpf(0.38, 0.85, p)).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.12, lerpf(0.65, -0.65, p), lerpf(0.74, 0.72, p)).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.12, lerpf(0.65, -0.65, p), lerpf(0.74, 0.72, p)).normalized(), w)
+	# Right knee hikes high onto the ledge while left leg pushes up behind
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, lerpf(-0.5, 0.38, p), lerpf(0.75, 0.92, p)).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.05, -0.86, -0.48).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.84, lerpf(0.25, -0.25, p)).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.05, -0.78, -0.62).normalized(), w)
+	_apply_finger_curl(0.85 * w)
+
+func _pose_ledge_settle_down(w: float, t: float) -> void:
+	var p := clampf(t, 0.0, 1.0)
+	var squat := 1.0 - p
+	# Pushing off ledge onto both feet and rising cleanly out of landing crouch
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.32 * squat, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.22 * squat, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.26, -0.58, 0.74).normalized(), w * squat)
+	_aim_bone_to_dir("RightArm", Vector3(-0.26, -0.58, 0.74).normalized(), w * squat)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.10, -0.78, 0.62).normalized(), w * squat)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.10, -0.78, 0.62).normalized(), w * squat)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.68, 0.72).normalized(), w * squat)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.84, -0.54).normalized(), w * squat)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.68, 0.72).normalized(), w * squat)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.84, -0.54).normalized(), w * squat)
+	_apply_finger_curl(0.25 * squat * w)
+
+func _pose_climb(w: float, climb_dir: float) -> void:
+	var cycle := _phase_time * 6.5 * (1.0 if climb_dir >= 0.0 else -1.0)
+	var alt := sin(cycle) if absf(climb_dir) > 0.1 else 0.0
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.16, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, alt * 0.14, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.28 if climb_dir >= 0.0 else 0.22, w)
+	# Alternating hand-over-hand climb up / slide down on cable or drainpipe
+	_aim_bone_to_dir("LeftArm", Vector3(0.14, 0.52 + alt * 0.44, 0.76).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.14, 0.52 - alt * 0.44, 0.76).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.12, 0.72 + alt * 0.28, 0.64).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.12, 0.72 - alt * 0.28, 0.64).normalized(), w)
+	# Opposite knees driving up & down
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.10, -0.45 - alt * 0.35, 0.82).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.06, -0.82, -0.56).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, -0.45 + alt * 0.35, 0.82).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.06, -0.82, -0.56).normalized(), w)
+	_apply_finger_curl(0.86 * w)
+
+func _pose_valve_turn(w: float) -> void:
+	var crank := _phase_time * 5.2
+	var lx := cos(crank) * 0.24
+	var ly := sin(crank) * 0.24
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.15, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, lx * 0.45, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.16 + lx, 0.12 + ly, 0.94).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.16 - lx, 0.12 - ly, 0.94).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.10 + lx, 0.18 + ly, 0.94).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.10 - lx, 0.18 - ly, 0.94).normalized(), w)
+	_apply_finger_curl(0.85 * w)
+
+# =============================================================================
+# LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS
+# =============================================================================
+
+func _cache_rest_dir(bone_name: String, child_name: String) -> void:
+	if not _bones.has(bone_name) or not _bones.has(child_name):
+		return
+	var b_idx: int = int(_bones[bone_name])
+	var c_idx: int = int(_bones[child_name])
+	var p0 := _skeleton.get_bone_global_rest(b_idx).origin
+	var p1 := _skeleton.get_bone_global_rest(c_idx).origin
+	var dir := (p1 - p0).normalized()
+	if dir.length_squared() > 0.01:
+		_rest_dirs[bone_name] = dir
+
+func _aim_bone_to_dir(bone_name: String, desired_dir: Vector3, weight: float) -> void:
+	if weight <= 0.001 or not _bones.has(bone_name) or not _rest_dirs.has(bone_name):
+		return
+	var b_idx: int = int(_bones[bone_name])
+	var rest_dir: Vector3 = _rest_dirs[bone_name]
+	var delta_arm := Quaternion(rest_dir, desired_dir.normalized())
+
+	var parent_idx := _skeleton.get_bone_parent(b_idx)
+	var parent_global_basis := Basis.IDENTITY
+	if parent_idx >= 0:
+		parent_global_basis = _skeleton.get_bone_global_pose(parent_idx).basis.orthonormalized()
+
+	var rest_global_basis := _skeleton.get_bone_global_rest(b_idx).basis.orthonormalized()
+	var target_global_basis := Basis(delta_arm) * rest_global_basis
+	var target_local_quat := (parent_global_basis.inverse() * target_global_basis).orthonormalized().get_rotation_quaternion()
+	var current_quat := _skeleton.get_bone_pose_rotation(b_idx)
+	_skeleton.set_bone_pose_rotation(b_idx, current_quat.slerp(target_local_quat, clampf(weight, 0.0, 1.0)))
+
+func _rotate_bone_armature(bone_name: String, axis: Vector3, angle_rad: float, weight: float) -> void:
+	if weight <= 0.001 or absf(angle_rad) <= 0.0005 or not _bones.has(bone_name):
+		return
+	var b_idx: int = int(_bones[bone_name])
+	var delta_arm := Basis(axis.normalized(), angle_rad * clampf(weight, 0.0, 1.0))
+
+	var parent_idx := _skeleton.get_bone_parent(b_idx)
+	var parent_global_basis := Basis.IDENTITY
+	if parent_idx >= 0:
+		parent_global_basis = _skeleton.get_bone_global_pose(parent_idx).basis.orthonormalized()
+
+	var cur_global_basis := _skeleton.get_bone_global_pose(b_idx).basis.orthonormalized()
+	var new_global_basis := delta_arm * cur_global_basis
+	var new_local_quat := (parent_global_basis.inverse() * new_global_basis).orthonormalized().get_rotation_quaternion()
+	_skeleton.set_bone_pose_rotation(b_idx, new_local_quat)
+
+func _apply_finger_curl(curl: float) -> void:
+	if curl <= 0.01:
+		return
+	var q_curl := Quaternion(Vector3.RIGHT, curl * 0.72)
+	for f_idx in _left_fingers:
+		var rest_q := _skeleton.get_bone_rest(f_idx).basis.get_rotation_quaternion()
+		_skeleton.set_bone_pose_rotation(f_idx, rest_q * q_curl)
+	for f_idx in _right_fingers:
+		var rest_q := _skeleton.get_bone_rest(f_idx).basis.get_rotation_quaternion()
+		_skeleton.set_bone_pose_rotation(f_idx, rest_q * q_curl)
+
+func _find_skeleton(root: Node) -> Skeleton3D:
+	if root == null:
+		return null
+	if root is Skeleton3D:
+		return root as Skeleton3D
+	for c in root.get_children():
+		var found := _find_skeleton(c)
+		if found:
+			return found
+	return null

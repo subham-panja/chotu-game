@@ -1,11 +1,12 @@
 class_name RatSwarm
 extends Area3D
-## Living ground hazard (Stages 01, 06, 08, 09). Countered via timed storm-water flush, steam bursts, or high ledges.
+## Living ground hazard (Stages 01, 06, 08, 09) + ambient scurrying alley rats mode (`ambient_scurry_only`).
 ## Instances multiple rigged units of rat_swarm_front.glb (or drain_swarm_front.glb in Stage 08) with embedded run/sniff/walk/jump/idle clips!
 
 @export var surge_warn_distance: float = 2.6
 @export var flushed_y_offset: float = 2.35
 @export var rat_count: int = 7
+@export var ambient_scurry_only: bool = false
 @export var glb_model_path: String = "res://assets/enemies/rat_swarm_front.glb"
 
 var is_flushed: bool = false
@@ -13,20 +14,29 @@ var _origin_y: float = 0.0
 var _hiss_cooldown: float = 0.0
 var _scurry_time: float = 0.0
 var _was_flushed: bool = false
+var _scatter_blend: float = 0.0
 var _rats: Array[Dictionary] = []
+var _eye_glints_vfx: GPUParticles3D
+var _flush_splash_vfx: GPUParticles3D
 
 func _ready() -> void:
-	add_to_group("enemy")
+	if not ambient_scurry_only:
+		add_to_group("enemy")
 	_origin_y = global_position.y
 	collision_layer = 1 << 2
 	collision_mask = 1 << 1
-	body_entered.connect(_on_body_entered)
+	if ambient_scurry_only:
+		monitoring = false
+	else:
+		body_entered.connect(_on_body_entered)
 	_build_scurry_visuals()
 
 func _build_scurry_visuals() -> void:
 	var visual_root := get_node_or_null("VisualRoot") as Node3D
 	if visual_root == null:
-		return
+		visual_root = Node3D.new()
+		visual_root.name = "VisualRoot"
+		add_child(visual_root)
 	var gray := visual_root.get_node_or_null("GrayboxVisuals") as Node3D
 	if gray:
 		gray.visible = false
@@ -70,8 +80,9 @@ func _build_scurry_visuals() -> void:
 						var a_res := ap.get_animation(raw_name)
 						if a_res:
 							a_res.loop_mode = Animation.LOOP_LINEAR
-					if anim_map.has("run"):
-						ap.play(String(anim_map["run"]))
+					var start_clip := "walk" if (ambient_scurry_only and anim_map.has("walk")) else ("run" if anim_map.has("run") else "idle")
+					if anim_map.has(start_clip):
+						ap.play(String(anim_map[start_clip]))
 						ap.seek(fmod(phase, 0.7), true)
 						ap.speed_scale = 1.15 + fmod(float(i) * 0.17, 0.4)
 		else:
@@ -100,24 +111,115 @@ func _build_scurry_visuals() -> void:
 			"amp": amp,
 		})
 
-	# Subtle dark-crimson swarm threat glint so rats read unmistakably in rain shadows
-	var glint := OmniLight3D.new()
-	glint.name = "SwarmThreatGlint"
-	glint.position = Vector3(0.0, 0.35, 0.25)
-	glint.light_color = Color(0.95, 0.26, 0.16)
-	glint.light_energy = 0.42
-	glint.omni_range = 2.8
-	visual_root.add_child(glint)
+	if not ambient_scurry_only:
+		# Subtle dark-crimson swarm threat glint + twinkling eyes in rain shadows
+		var glint := OmniLight3D.new()
+		glint.name = "SwarmThreatGlint"
+		glint.position = Vector3(0.0, 0.35, 0.25)
+		glint.light_color = Color(0.95, 0.26, 0.16)
+		glint.light_energy = 0.44
+		glint.omni_range = 2.8
+		visual_root.add_child(glint)
+
+		_eye_glints_vfx = GPUParticles3D.new()
+		_eye_glints_vfx.name = "VFX_RatEyeGlints"
+		_eye_glints_vfx.position = Vector3(0.0, 0.20, 0.15)
+		_eye_glints_vfx.amount = 16
+		_eye_glints_vfx.lifetime = 0.55
+		_eye_glints_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var e_pm := ParticleProcessMaterial.new()
+		e_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		e_pm.emission_box_extents = Vector3(1.35, 0.12, 0.45)
+		e_pm.gravity = Vector3.ZERO
+		e_pm.initial_velocity_min = 0.05
+		e_pm.initial_velocity_max = 0.18
+		e_pm.scale_min = 0.028
+		e_pm.scale_max = 0.05
+		e_pm.color = Color(1.0, 0.34, 0.18, 0.92)
+		_eye_glints_vfx.process_material = e_pm
+		var e_qm := QuadMesh.new()
+		e_qm.size = Vector2(0.05, 0.05)
+		var e_mat := StandardMaterial3D.new()
+		e_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		e_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		e_mat.albedo_color = Color(1.0, 0.34, 0.16, 0.92)
+		e_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		e_qm.material = e_mat
+		_eye_glints_vfx.draw_pass_1 = e_qm
+		visual_root.add_child(_eye_glints_vfx)
+
+	# Water splash burst when rats get flushed or scatter
+	_flush_splash_vfx = GPUParticles3D.new()
+	_flush_splash_vfx.name = "VFX_RatWaterSplash"
+	_flush_splash_vfx.position = Vector3(0.0, 0.12, 0.0)
+	_flush_splash_vfx.amount = 22
+	_flush_splash_vfx.lifetime = 0.45
+	_flush_splash_vfx.one_shot = true
+	_flush_splash_vfx.explosiveness = 0.85
+	_flush_splash_vfx.emitting = false
+	_flush_splash_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var w_pm := ParticleProcessMaterial.new()
+	w_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	w_pm.emission_box_extents = Vector3(1.2, 0.08, 0.35)
+	w_pm.direction = Vector3(0.0, 1.0, 0.0)
+	w_pm.spread = 58.0
+	w_pm.initial_velocity_min = 1.4
+	w_pm.initial_velocity_max = 3.2
+	w_pm.gravity = Vector3(0.0, -9.8, 0.0)
+	w_pm.scale_min = 0.03
+	w_pm.scale_max = 0.07
+	_flush_splash_vfx.process_material = w_pm
+	var w_qm := QuadMesh.new()
+	w_qm.size = Vector2(0.08, 0.08)
+	var w_mat := StandardMaterial3D.new()
+	w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	w_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	w_mat.albedo_color = Color(0.76, 0.88, 0.98, 0.78)
+	w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	w_qm.material = w_mat
+	_flush_splash_vfx.draw_pass_1 = w_qm
+	visual_root.add_child(_flush_splash_vfx)
 
 func _physics_process(delta: float) -> void:
 	_hiss_cooldown = maxf(0.0, _hiss_cooldown - delta)
 	_scurry_time += delta * (1.7 if is_flushed else 1.0)
+
+	var players := get_tree().get_nodes_in_group("player")
+	var player: Node3D = players[0] as Node3D if not players.is_empty() else null
+	var d := global_position.distance_to(player.global_position) if player else 999.0
+
+	if ambient_scurry_only:
+		var scatter_target := 1.0 if d < 3.4 else 0.0
+		if scatter_target > 0.5 and _scatter_blend < 0.2 and _flush_splash_vfx:
+			_flush_splash_vfx.restart()
+			_flush_splash_vfx.emitting = true
+		_scatter_blend = lerpf(_scatter_blend, scatter_target, clampf(delta * 5.0, 0.0, 1.0))
+		for info in _rats:
+			var rat := info["node"] as Node3D
+			if rat == null:
+				continue
+			var t := _scurry_time * float(info["speed"]) * (1.6 if _scatter_blend > 0.3 else 0.85) + float(info["phase"])
+			var dx := sin(t) * float(info["amp"])
+			var vx := cos(t)
+			var vz := -sin(t * 0.7) * 0.14
+			rat.position.x = float(info["base_x"]) + dx
+			rat.position.y = absf(sin(t * 2.2)) * 0.03
+			rat.position.z = float(info["base_z"]) + cos(t * 0.7) * 0.14 - _scatter_blend * 1.35
+			var desired_yaw := atan2(-vz, vx) if _scatter_blend < 0.35 else (PI * 0.5)
+			rat.rotation.y = lerp_angle(rat.rotation.y, desired_yaw, clampf(delta * 10.0, 0.0, 1.0))
+		return
+
 	var target_y := _origin_y + (flushed_y_offset if is_flushed else 0.0)
 	global_position.y = lerpf(global_position.y, target_y, clampf(delta * 8.0, 0.0, 1.0))
 	monitoring = not is_flushed
+	if _eye_glints_vfx:
+		_eye_glints_vfx.emitting = not is_flushed
 
 	var flush_changed := (is_flushed != _was_flushed)
 	_was_flushed = is_flushed
+	if flush_changed and is_flushed and _flush_splash_vfx:
+		_flush_splash_vfx.restart()
+		_flush_splash_vfx.emitting = true
 
 	for info in _rats:
 		var rat := info["node"] as Node3D
@@ -126,10 +228,11 @@ func _physics_process(delta: float) -> void:
 		var t := _scurry_time * float(info["speed"]) + float(info["phase"])
 		var dx := sin(t) * float(info["amp"])
 		var vx := cos(t)
+		var vz := -sin(t * 0.7) * 0.14
 		rat.position.x = float(info["base_x"]) + dx
 		rat.position.y = absf(sin(t * 2.4)) * (0.16 if is_flushed else 0.03)
 		rat.position.z = float(info["base_z"]) + cos(t * 0.7) * 0.14
-		var desired_yaw := 0.0 if vx >= 0.0 else PI
+		var desired_yaw := atan2(-vz, vx)
 		rat.rotation.y = lerp_angle(rat.rotation.y, desired_yaw, clampf(delta * 12.0, 0.0, 1.0))
 
 		if flush_changed:
@@ -141,10 +244,8 @@ func _physics_process(delta: float) -> void:
 					ap.play(String(anims[clip]), 0.12)
 					ap.speed_scale = 1.65 if is_flushed else 1.25
 
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
+	if player == null:
 		return
-	var d := global_position.distance_to((players[0] as Node3D).global_position)
 	var p := clampf(1.0 - (d / 10.0), 0.0, 0.85) if not is_flushed else 0.1
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), p)
 	if not is_flushed and d < surge_warn_distance and _hiss_cooldown <= 0.0:
@@ -156,11 +257,12 @@ func set_flushed(flushed: bool) -> void:
 
 func reset_to_anchor() -> void:
 	is_flushed = false
+	_scatter_blend = 0.0
 	global_position.y = _origin_y
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _on_body_entered(body: Node3D) -> void:
-	if not is_flushed and body.is_in_group("player"):
+	if not ambient_scurry_only and not is_flushed and body.is_in_group("player"):
 		GullyEventBus.player_died.emit(&"rat_swarm", global_position)
 
 func _find_anim(root: Node) -> AnimationPlayer:

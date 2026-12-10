@@ -30,7 +30,7 @@ func _init() -> void:
 		if not ResourceLoader.exists(path):
 			failures.append("Missing required scene: " + path)
 
-	# 2. Verify all 7 VFX shaders compile / load cleanly
+	# 2. Verify all 9 VFX shaders compile / load cleanly
 	var required_shaders: Array[String] = [
 		"res://game/assets/vfx/wet_walkway_water.gdshader",
 		"res://game/assets/vfx/chotu_moonlight_rim.gdshader",
@@ -39,12 +39,43 @@ func _init() -> void:
 		"res://game/assets/vfx/steam_plume_soft.gdshader",
 		"res://game/assets/vfx/tension_lens.gdshader",
 		"res://game/assets/vfx/death_desaturate.gdshader",
+		"res://game/assets/vfx/volumetric_light_shaft.gdshader",
+		"res://game/assets/vfx/monsoon_ground_mist.gdshader",
 	]
 	for s_path in required_shaders:
 		if not ResourceLoader.exists(s_path):
 			failures.append("Missing shader: " + s_path)
 
-	# 3. Verify 8-Bus Audio Layout
+	# 3. Verify core actor & animation scripts exist
+	var required_scripts: Array[String] = [
+		"res://addons/gully_core/actors/chotu_controller_25d.gd",
+		"res://addons/gully_core/actors/chotu_procedural_animator.gd",
+		"res://addons/gully_core/actors/depth_walk_zone.gd",
+		"res://addons/gully_core/actors/carryable_prop.gd",
+	]
+	for sc_path in required_scripts:
+		if not ResourceLoader.exists(sc_path):
+			failures.append("Missing actor script: " + sc_path)
+
+	# 4. Verify Chotu + all 10 rigged animal/enemy GLBs exist
+	var required_glbs: Array[String] = [
+		"res://assets/characters/chotu_front.glb",
+		"res://assets/enemies/alley_cat_front.glb",
+		"res://assets/enemies/chai_stall_giant_front.glb",
+		"res://assets/enemies/crow_sentry_front.glb",
+		"res://assets/enemies/dog_stalker_front.glb",
+		"res://assets/enemies/drain_swarm_front.glb",
+		"res://assets/enemies/giant_colossus_front.glb",
+		"res://assets/enemies/giant_sweeper_front.glb",
+		"res://assets/enemies/pigeon_flock_front.glb",
+		"res://assets/enemies/rat_swarm_front.glb",
+		"res://assets/enemies/rooftop_bandar_front.glb",
+	]
+	for g_path in required_glbs:
+		if not ResourceLoader.exists(g_path):
+			failures.append("Missing character/animal GLB: " + g_path)
+
+	# 5. Verify 8-Bus Audio Layout
 	var expected_buses := [
 		"Master", "Ambience_Exterior", "Ambience_Interior",
 		"Foley_Player", "Foley_World", "Enemies",
@@ -54,7 +85,7 @@ func _init() -> void:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			failures.append("Missing audio bus: " + bus_name)
 
-	# 4. Verify Entity Prefabs have ModelMount hooks for future .glb attachment
+	# 6. Verify Entity Prefabs have ModelMount hooks (directly or under VisualRoot)
 	var prefabs := [
 		"res://game/entities/chotu.tscn",
 		"res://game/entities/dog_stalker.tscn",
@@ -68,12 +99,13 @@ func _init() -> void:
 			failures.append("Failed to load entity prefab: " + p_path)
 			continue
 		var inst := packed.instantiate()
-		if inst.get_node_or_null("ModelMount") == null:
+		var has_mount := (inst.get_node_or_null("ModelMount") != null) or (inst.get_node_or_null("VisualRoot/ModelMount") != null)
+		if not has_mount:
 			failures.append("Entity prefab missing ModelMount hook: " + p_path)
 		inst.free()
 
 	if failures.is_empty():
-		print("[CHOTU TEST PASS] All 17 scenes, 7 shaders, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
+		print("[CHOTU TEST PASS] All 17 scenes, 9 shaders, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
 		quit(0)
 	else:
 		for f in failures:
