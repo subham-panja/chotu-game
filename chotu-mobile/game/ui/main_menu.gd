@@ -12,6 +12,7 @@ var _diorama_cam: Camera3D
 var _cam_time: float = 0.0
 var _cam_base_pos: Vector3 = Vector3(-0.32, 1.24, 4.35)
 var _cam_look_target: Vector3 = Vector3(0.76, 0.88, -0.35)
+var _settings_overlay: Control = null
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -176,20 +177,18 @@ func _build_menu_overlay() -> void:
 	spacer.custom_minimum_size = Vector2(0, 26)
 	left_col.add_child(spacer)
 
-	var first_btn := _add_btn(left_col, "Continue  —  Stage %02d" % CheckpointManager.active_stage_id, func() -> void:
-		StageProgressManager.load_stage(CheckpointManager.active_stage_id)
+	var continue_sid := StageProgressManager.get_continue_stage_id()
+	var unlocked_count := StageProgressManager.get_unlocked_count()
+	var play_label := "Play  —  Stage 01: The Flooded Back-Alley" if (unlocked_count == 1 and not StageProgressManager.is_stage_completed(1)) else ("Continue  —  Stage %02d" % continue_sid)
+
+	var first_btn := _add_btn(left_col, play_label, func() -> void:
+		StageProgressManager.load_stage(continue_sid)
 	)
-	_add_btn(left_col, "New Journey  —  The Flooded Back-Alley", func() -> void:
-		StageProgressManager.load_stage(1)
-	)
-	_add_btn(left_col, "Auto-Rickshaw Yard  —  Stage 02", func() -> void:
-		StageProgressManager.load_stage(2)
-	)
-	_add_btn(left_col, "Chapters  (Stages 01–10)", func() -> void:
+	_add_btn(left_col, "Chapters  (%d / 10 Unlocked)" % unlocked_count, func() -> void:
 		get_tree().change_scene_to_file("res://game/ui/stage_select.tscn")
 	)
-	_add_btn(left_col, "Mechanics Gym Sandbox", func() -> void:
-		StageProgressManager.load_gym()
+	_add_btn(left_col, "Settings  (Graphics & Controller)", func() -> void:
+		_open_settings_overlay()
 	)
 	_add_btn(left_col, "Quit", func() -> void:
 		get_tree().quit()
@@ -265,3 +264,12 @@ func _add_btn(parent: Control, label_text: String, cb: Callable) -> Button:
 	)
 	parent.add_child(b)
 	return b
+
+func _open_settings_overlay() -> void:
+	if _settings_overlay == null and ResourceLoader.exists("res://game/ui/pause_menu.tscn"):
+		var p_scene := load("res://game/ui/pause_menu.tscn") as PackedScene
+		if p_scene:
+			_settings_overlay = p_scene.instantiate() as Control
+			add_child(_settings_overlay)
+	if _settings_overlay and _settings_overlay.has_method("open_settings_overlay"):
+		_settings_overlay.open_settings_overlay("graphics", true)

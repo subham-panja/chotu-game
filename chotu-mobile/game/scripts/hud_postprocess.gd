@@ -76,6 +76,15 @@ var _death_ui_tween: Tween
 
 var _pause_instance: Control
 
+# Minimal AAA top-left chapter & stealth emblem + top-right Settings trigger
+var _chapter_crest_box: HBoxContainer
+var _stealth_diamond: ColorRect
+var _chapter_crest_lbl: Label
+var _settings_corner_btn: Button
+var _holding_throw_key_lbl: Label
+var _holding_place_key_lbl: Label
+var _death_footer_hint: Label
+
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -89,6 +98,13 @@ func _ready() -> void:
 	GullyEventBus.interaction_hint_changed.connect(_on_interaction_hint)
 	GullyEventBus.story_whisper_requested.connect(_on_story_whisper)
 	GullyEventBus.movement_mode_changed.connect(_on_movement_mode_changed)
+	var gsm := get_node_or_null("/root/GameSettingsManager")
+	if gsm:
+		if gsm.has_signal("settings_updated"):
+			gsm.settings_updated.connect(_refresh_dynamic_glyphs)
+		if gsm.has_signal("input_device_changed"):
+			gsm.input_device_changed.connect(_on_input_device_changed)
+	_refresh_dynamic_glyphs()
 
 func _process(delta: float) -> void:
 	var real_dt := delta / maxf(Engine.time_scale, 0.08)
@@ -108,6 +124,18 @@ func _process(delta: float) -> void:
 		tmat.set_shader_parameter("threat_side", _threat_side_val)
 
 	_update_world_hint_projection(real_dt)
+	_update_stealth_crest(real_dt)
+
+func _update_stealth_crest(real_dt: float) -> void:
+	if _stealth_diamond == null:
+		return
+	var target_col := Color(0.92, 0.84, 0.66, 0.72)
+	if _in_crawlspace:
+		target_col = Color(0.48, 0.88, 0.78, 0.90)
+	elif _current_tension > 0.25:
+		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.012)
+		target_col = Color(1.0, 0.42, 0.22, 0.95 * pulse)
+	_stealth_diamond.color = _stealth_diamond.color.lerp(target_col, clampf(real_dt * 6.0, 0.0, 1.0))
 
 func _compute_threat_side_target() -> float:
 	if _current_tension < 0.22:
@@ -185,6 +213,7 @@ func _build_overlays() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_root)
 
+	_build_chapter_crest_and_settings_btn()
 	_build_state_whisper()
 	_build_stage_intro_banner()
 	_build_autosave_emblem()
@@ -229,11 +258,84 @@ func _set_letterbox(target_ratio: float, duration: float = 0.75) -> void:
 	_letterbox_tween.tween_property(_letterbox_top, "anchor_bottom", target_ratio, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_letterbox_tween.parallel().tween_property(_letterbox_bot, "anchor_top", 1.0 - target_ratio, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
+func _build_chapter_crest_and_settings_btn() -> void:
+	# Minimal top-left stealth crest & active chapter whisper (hairline, zero clutter)
+	_chapter_crest_box = HBoxContainer.new()
+	_chapter_crest_box.name = "ChapterStealthCrest"
+	_chapter_crest_box.anchor_left = 0.024
+	_chapter_crest_box.anchor_top = 0.026
+	_chapter_crest_box.add_theme_constant_override("separation", 9)
+	_chapter_crest_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_chapter_crest_box)
+
+	var d_wrap := Control.new()
+	d_wrap.custom_minimum_size = Vector2(12, 12)
+	d_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	d_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chapter_crest_box.add_child(d_wrap)
+
+	_stealth_diamond = ColorRect.new()
+	_stealth_diamond.size = Vector2(7, 7)
+	_stealth_diamond.position = Vector2(2.5, 2.5)
+	_stealth_diamond.pivot_offset = Vector2(3.5, 3.5)
+	_stealth_diamond.rotation_degrees = 45.0
+	_stealth_diamond.color = Color(0.92, 0.84, 0.66, 0.72)
+	_stealth_diamond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d_wrap.add_child(_stealth_diamond)
+
+	var stage_info := StageProgressManager.get_stage_info(StageProgressManager.current_stage_id)
+	_chapter_crest_lbl = Label.new()
+	_chapter_crest_lbl.text = "STAGE %02d  ·  %s" % [int(stage_info["id"]), String(stage_info["name"]).to_upper()]
+	_chapter_crest_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76, 0.66))
+	_chapter_crest_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_chapter_crest_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	_chapter_crest_lbl.add_theme_font_size_override("font_size", 11)
+	_chapter_crest_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chapter_crest_box.add_child(_chapter_crest_lbl)
+
+	# Minimal top-right clickable Settings / Pause trigger (replaces any stage switcher clutter!)
+	_settings_corner_btn = Button.new()
+	_settings_corner_btn.name = "CornerSettingsButton"
+	_settings_corner_btn.text = "[ESC]  SETTINGS"
+	_settings_corner_btn.anchor_left = 1.0
+	_settings_corner_btn.anchor_right = 1.0
+	_settings_corner_btn.anchor_top = 0.0
+	_settings_corner_btn.anchor_bottom = 0.0
+	_settings_corner_btn.offset_left = -168.0
+	_settings_corner_btn.offset_right = -24.0
+	_settings_corner_btn.offset_top = 20.0
+	_settings_corner_btn.offset_bottom = 48.0
+	_settings_corner_btn.focus_mode = Control.FOCUS_NONE
+	_settings_corner_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_settings_corner_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.045, 0.075, 0.44)
+	sb.border_color = Color(0.95, 0.72, 0.32, 0.24)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	_settings_corner_btn.add_theme_stylebox_override("normal", sb)
+
+	var sb_hov := sb.duplicate() as StyleBoxFlat
+	sb_hov.bg_color = Color(0.96, 0.72, 0.30, 0.16)
+	sb_hov.border_color = Color(0.98, 0.76, 0.34, 0.92)
+	_settings_corner_btn.add_theme_stylebox_override("hover", sb_hov)
+	_settings_corner_btn.add_theme_stylebox_override("pressed", sb_hov)
+	_settings_corner_btn.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76, 0.78))
+	_settings_corner_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.84, 1.0))
+	_settings_corner_btn.add_theme_font_size_override("font_size", 11)
+	_settings_corner_btn.pressed.connect(func() -> void:
+		toggle_pause()
+	)
+	_hud_root.add_child(_settings_corner_btn)
+
 func _build_state_whisper() -> void:
 	_state_whisper_lbl = Label.new()
 	_state_whisper_lbl.name = "StateWhisper"
-	_state_whisper_lbl.anchor_left = 0.028
-	_state_whisper_lbl.anchor_top = 0.042
+	_state_whisper_lbl.anchor_left = 0.024
+	_state_whisper_lbl.anchor_top = 0.056
 	_state_whisper_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_state_whisper_lbl.modulate.a = 0.0
 	_state_whisper_lbl.add_theme_color_override("font_color", Color(0.95, 0.78, 0.42, 0.92))
@@ -441,12 +543,16 @@ func _build_world_interaction_hint() -> void:
 	_holding_hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_holding_hint_row.add_theme_constant_override("separation", 8)
 	_holding_hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_holding_hint_row.add_child(_make_keycap("F"))
+	var throw_badge := _make_keycap("F")
+	_holding_throw_key_lbl = throw_badge.get_node("KeyGlyph") as Label
+	_holding_hint_row.add_child(throw_badge)
 	_holding_hint_row.add_child(_make_diegetic_caption("Throw"))
 	var sep := _make_diegetic_caption("·")
 	sep.add_theme_color_override("font_color", Color(0.95, 0.72, 0.34, 0.72))
 	_holding_hint_row.add_child(sep)
-	_holding_hint_row.add_child(_make_keycap("E"))
+	var place_badge := _make_keycap("E")
+	_holding_place_key_lbl = place_badge.get_node("KeyGlyph") as Label
+	_holding_hint_row.add_child(place_badge)
 	_holding_hint_row.add_child(_make_diegetic_caption("Place"))
 	_world_hint_root.add_child(_holding_hint_row)
 
@@ -602,20 +708,22 @@ func _build_death_overlay() -> void:
 	_death_subtitle.add_theme_font_size_override("font_size", 14)
 	center.add_child(_death_subtitle)
 
-	var footer_hint := Label.new()
-	footer_hint.text = "[R] Reload   ·   [Esc] Pause"
-	footer_hint.anchor_left = 0.2
-	footer_hint.anchor_right = 0.8
-	footer_hint.anchor_top = 0.89
-	footer_hint.anchor_bottom = 0.94
-	footer_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer_hint.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78, 0.56))
-	footer_hint.add_theme_font_size_override("font_size", 12)
-	_death_overlay.add_child(footer_hint)
+	_death_footer_hint = Label.new()
+	_death_footer_hint.text = "[R] Reload   ·   [ESC] Settings"
+	_death_footer_hint.anchor_left = 0.2
+	_death_footer_hint.anchor_right = 0.8
+	_death_footer_hint.anchor_top = 0.89
+	_death_footer_hint.anchor_bottom = 0.94
+	_death_footer_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_death_footer_hint.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78, 0.56))
+	_death_footer_hint.add_theme_font_size_override("font_size", 12)
+	_death_overlay.add_child(_death_footer_hint)
 
 	add_child(_death_overlay)
 
 func show_stage_title(title_text: String, eyebrow_text: String = "ACT I  ·  OLD DELHI") -> void:
+	if _chapter_crest_lbl:
+		_chapter_crest_lbl.text = "STAGE %02d  ·  %s" % [StageProgressManager.current_stage_id, title_text.to_upper()]
 	if _stage_eyebrow:
 		_stage_eyebrow.text = eyebrow_text.to_upper()
 	if _stage_banner:
@@ -778,7 +886,8 @@ func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3)
 		_single_hint_col.visible = not is_holding
 		if not is_holding:
 			var parsed := _extract_hold_progress(label)
-			_single_key_label.text = "E"
+			var gsm := get_node_or_null("/root/GameSettingsManager")
+			_single_key_label.text = gsm.get_action_glyph(&"interact") if gsm else "E"
 			_single_caption_label.text = String(parsed["caption"])
 			var has_prog := bool(parsed["has_progress"])
 			if _hold_progress_bg and _hold_progress_fill:
@@ -805,6 +914,34 @@ func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3)
 				_hint_has_screen_pos = false
 			)
 
+func _on_input_device_changed(_is_gamepad: bool) -> void:
+	_refresh_dynamic_glyphs()
+
+func _refresh_dynamic_glyphs() -> void:
+	var gsm := get_node_or_null("/root/GameSettingsManager")
+	var interact_g := gsm.get_action_glyph(&"interact") if gsm else "E"
+	var throw_g := gsm.get_action_glyph(&"throw_item") if gsm else "F"
+	var pause_g := gsm.get_pause_glyph() if gsm else "ESC"
+	var left_g := gsm.get_action_glyph(&"move_left") if gsm else "A"
+	var right_g := gsm.get_action_glyph(&"move_right") if gsm else "D"
+	var crouch_g := gsm.get_action_glyph(&"crouch") if gsm else "C"
+	var sprint_g := gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
+
+	if _single_key_label:
+		_single_key_label.text = interact_g
+	if _holding_throw_key_lbl:
+		_holding_throw_key_lbl.text = throw_g
+	if _holding_place_key_lbl:
+		_holding_place_key_lbl.text = interact_g
+	if _settings_corner_btn:
+		_settings_corner_btn.text = "[%s]  SETTINGS" % pause_g
+	if _controls_whisper_lbl:
+		_controls_whisper_lbl.text = "[%s/%s] Move   ·   [%s] Crouch   ·   [%s] Sprint   ·   [%s] Interact / Climb   ·   [%s] Throw   ·   [%s] Settings" % [
+			left_g, right_g, crouch_g, sprint_g, interact_g, throw_g, pause_g
+		]
+	if _death_footer_hint:
+		_death_footer_hint.text = "[R] Reload   ·   [%s] Settings" % pause_g
+
 func toggle_pause() -> void:
 	if _pause_instance == null and ResourceLoader.exists("res://game/ui/pause_menu.tscn"):
 		var p_scene := load("res://game/ui/pause_menu.tscn") as PackedScene
@@ -814,6 +951,9 @@ func toggle_pause() -> void:
 	var next_paused := not get_tree().paused
 	get_tree().paused = next_paused
 	if _pause_instance:
-		_pause_instance.visible = next_paused
+		if next_paused and _pause_instance.has_method("open_pause_menu"):
+			_pause_instance.open_pause_menu()
+		else:
+			_pause_instance.visible = next_paused
 	GullyAudioManager.play_ui("sfx_ui_pause_open_close_oneshot")
 	GullyEventBus.pause_toggled.emit(next_paused)

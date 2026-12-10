@@ -47,6 +47,14 @@ enum ActionPose {
 	LAND_SOFT,
 	CROUCH_IDLE,
 	KNOCK_CHECK,
+	VALVE_CLIMB_UP,
+	VALVE_HANG_TURN,
+	VALVE_DROP_DOWN,
+	SKID_STOP,
+	TIRED_PANT,
+	WALL_BRACE,
+	GIANT_AWE_LOOK,
+	HOOD_WIND_SHIELD,
 }
 
 class _ProceduralSkeletonModifier extends SkeletonModifier3D:
@@ -176,6 +184,14 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.LAND_SOFT: return &"land_soft"
 		ActionPose.CROUCH_IDLE: return &"crouch_idle"
 		ActionPose.KNOCK_CHECK: return &"knock_check"
+		ActionPose.VALVE_CLIMB_UP: return &"valve_climb_up"
+		ActionPose.VALVE_HANG_TURN: return &"valve_hang_turn"
+		ActionPose.VALVE_DROP_DOWN: return &"valve_drop_down"
+		ActionPose.SKID_STOP: return &"skid_stop"
+		ActionPose.TIRED_PANT: return &"tired_pant"
+		ActionPose.WALL_BRACE: return &"wall_brace"
+		ActionPose.GIANT_AWE_LOOK: return &"giant_awe_look"
+		ActionPose.HOOD_WIND_SHIELD: return &"hood_wind_shield"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
@@ -192,6 +208,10 @@ func _process(delta: float) -> void:
 		or current_pose == ActionPose.KNOCK_CHECK
 		or current_pose == ActionPose.LAND_SOFT
 		or current_pose == ActionPose.JUMP_RISE
+		or current_pose == ActionPose.SKID_STOP
+		or current_pose == ActionPose.VALVE_CLIMB_UP
+		or current_pose == ActionPose.VALVE_HANG_TURN
+		or current_pose == ActionPose.VALVE_DROP_DOWN
 	)
 	var blend_rate := 18.0 if fast_blend else (12.5 if target_w > _pose_weight else 9.0)
 	_pose_weight = lerpf(_pose_weight, target_w, clampf(delta * blend_rate, 0.0, 1.0))
@@ -284,6 +304,22 @@ func apply_skeleton_modification() -> void:
 			_pose_crouch_idle(w)
 		ActionPose.KNOCK_CHECK:
 			_pose_knock_check(w, _action_progress)
+		ActionPose.VALVE_CLIMB_UP:
+			_pose_valve_climb_up(w, _action_progress)
+		ActionPose.VALVE_HANG_TURN:
+			_pose_valve_hang_turn(w)
+		ActionPose.VALVE_DROP_DOWN:
+			_pose_valve_drop_down(w, _action_progress)
+		ActionPose.SKID_STOP:
+			_pose_skid_stop(w, _action_progress)
+		ActionPose.TIRED_PANT:
+			_pose_tired_pant(w)
+		ActionPose.WALL_BRACE:
+			_pose_wall_brace(w)
+		ActionPose.GIANT_AWE_LOOK:
+			_pose_giant_awe_look(w)
+		ActionPose.HOOD_WIND_SHIELD:
+			_pose_hood_wind_shield(w)
 
 # =============================================================================
 # PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
@@ -783,6 +819,125 @@ func _pose_knock_check(w: float, t: float) -> void:
 	_aim_bone_to_dir("LeftArm", Vector3(0.22, -0.10, 0.96).normalized(), w * 0.80)
 	_aim_bone_to_dir("LeftForeArm", Vector3(-0.08, 0.12, 0.98).normalized(), w * 0.80)
 	_apply_finger_curl(0.86 * w)
+
+func _pose_valve_climb_up(w: float, t: float) -> void:
+	# Energetic hand-over-hand scrambling up the vertical iron steam pipe rungs toward an overhead valve!
+	var step := sin(_phase_time * 13.5 + t * 4.0)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.22, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.14, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, step * 0.20, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.38, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.16, 0.62 + step * 0.36, 0.68).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.16, 0.62 - step * 0.36, 0.68).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.12, 0.82 + step * 0.20, 0.54).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.12, 0.82 - step * 0.20, 0.54).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.14, -0.32 - step * 0.44, 0.84).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.06, -0.78, -0.60).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.14, -0.32 + step * 0.44, 0.84).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.06, -0.78, -0.60).normalized(), w)
+	_apply_finger_curl(0.92 * w)
+
+func _pose_valve_hang_turn(w: float) -> void:
+	# Perched high on the steam pipe rungs: feet braced tight, both hands gripping the red wheel rim cranking hard!
+	var crank := _phase_time * 5.8
+	var lx := cos(crank) * 0.30
+	var ly := sin(crank) * 0.30
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.18 + ly * 0.14, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.14, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, lx * 0.62, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.24, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.18 + lx, 0.34 + ly, 0.88).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.18 - lx, 0.34 - ly, 0.88).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.08 + lx, 0.42 + ly, 0.88).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.08 - lx, 0.42 - ly, 0.88).normalized(), w)
+	# Knees tucked & hooked tightly onto the iron pipe rungs
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.22, -0.35, 0.90).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(-0.10, -0.74, -0.66).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.22, -0.42, 0.88).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(0.10, -0.76, -0.64).normalized(), w)
+	_apply_finger_curl(0.94 * w)
+
+func _pose_valve_drop_down(w: float, t: float) -> void:
+	# Clean push-off back down to the wet cobbles with arms flared for balance and knees tucked for landing
+	var p := clampf(t, 0.0, 1.0)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.12, 0.18, p), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.24, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.58, 0.42 - p * 0.38, 0.52).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.58, 0.42 - p * 0.38, 0.52).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.32, 0.54 - p * 0.42, 0.62).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.32, 0.54 - p * 0.42, 0.62).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.62, 0.78).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.82, -0.56).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.70, 0.70).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.86, -0.50).normalized(), w)
+	_apply_finger_curl(0.20 * w)
+
+func _pose_skid_stop(w: float, t: float) -> void:
+	# Sudden monsoon sprint brake: heels dig into wet stone, torso leans sharply back, arms fling wide for balance!
+	var brake := sin(clampf(t, 0.0, 1.0) * PI)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.32 * brake, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, -0.18 * brake, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.26 * brake, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.74, 0.16, -0.48).normalized(), w * brake)
+	_aim_bone_to_dir("RightArm", Vector3(-0.74, 0.22, -0.44).normalized(), w * brake)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.62, 0.36, 0.42).normalized(), w * brake)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.62, 0.40, 0.38).normalized(), w * brake)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.52, 0.84).normalized(), w * brake)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.88, 0.44).normalized(), w * brake)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.78, -0.62).normalized(), w * brake)
+	_apply_finger_curl(0.15 * w)
+
+func _pose_tired_pant(w: float) -> void:
+	# Exhausted after sprinting: hunched forward with both hands braced on knees, chest heaving in rapid breaths
+	var heave := sin(_phase_time * 7.4)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.36 + heave * 0.055, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.26 + heave * 0.04, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.14 - heave * 0.04, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.16, -0.78, 0.60).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.16, -0.78, 0.60).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.12, -0.84, 0.52).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.12, -0.84, 0.52).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.72, 0.68).normalized(), w * 0.65)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.72, 0.68).normalized(), w * 0.65)
+	_apply_finger_curl(0.32 * w)
+
+func _pose_wall_brace(w: float) -> void:
+	# Crouching right beside a wet brick wall or crate: one palm pressed gingerly against surface while peeking forward
+	var breath := sin(_phase_time * 2.8) * 0.025
+	var peek := _threat_look_yaw * 0.55 + sin(_phase_time * 1.4) * 0.14
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.28 + breath, w)
+	_rotate_bone_armature("Spine1", Vector3.UP, -0.18, w)
+	_rotate_bone_armature("Neck", Vector3.UP, peek * 0.45, w)
+	_rotate_bone_armature("Head", Vector3.UP, peek * 0.55, w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.14, 0.06, 0.98).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.08, 0.26, 0.96).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.74, 0.62).normalized(), w * 0.85)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.20, -0.45, 0.86).normalized(), w * 0.85)
+	_apply_finger_curl(0.14 * w)
+
+func _pose_giant_awe_look(w: float) -> void:
+	# Craning head steeply up toward a towering 10-meter Giant Colossus looming above the parapet!
+	var tremble := sin(_phase_time * 14.0) * 0.012
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.12 + tremble, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, -0.10, w)
+	_rotate_bone_armature("Neck", Vector3.RIGHT, -0.34, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.42, w)
+	_rotate_bone_armature("Head", Vector3.UP, _threat_look_yaw * 0.60, w)
+	# Right hand clutches raincoat collar in dread while left hand hangs tense at side
+	_aim_bone_to_dir("RightArm", Vector3(-0.20, -0.58, 0.78).normalized(), w * 0.82)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.56, 0.62, 0.54).normalized(), w * 0.82)
+	_apply_finger_curl(0.62 * w)
+
+func _pose_hood_wind_shield(w: float) -> void:
+	# Bracing into driving monsoon gale or thunderburst: leaning in and clamping one hand onto the yellow hood brim!
+	var gust := sin(_phase_time * 9.5) * 0.035
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.22 + gust, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.16, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.20, w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.26, 0.44 + gust, 0.84).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.62, 0.72, 0.30).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.28, -0.52, 0.80).normalized(), w * 0.75)
+	_apply_finger_curl(0.72 * w)
 
 # =============================================================================
 # LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS

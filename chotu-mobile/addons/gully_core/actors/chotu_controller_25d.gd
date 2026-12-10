@@ -37,6 +37,10 @@ const KNOCK_ANIM_SEC := 0.78
 const FEAR_FLINCH_SEC := 0.48
 const LAND_HEAVY_SEC := 0.30
 const LAND_SOFT_SEC := 0.22
+const VALVE_CLIMB_UP_SEC := 0.42
+const VALVE_DROP_DOWN_SEC := 0.26
+const SKID_STOP_SEC := 0.26
+const TIRED_PANT_SEC := 1.25
 
 const STAND_HEIGHT := 0.64
 const CROUCH_HEIGHT := 0.38
@@ -46,6 +50,7 @@ const DEFAULT_CHARACTER_GLB := "res://assets/characters/chotu_front.glb"
 
 enum LedgePhase { NONE, HANG, PULL_UP, SETTLE_DOWN }
 enum CarryPhase { NONE, PICKUP_DOWN, LIFT_UP, HOLDING, PUT_DOWN, THROW_WINDUP, THROW_RELEASE }
+enum ValvePhase { NONE, CLIMB_UP, CRANKING, DROP_DOWN }
 
 @export var character_glb_path: String = DEFAULT_CHARACTER_GLB
 @export var model_target_height: float = 0.66
@@ -118,6 +123,21 @@ var _interact_trigger_t: float = 0.48
 var _throw_released_prop: bool = false
 var _aim_dots: Array[MeshInstance3D] = []
 var _aim_arc_holder: Node3D = null
+
+# Realistic high steam valve climb -> hang-and-crank -> drop-down state
+var _valve_phase: ValvePhase = ValvePhase.NONE
+var _active_valve: SteamValve = null
+var _valve_timer: float = 0.0
+var _valve_base_pos: Vector3 = Vector3.ZERO
+var _valve_top_pos: Vector3 = Vector3.ZERO
+
+# Expressive locomotion state (sprint skid-stop, post-sprint pant, toggle-crouch, giant proximity)
+var _sprint_sustain_timer: float = 0.0
+var _was_sprinting_last_frame: bool = false
+var _last_sprint_dir_x: float = 0.0
+var _skid_stop_timer: float = 0.0
+var _tired_pant_timer: float = 0.0
+var _crouch_toggled_on: bool = false
 
 # 3-phase ledge grab/hang/pull-up/down state
 var _ledge_phase: LedgePhase = LedgePhase.NONE
@@ -644,7 +664,12 @@ func _physics_process(delta: float) -> void:
 		_process_carry_transition(delta)
 		return
 
-	# 3. Full-body physical interaction lock (Meter Box breaker yank, Diya kneel, Stall/Rickshaw knock!)
+	# 3. Realistic High Steam Valve Climb -> Hang & Crank -> Drop Down!
+	if _valve_phase != ValvePhase.NONE:
+		_process_valve_climb(delta)
+		return
+
+	# 4. Full-body physical interaction lock (Meter Box breaker yank, Diya kneel, Stall/Rickshaw knock!)
 	if _active_interact_target != null:
 		_process_action_interaction(delta)
 		return
@@ -678,8 +703,18 @@ func _physics_process(delta: float) -> void:
 			_target_visual_yaw = 0.0 if facing_sign > 0 else PI
 			_update_ledge_ray_directions()
 
-	# Crouch & full-width ceiling check (cannot crouch while holding an object or grabbing a heavy crate)
-	var want_crouch := (Input.is_action_pressed("crouch") and _carried_prop == null and _grabbed_prop == null) or is_in_crawlspace
+	# Crouch & full-width ceiling check (supports both Hold & Toggle crouch from Controller Settings!)
+	var settings_mgr := get_node_or_null("/root/GameSettingsManager")
+	var use_toggle_crouch := settings_mgr != null and bool(settings_mgr.get("crouch_toggle"))
+	if use_toggle_crouch:
+		if Input.is_action_just_pressed("crouch") and _carried_prop == null and _grabbed_prop == null:
+			_crouch_toggled_on = not _crouch_toggled_on
+		if _carried_prop != null or _grabbed_prop != null:
+			_crouch_toggled_on = false
+	else:
+		_crouch_toggled_on = false
+	var crouch_input := _crouch_toggled_on if use_toggle_crouch else Input.is_action_pressed("crouch")
+	var want_crouch := (crouch_input and _carried_prop == null and _grabbed_prop == null) or is_in_crawlspace
 	if not want_crouch and is_crouching and _stand_ceiling_cast:
 		_stand_ceiling_cast.force_shapecast_update()
 		if _stand_ceiling_cast.is_colliding():
@@ -708,6 +743,28 @@ func _physics_process(delta: float) -> void:
 
 	# Sprint only when standing, moving, and hands free
 	is_sprinting = Input.is_action_pressed("sprint") and not is_crouching and _grabbed_prop == null and _carried_prop == null and move_2d.length() > 0.12
+	if is_sprinting and is_on_floor():
+		_sprint_sustain_timer += delta
+		if absf(move_2d.x) > 0.15:
+			var cur_dir := 1.0 if move_2d.x > 0.0 else -1.0
+			if _was_sprinting_last_frame and _last_sprint_dir_x != 0.0 and cur_dir != _last_sprint_dir_x and _sprint_sustain_timer > 0.35:
+				_skid_stop_timer = SKID_STOP_SEC
+				_trigger_particle(_vfx_sprint_spray)
+				GullyAudioManager.play_sfx("sfx_puddle_splash_step_walk", global_position, true, 9.0)
+			_last_sprint_dir_x = cur_dir
+		_tired_pant_timer = 0.0
+	else:
+		if _was_sprinting_last_frame and is_on_floor():
+			if move_2d.length() < 0.12 and _sprint_sustain_timer >= 0.45:
+				_skid_stop_timer = SKID_STOP_SEC
+				_trigger_particle(_vfx_sprint_spray)
+			if _sprint_sustain_timer >= 2.6:
+				_tired_pant_timer = TIRED_PANT_SEC
+				_breath_timer = 0.10
+		_sprint_sustain_timer = maxf(0.0, _sprint_sustain_timer - delta * 2.0)
+		if move_2d.length() > 0.15:
+			_tired_pant_timer = 0.0
+	_was_sprinting_last_frame = is_sprinting
 
 	# Horizontal speed
 	var move_speed := WALK_SPEED
@@ -720,11 +777,13 @@ func _physics_process(delta: float) -> void:
 	elif is_sprinting:
 		move_speed = SPRINT_SPEED
 
-	# Tick fear flinch, landing crouch, and interaction kneel/lever timers
+	# Tick fear flinch, landing crouch, skid, pant, and interaction timers
 	_flinch_timer = maxf(0.0, _flinch_timer - delta)
 	_flinch_cooldown = maxf(0.0, _flinch_cooldown - delta)
 	_land_heavy_timer = maxf(0.0, _land_heavy_timer - delta)
 	_land_soft_timer = maxf(0.0, _land_soft_timer - delta)
+	_skid_stop_timer = maxf(0.0, _skid_stop_timer - delta)
+	_tired_pant_timer = maxf(0.0, _tired_pant_timer - delta)
 	if _action_anim_timer > 0.0:
 		_action_anim_timer = maxf(0.0, _action_anim_timer - delta)
 		if _action_anim_timer <= 0.0:
@@ -1067,6 +1126,70 @@ func _process_action_interaction(delta: float) -> void:
 		_action_anim_pose = ChotuProceduralAnimator.ActionPose.NONE
 		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 
+func _process_valve_climb(delta: float) -> void:
+	# Realistic 3-phase high steam valve sequence:
+	# 1) CLIMB_UP: scramble hand-over-hand up the copper pipe rungs to reach the overhead red wheel!
+	# 2) CRANKING: brace feet on pipe rungs and crank the valve wheel with both hands while Interact is held!
+	# 3) DROP_DOWN: spring cleanly back down to the wet cobbles when valve shuts or player releases Interact!
+	velocity = Vector3.ZERO
+	if _active_valve == null or not is_instance_valid(_active_valve):
+		_valve_phase = ValvePhase.NONE
+		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+		return
+
+	# Face straight into the valve pipe (-Z)
+	facing_dir = Vector3(0.0, 0.0, -1.0)
+	_target_visual_yaw = PI * 0.5
+	_valve_timer += delta
+	_play_anim("idle", 0.10, 0.30)
+
+	match _valve_phase:
+		ValvePhase.CLIMB_UP:
+			var t := clampf(_valve_timer / VALVE_CLIMB_UP_SEC, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			global_position = _valve_base_pos.lerp(_valve_top_pos, ease_t)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.VALVE_CLIMB_UP, ease_t, 0.0, 0.0)
+			GullyEventBus.interaction_hint_changed.emit(true, "Climbing to Valve...", _active_valve.global_position + Vector3(0.0, 0.65, 0.0))
+			if not Input.is_action_pressed("interact") or Input.is_action_just_pressed("jump"):
+				_valve_phase = ValvePhase.DROP_DOWN
+				_valve_timer = 0.0
+				_valve_top_pos = global_position
+			elif _valve_timer >= VALVE_CLIMB_UP_SEC:
+				_valve_phase = ValvePhase.CRANKING
+				_valve_timer = 0.0
+				global_position = _valve_top_pos
+				_trigger_particle(_vfx_grab_dust)
+		ValvePhase.CRANKING:
+			global_position = global_position.lerp(_valve_top_pos, clampf(delta * 16.0, 0.0, 1.0))
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.VALVE_HANG_TURN, _active_valve.get_progress_ratio(), 0.0, 0.0)
+			_active_valve.interact_hold(self, delta)
+			var pct := int(clampf(_active_valve.get_progress_ratio() * 100.0, 0.0, 100.0))
+			GullyEventBus.interaction_hint_changed.emit(true, "Turning Valve (%d%%)" % pct, _active_valve.global_position + Vector3(0.0, 0.65, 0.0))
+			if _active_valve.is_closed() or not Input.is_action_pressed("interact") or Input.is_action_just_pressed("jump"):
+				_valve_phase = ValvePhase.DROP_DOWN
+				_valve_timer = 0.0
+				GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 8.0)
+		ValvePhase.DROP_DOWN:
+			var t := clampf(_valve_timer / VALVE_DROP_DOWN_SEC, 0.0, 1.0)
+			var drop_t := t * t
+			var land_pos := Vector3(_valve_base_pos.x, _valve_base_pos.y, track_z_center if not is_4d_movement_active else _valve_base_pos.z)
+			global_position = _valve_top_pos.lerp(land_pos, drop_t)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.VALVE_DROP_DOWN, t, 0.0, 0.0)
+			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+			if _valve_timer >= VALVE_DROP_DOWN_SEC:
+				global_position = land_pos
+				_valve_phase = ValvePhase.NONE
+				_active_valve = null
+				_squash_y = 0.82
+				_land_soft_timer = LAND_SOFT_SEC
+				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+				GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 10.0)
+				GullyEventBus.foot_ripple_requested.emit(global_position, 0.65)
+				_trigger_particle(_vfx_land_spray)
+				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+	_update_secondary_motion(delta, 0.0, 0.0, 0.0)
+
 func _safe_forward_point(fwd: Vector3, dist: float, y_offset: float) -> Vector3:
 	var origin := global_position + Vector3(0.0, y_offset, 0.0)
 	var dir := Vector3(fwd.x, 0.0, fwd.z)
@@ -1153,13 +1276,24 @@ func _handle_interactions() -> void:
 				_trigger_particle(_vfx_grab_dust)
 			elif nearest.has_method("interact_hold"):
 				if nearest is SteamValve:
-					_is_turning_valve = true
-					if nearest is Node3D:
-						var to_v := (nearest as Node3D).global_position - global_position
-						to_v.y = 0.0
-						if to_v.length_squared() > 0.01:
-							_target_visual_yaw = atan2(-to_v.z, to_v.x)
-					nearest.interact_hold(self, get_physics_process_delta_time())
+					var sv := nearest as SteamValve
+					if not sv.is_closed():
+						if sv.needs_climb_for_player(global_position.y):
+							# Start realistic pipe climb-up -> hang-and-crank -> drop-down sequence!
+							_active_valve = sv
+							_valve_phase = ValvePhase.CLIMB_UP
+							_valve_timer = 0.0
+							_valve_base_pos = sv.get_climb_base_pos(global_position.y)
+							_valve_top_pos = sv.get_climb_top_pos()
+							GullyAudioManager.play_sfx("sfx_chotu_ledge_grab_hoist", global_position, true, 9.0)
+							_trigger_particle(_vfx_grab_dust)
+						else:
+							_is_turning_valve = true
+							var to_v := sv.global_position - global_position
+							to_v.y = 0.0
+							if to_v.length_squared() > 0.01:
+								_target_visual_yaw = atan2(-to_v.z, to_v.x)
+							sv.interact_hold(self, get_physics_process_delta_time())
 				elif Input.is_action_just_pressed("interact"):
 					var can_do := true
 					if nearest.has_method("can_interact"):
@@ -1310,6 +1444,9 @@ func _on_landed() -> void:
 	_squash_vel = 0.0
 	if impact >= 0.62 and _carried_prop == null and _grabbed_prop == null:
 		_land_heavy_timer = LAND_HEAVY_SEC
+		var settings_mgr := get_node_or_null("/root/GameSettingsManager")
+		if settings_mgr and settings_mgr.has_method("rumble"):
+			settings_mgr.rumble(0.28, 0.45, 0.16)
 	elif _carried_prop == null and _grabbed_prop == null:
 		_land_soft_timer = LAND_SOFT_SEC
 	GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 12.0)
@@ -1520,15 +1657,21 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look, interest_look)
 		return
 
-	# Expressive Little Nightmares procedural overlays: Kneel, Lever, Knock, Flinch, Land, Flee, Cover Huddle, Crouch Idle, Edge Balance, Fear, Rain Shiver!
+	# Expressive Little Nightmares procedural overlays:
+	# Kneel, Lever, Knock, Flinch, Skid Stop, Land, Flee, Cover Huddle, Wall Brace, Crouch Idle,
+	# Tired Pant, Edge Balance, Hood Wind Shield, Giant Awe Look, Fear, Rain Shiver!
 	var overlay_pose := ChotuProceduralAnimator.ActionPose.NONE
 	var overlay_prog := 0.0
+	var giant_nearby := _is_giant_colossus_nearby()
 	if _action_anim_timer > 0.0 and _action_anim_pose != ChotuProceduralAnimator.ActionPose.NONE:
 		overlay_pose = _action_anim_pose
 		overlay_prog = 1.0 - (_action_anim_timer / maxf(_action_anim_duration, 0.01))
 	elif _flinch_timer > 0.0:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_FLINCH
 		overlay_prog = 1.0 - (_flinch_timer / FEAR_FLINCH_SEC)
+	elif _skid_stop_timer > 0.0:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.SKID_STOP
+		overlay_prog = 1.0 - (_skid_stop_timer / SKID_STOP_SEC)
 	elif _land_heavy_timer > 0.0 and not moving:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.LAND_HEAVY
 		overlay_prog = 1.0 - (_land_heavy_timer / LAND_HEAVY_SEC)
@@ -1542,11 +1685,19 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		overlay_prog = _current_tension
 	elif is_crouching and _current_tension >= 0.34:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_CREEP
+	elif is_crouching and not moving and _ledge_chest_ray != null and _ledge_chest_ray.is_colliding():
+		overlay_pose = ChotuProceduralAnimator.ActionPose.WALL_BRACE
 	elif is_crouching and not moving:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.CROUCH_IDLE
+	elif not moving and _tired_pant_timer > 0.0:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.TIRED_PANT
 	elif not moving and not is_crouching and _edge_drop_ray != null and not _edge_drop_ray.is_colliding():
 		overlay_pose = ChotuProceduralAnimator.ActionPose.EDGE_BALANCE
 		_is_edge_teetering = true
+	elif not is_in_crawlspace and (absf(_external_wind_x) > 0.8 or GullyChaosDirector.lightning_timer > 0.05):
+		overlay_pose = ChotuProceduralAnimator.ActionPose.HOOD_WIND_SHIELD
+	elif giant_nearby and not is_crouching and not is_sprinting:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.GIANT_AWE_LOOK
 	elif not moving and _current_tension >= 0.40:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_IDLE
 	elif not moving and _idle_rain_timer >= 3.5:
@@ -1599,6 +1750,8 @@ func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 		_carried_prop = null
 	_carry_phase = CarryPhase.NONE
 	_ledge_phase = LedgePhase.NONE
+	_valve_phase = ValvePhase.NONE
+	_active_valve = null
 	_active_interact_target = null
 	_interact_fired = false
 	_action_anim_timer = 0.0
@@ -1620,6 +1773,14 @@ func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 		if _model_mount:
 			_death_tween.tween_property(_model_mount, "rotation", Vector3(0.18, 0.0, 0.0), 0.85).set_trans(Tween.TRANS_SINE)
 
+func _is_giant_colossus_nearby() -> bool:
+	var giants := get_tree().get_nodes_in_group("giant_boss")
+	for g in giants:
+		if g is Node3D and is_instance_valid(g):
+			if absf((g as Node3D).global_position.x - global_position.x) <= 22.0:
+				return true
+	return false
+
 func reset_after_respawn(spawn_pos: Vector3) -> void:
 	if _death_tween and _death_tween.is_running():
 		_death_tween.kill()
@@ -1628,11 +1789,18 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	is_dead = false
 	is_hoisting_ledge = false
 	_ledge_phase = LedgePhase.NONE
+	_valve_phase = ValvePhase.NONE
+	_active_valve = null
 	_carry_phase = CarryPhase.NONE
 	_carried_prop = null
 	_pending_carry_prop = null
 	is_climbing = false
 	is_crouching = false
+	_crouch_toggled_on = false
+	_sprint_sustain_timer = 0.0
+	_was_sprinting_last_frame = false
+	_skid_stop_timer = 0.0
+	_tired_pant_timer = 0.0
 	_crawlspace_count = 0
 	is_in_crawlspace = false
 	_depth_zones.clear()

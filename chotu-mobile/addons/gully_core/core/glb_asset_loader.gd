@@ -89,8 +89,9 @@ static func build_mesh_colliders(
 	if target_body == null or visual_root == null:
 		return 0
 	var mode := String(opts.get("collider_mode", "convex"))
+	var hull_shrink := clampf(float(opts.get("hull_shrink", 0.91)), 0.75, 1.0)
 	var start_xform := visual_root.transform if visual_root.get_parent() == target_body else Transform3D.IDENTITY
-	var count := _collect_mesh_colliders_recursive(target_body, visual_root, start_xform, true, mode)
+	var count := _collect_mesh_colliders_recursive(target_body, visual_root, start_xform, true, mode, hull_shrink)
 	return count
 
 static func _collect_mesh_colliders_recursive(
@@ -98,7 +99,8 @@ static func _collect_mesh_colliders_recursive(
 	node: Node,
 	parent_xform: Transform3D,
 	is_root: bool,
-	mode: String
+	mode: String,
+	hull_shrink: float = 0.91
 ) -> int:
 	var cur_xform := parent_xform
 	if not is_root and node is Node3D:
@@ -116,7 +118,7 @@ static func _collect_mesh_colliders_recursive(
 				if mode == "box":
 					var ta := _transform_aabb(aabb, cur_xform)
 					var box := BoxShape3D.new()
-					box.size = Vector3(maxf(ta.size.x * 0.90, 0.24), maxf(ta.size.y * 0.95, 0.24), maxf(ta.size.z * 0.90, 0.24))
+					box.size = Vector3(maxf(ta.size.x * 0.86, 0.22), maxf(ta.size.y * 0.94, 0.22), maxf(ta.size.z * 0.86, 0.22))
 					shape = box
 					col.position = ta.get_center()
 				elif mode == "trimesh":
@@ -130,15 +132,29 @@ static func _collect_mesh_colliders_recursive(
 						tri.set_faces(baked)
 						shape = tri
 				else:
-					# Bake scale & rotation straight into the convex hull points so CollisionShape3D stays strict unit-scale for Jolt!
+					# Bake scale & rotation straight into convex hull points with inward margin shrink so Jolt colliders hug solid surfaces cleanly!
 					var raw_convex := mi.mesh.create_convex_shape(true, true)
 					if raw_convex is ConvexPolygonShape3D:
 						var pts: PackedVector3Array = (raw_convex as ConvexPolygonShape3D).points
 						if pts.size() >= 4:
 							var baked_pts := PackedVector3Array()
 							baked_pts.resize(pts.size())
+							var centroid := Vector3.ZERO
+							var min_y := INF
 							for i in range(pts.size()):
-								baked_pts[i] = cur_xform * pts[i]
+								var wp := cur_xform * pts[i]
+								baked_pts[i] = wp
+								centroid += wp
+								if wp.y < min_y:
+									min_y = wp.y
+							centroid /= float(pts.size())
+							if hull_shrink < 0.999:
+								for i in range(baked_pts.size()):
+									var p := baked_pts[i]
+									var sx := lerpf(centroid.x, p.x, hull_shrink)
+									var sz := lerpf(centroid.z, p.z, hull_shrink)
+									var sy := lerpf(min_y, p.y, clampf(hull_shrink + 0.04, 0.85, 0.98))
+									baked_pts[i] = Vector3(sx, sy, sz)
 							var baked_hull := ConvexPolygonShape3D.new()
 							baked_hull.points = baked_pts
 							shape = baked_hull
@@ -150,7 +166,7 @@ static func _collect_mesh_colliders_recursive(
 					col.queue_free()
 
 	for child in node.get_children():
-		created += _collect_mesh_colliders_recursive(target_body, child, cur_xform, false, mode)
+		created += _collect_mesh_colliders_recursive(target_body, child, cur_xform, false, mode, hull_shrink)
 	return created
 
 static func _transform_aabb(aabb: AABB, xform: Transform3D) -> AABB:

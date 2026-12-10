@@ -20,6 +20,9 @@ var _ripple_pos: Vector3 = Vector3(0.0, -99.0, 0.0)
 var _ripple_time: float = 10.0
 var _ripple_strength: float = 0.0
 
+var _rain_density_scale: float = 1.0
+var _sheet_base_opacities: Array[float] = [0.09, 0.14, 0.19]
+
 func _ready() -> void:
 	_build_rain_particles()
 	_build_ground_rain_splashes()
@@ -28,6 +31,29 @@ func _ready() -> void:
 	_build_floating_atmosphere_motes()
 	_build_sky_lightning_backdrop()
 	GullyEventBus.foot_ripple_requested.connect(_on_foot_ripple_requested)
+	GullyEventBus.settings_changed.connect(_on_settings_changed)
+	_sync_rain_density_setting()
+
+func _on_settings_changed(_settings: Dictionary) -> void:
+	_sync_rain_density_setting()
+
+func _sync_rain_density_setting() -> void:
+	var density_lvl := 2
+	var gsm := get_node_or_null("/root/GameSettingsManager")
+	if gsm:
+		density_lvl = int(gsm.get("rain_density"))
+	match density_lvl:
+		0:
+			_rain_density_scale = 0.42
+		1:
+			_rain_density_scale = 0.72
+		_:
+			_rain_density_scale = 1.0
+	if _ground_splashes:
+		_ground_splashes.amount_ratio = clampf(_rain_density_scale, 0.25, 1.0)
+	for i in range(_sheet_mats.size()):
+		var base_op := _sheet_base_opacities[i] if i < _sheet_base_opacities.size() else 0.14
+		_sheet_mats[i].set_shader_parameter("opacity", base_op * _rain_density_scale)
 
 func _build_floating_atmosphere_motes() -> void:
 	var motes := GPUParticles3D.new()
@@ -244,7 +270,7 @@ func _process(delta: float) -> void:
 	if _sky_flash_mat:
 		_sky_flash_mat.albedo_color = Color(0.58, 0.74, 0.96, flash * 0.34)
 	if _rain_streaks:
-		_rain_streaks.amount_ratio = clampf(0.80 + flash * 0.20, 0.6, 1.0)
+		_rain_streaks.amount_ratio = clampf((0.80 + flash * 0.20) * _rain_density_scale, 0.25, 1.0)
 
 	# Drive dynamic footstep water ripples & lightning reflections on all wet cobble/puddle surfaces
 	_ripple_time = minf(_ripple_time + delta, 10.0)

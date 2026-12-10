@@ -182,7 +182,10 @@ func _build_stage_01() -> Vector3:
 	# =========================================================================
 	# STAGE 01: THE FLOODED BACK-ALLEY (X = 0.0 -> 110.0) — ALL 10 GLB ASSETS
 	# =========================================================================
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, -8.0, 118.0, 0.0, -3.15, S01_WALL, Color(0.86, 0.76, 0.70))
+	# Split Lakhori rear wall around X = 75.5..91.5 to open a rain-swept courtyard vista where the Giant Colossus looms!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, -8.0, 75.5, 0.0, -3.15, S01_WALL, Color(0.86, 0.76, 0.70))
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage01_ColossusParapet", 75.5, 91.5, 0.0, -2.75, Color(0.86, 0.76, 0.70))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 91.5, 118.0, 0.0, -3.15, S01_WALL, Color(0.86, 0.76, 0.70))
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, -6.0, 112.0, 0.0)
 
 	# Left impassable alley storm grate (s01_rusted_storm_grate_34.glb, rotated 90 deg Y to block X)
@@ -339,6 +342,22 @@ func _build_stage_01() -> Vector3:
 	add_child(flush)
 	flush.rat_swarm_path = flush.get_path_to(rats)
 
+	# Towering Giant Colossus stalking beyond the open courtyard parapet right before the Haveli steps!
+	var s01_colossus := GIANT_SCENE.instantiate() as GiantBrain
+	s01_colossus.name = "GiantColossus_S01_Vista"
+	s01_colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
+	s01_colossus.giant_height = 10.4
+	s01_colossus.ambient_sighting_only = true
+	s01_colossus.patrol_walk_span_x = 5.5
+	s01_colossus.patrol_walk_speed = 0.26
+	s01_colossus.sweep_span_x = 8.0
+	s01_colossus.position = Vector3(83.5, -0.45, -4.35)
+	add_child(s01_colossus)
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_01_ColossusVista", Vector3(83.5, 2.0, 0.0), Vector3(17.0, 5.2, 3.5),
+		Vector3(1.4, 2.55, 11.4), 45.0, -3.5
+	)
+
 	# Beat 1.4: MossyStoneSteps with smooth walkable wedge ramp collider so tiny 0.64m Chotu ascends smoothly!
 	GrayboxStageFactory.add_smooth_step_ramp(self, "MossyStepsRamp", 91.1, 95.8, 0.0, 1.20, 3.0)
 	GrayboxStageFactory.add_glb_prop(
@@ -372,7 +391,10 @@ func _build_stage_02() -> Vector3:
 	# =========================================================================
 	# STAGE 02: AUTO-RICKSHAW YARD & CHAI OUTSKIRTS (X = 110 -> 230) — ALL 10 GLBs
 	# =========================================================================
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 236.0, 0.0, -3.15, S01_WALL, Color(0.76, 0.70, 0.68))
+	# Open courtyard parapet across X = 176..196 so the Giant Colossus stalks visibly behind the Auto-Rickshaw Yard!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 176.0, 0.0, -3.15, S01_WALL, Color(0.76, 0.70, 0.68))
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage02_ColossusParapet", 176.0, 196.0, 0.0, -2.75, Color(0.76, 0.70, 0.68))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 196.0, 236.0, 0.0, -3.15, S01_WALL, Color(0.76, 0.70, 0.68))
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_02A", 104.0, 236.0, 0.0, 3.8, S01_COBBLE)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 106.0, 232.0, 0.0)
 
@@ -586,8 +608,24 @@ func _build_stage_02() -> Vector3:
 			"enable_rim": true,
 		}
 	)
+	# Towering Giant Colossus looming visibly over the open courtyard behind the Scrapped Rickshaw & Chai Bench!
+	var s02_colossus := GIANT_SCENE.instantiate() as GiantBrain
+	s02_colossus.name = "GiantColossus_S02_Yard"
+	s02_colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
+	s02_colossus.giant_height = 10.6
+	s02_colossus.ambient_sighting_only = true
+	s02_colossus.patrol_walk_span_x = 6.5
+	s02_colossus.patrol_walk_speed = 0.24
+	s02_colossus.sweep_span_x = 9.0
+	s02_colossus.position = Vector3(186.0, -0.45, -4.40)
+	add_child(s02_colossus)
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_02_ColossusVista", Vector3(186.0, 2.0, 0.0), Vector3(20.0, 5.2, 3.6),
+		Vector3(1.5, 2.55, 11.4), 45.0, -3.5
+	)
+
 	GrayboxStageFactory.add_glb_push_crate(self, "RaddiCrate_02", Vector3(204.0, 0.56, 0.0), 197.0, 217.5, S02_RADDI)
-	GrayboxStageFactory.add_steam_and_valve(self, Vector3(212.0, 1.3, 0.0), Vector3(209.5, 1.45, -0.5), true)
+	GrayboxStageFactory.add_steam_and_valve(self, Vector3(212.0, 1.3, 0.0), Vector3(209.5, 1.45, -0.5), true, "", 0.0)
 	GrayboxStageFactory.add_glb_prop(self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -2.32), S01_PAAN, 4.0, 0.0, {"roughness": 0.68, "solid_size": Vector3(3.30, 4.0, 1.35)})
 
 	# Retaining Wall Ledge Ascent (s02_retaining_wall_ledge_34.glb) -> Exit Portal
@@ -622,7 +660,11 @@ func _build_stage_03() -> Vector3:
 	# =========================================================================
 	# STAGE 03: THE BOILING CHAI BAZAAR (X = 230 -> 350) — ALL 10 STAGE 03 GLBs
 	# =========================================================================
-	GrayboxStageFactory.add_backdrop_walls(self, 224.0, 354.0, 2.5, Color(0.34, 0.22, 0.16))
+	# Open bazaar terrace parapet from X = 272..318 so the 10.4m Chai Stall Giant towers in clear sight over the boiling counter!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 224.0, 272.0, 2.5, -3.15, S01_WALL, Color(0.34, 0.22, 0.16))
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage03_ChaiGiantParapet", 272.0, 318.0, 2.90, -2.75, Color(0.46, 0.30, 0.22))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 318.0, 354.0, 2.5, -3.15, S01_WALL, Color(0.34, 0.22, 0.16))
+	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(344.0, 20.5, -34.0), 6.2, 0.0)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 228.0, 350.0, 2.90)
 	GrayboxStageFactory.add_tiled_deck_glb(
 		self, "ChaiCounterDeck", 228.0, 352.0, 2.90, 3.5, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 5.2
@@ -664,7 +706,7 @@ func _build_stage_03() -> Vector3:
 		{"roughness": 0.30, "metallic": 0.72, "solid_size": Vector3(1.85, 3.45, 1.25), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_SamovarSteam_01", Vector3(256.2, 5.95, -1.75), 0.75, Color(0.95, 0.91, 0.84))
-	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false, S03_STEAM_VALVE)
+	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false, S03_STEAM_VALVE, 2.90)
 
 	# Monumental Cracked Giant Kulhad Alcove & Stacked Steel Tumblers crawlspaces (0.54-0.55m snug clearance!)
 	GrayboxStageFactory.add_glb_crawlspace(
@@ -692,17 +734,19 @@ func _build_stage_03() -> Vector3:
 
 	GrayboxStageFactory.add_checkpoint(self, "CP_03B", 3, Vector3(292.0, 3.10, 0.0))
 
-	# Towering Chai Stall Giant sweeping searchlight across the boiling counter!
+	# Towering Chai Stall Giant looming unmistakably over the open parapet, sweeping his searchlight across the boiling counter!
 	var giant := GIANT_SCENE.instantiate() as GiantBrain
 	giant.name = "ChaiStallGiant"
 	giant.glb_model_path = ENEMY_CHAI_GIANT
-	giant.giant_height = 9.4
-	giant.position = Vector3(296.0, 0.6, -5.6)
+	giant.giant_height = 10.4
+	giant.patrol_walk_span_x = 8.5
+	giant.patrol_walk_speed = 0.24
+	giant.position = Vector3(296.0, 1.35, -4.25)
 	giant.sweep_span_x = 18.0
 	add_child(giant)
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_03_GiantSweep", Vector3(288.0, 4.4, 0.0), Vector3(38.0, 5.2, 3.6),
-		Vector3(1.6, 2.05, 10.6), 41.0, -7.5
+		self, "CamZone_03_GiantSweep", Vector3(292.0, 4.4, 0.0), Vector3(44.0, 5.4, 3.6),
+		Vector3(1.8, 2.55, 11.6), 44.0, -4.5
 	)
 
 	# Second Brass Samovar + Tilted Metal Tea Tray smooth ramp + Pushable Giant Aluminum Chai Kettle!
@@ -719,7 +763,7 @@ func _build_stage_03() -> Vector3:
 	)
 
 	GrayboxStageFactory.add_glb_push_crate(self, "AluminumKettleProp", Vector3(316.0, 3.46, 0.0), 309.0, 333.5, S03_KETTLE)
-	GrayboxStageFactory.add_steam_and_valve(self, Vector3(336.0, 4.2, 0.0), Vector3(332.0, 4.35, -0.5), true, S03_STEAM_VALVE)
+	GrayboxStageFactory.add_steam_and_valve(self, Vector3(336.0, 4.2, 0.0), Vector3(332.0, 4.35, -0.5), true, S03_STEAM_VALVE, 2.90)
 
 	# Stepped Kulhad Platforms ascending smoothly to the Stage 03 Exit Portal
 	GrayboxStageFactory.add_smooth_step_ramp(self, "KulhadStepsRamp", 340.5, 345.0, 2.90, 4.05, 2.8)
@@ -1080,7 +1124,11 @@ func _build_stage_08() -> Vector3:
 
 func _build_stage_09() -> Vector3:
 	# Stage 09: The Raddi Press & Giant Sweeper (X = 950 -> 1070, newspaper towers + pallet hollows + brass lota decoy + GiantSweeper)
-	GrayboxStageFactory.add_backdrop_walls(self, 944.0, 1074.0, 0.0, Color(0.32, 0.30, 0.26))
+	# Open courtyard parapet from X = 1004..1056 so GiantSweeper_09 towers in plain view!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 944.0, 1004.0, 0.0, -3.15, S01_WALL, Color(0.32, 0.30, 0.26))
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage09_SweeperParapet", 1004.0, 1056.0, 0.0, -2.75, Color(0.40, 0.36, 0.32))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 1056.0, 1074.0, 0.0, -3.15, S01_WALL, Color(0.32, 0.30, 0.26))
+	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(1064.0, 18.0, -34.0), 6.2, 0.0)
 	GrayboxStageFactory.add_solid_box(self, "RaddiFloor", Vector3(1010.0, -1.5, 0.0), Vector3(124.0, 3.0, 3.4), Color(0.18, 0.19, 0.22), "wet_cob.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_09A", 9, Vector3(954.0, 0.2, 0.0))
 	GrayboxStageFactory.add_crawlspace(self, "PalletHollow_01", 974.0, 0.0, 3.8, 0.54, 1.35, Color(0.38, 0.29, 0.20), "s09_wooden_pallet_hollow.glb")
@@ -1101,10 +1149,16 @@ func _build_stage_09() -> Vector3:
 	var sweeper := GIANT_SCENE.instantiate() as GiantBrain
 	sweeper.name = "GiantSweeper_09"
 	sweeper.glb_model_path = ENEMY_GIANT_SWEEPER
-	sweeper.giant_height = 9.6
-	sweeper.position = Vector3(1030.0, 0.0, -4.5)
+	sweeper.giant_height = 10.4
+	sweeper.patrol_walk_span_x = 9.0
+	sweeper.patrol_walk_speed = 0.25
+	sweeper.position = Vector3(1030.0, -0.25, -4.15)
 	sweeper.sweep_span_x = 22.0
 	add_child(sweeper)
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_09_GiantSweeper", Vector3(1030.0, 2.0, 0.0), Vector3(48.0, 5.4, 3.6),
+		Vector3(1.8, 2.55, 11.6), 44.0, -4.0
+	)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_01", Vector3(984.0, 4.4, -2.1), Color(1.0, 0.70, 0.30), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_02", Vector3(1036.0, 4.6, -2.1), Color(1.0, 0.66, 0.26), 2.8, 13.0)
 	GrayboxStageFactory.add_ground_mist_band(self, "S09_PressMist", Vector3(1018.0, 0.22, -0.3), Vector2(56.0, 4.8), 0.16)
@@ -1120,7 +1174,11 @@ func _build_stage_09() -> Vector3:
 
 func _build_stage_10() -> Vector3:
 	# Stage 10: The Haveli Courtyard & Escape (X = 1070 -> 1200, GiantColossus + DogStalker chase + tin barrier + Haveli drainpipe climb)
-	GrayboxStageFactory.add_backdrop_walls(self, 1064.0, 1204.0, 0.0, Color(0.34, 0.22, 0.19))
+	# Open Haveli courtyard parapet from X = 1084..1138 so GiantColossus_10 dominates the finale skyline!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 1064.0, 1084.0, 0.0, -3.15, S01_WALL, Color(0.34, 0.22, 0.19))
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage10_ColossusParapet", 1084.0, 1138.0, 0.0, -2.75, Color(0.44, 0.30, 0.25))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 1138.0, 1204.0, 0.0, -3.15, S01_WALL, Color(0.34, 0.22, 0.19))
+	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(1194.0, 18.0, -34.0), 6.2, 0.0)
 	GrayboxStageFactory.add_solid_box(self, "CourtyardFlagstones", Vector3(1135.0, -1.5, 0.0), Vector3(134.0, 3.0, 3.8), Color(0.14, 0.17, 0.22), "s10_flooded_courtyard_flagstones.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_10A", 10, Vector3(1074.0, 0.2, 0.0))
 	GrayboxStageFactory.add_crawlspace(self, "OverturnedMetalTub", 1094.0, 0.0, 3.6, 0.54, 1.35, Color(0.34, 0.38, 0.42), "s10_overturned_metal_tub.glb")
@@ -1128,10 +1186,16 @@ func _build_stage_10() -> Vector3:
 	var colossus := GIANT_SCENE.instantiate() as GiantBrain
 	colossus.name = "GiantColossus_10"
 	colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
-	colossus.giant_height = 10.6
-	colossus.position = Vector3(1112.0, 0.0, -6.5)
+	colossus.giant_height = 11.4
+	colossus.patrol_walk_span_x = 10.0
+	colossus.patrol_walk_speed = 0.26
+	colossus.position = Vector3(1112.0, -0.35, -4.35)
 	colossus.sweep_span_x = 24.0
 	add_child(colossus)
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_10_ColossusCourtyard", Vector3(1112.0, 2.2, 0.0), Vector3(52.0, 5.6, 3.8),
+		Vector3(1.8, 2.65, 12.0), 45.0, -3.8
+	)
 
 	GrayboxStageFactory.add_checkpoint(self, "CP_10B", 10, Vector3(1130.0, 0.2, 0.0))
 	var dog := DOG_SCENE.instantiate() as DogStalker

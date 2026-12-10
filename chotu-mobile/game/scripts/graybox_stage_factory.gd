@@ -379,6 +379,115 @@ static func add_tiled_lakhori_walls(
 		x += tile_w
 		idx += 1
 
+static func add_open_vista_parapet(
+	parent: Node3D,
+	node_name: String,
+	start_x: float,
+	end_x: float,
+	base_y: float = 0.0,
+	parapet_z: float = -2.75,
+	tint: Color = Color(0.56, 0.44, 0.38)
+) -> Node3D:
+	## Low weathered Delhi courtyard parapet wall with flanking stone pillars.
+	## Keeps Chotu safely bounded along the rear track while leaving the upper sky completely OPEN
+	## so towering Giant Colossi behind the courtyard loom dramatically in full view!
+	var holder := Node3D.new()
+	holder.name = node_name
+	parent.add_child(holder)
+
+	var span := maxf(end_x - start_x, 4.0)
+	var cx := (start_x + end_x) * 0.5
+
+	# Invisible rear track guard collider so Chotu cannot walk off the back edge
+	var guard := StaticBody3D.new()
+	guard.name = "VistaRearGuard"
+	guard.collision_layer = 1
+	guard.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+	guard.position = Vector3(cx, base_y + 3.5, parapet_z + 0.38)
+	var gcol := CollisionShape3D.new()
+	var gbox := BoxShape3D.new()
+	gbox.size = Vector3(span, 8.0, 0.65)
+	gcol.shape = gbox
+	guard.add_child(gcol)
+	holder.add_child(guard)
+
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color(tint.r * 0.42, tint.g * 0.40, tint.b * 0.44)
+	stone_mat.roughness = 0.86
+	var coping_mat := StandardMaterial3D.new()
+	coping_mat.albedo_color = Color(tint.r * 0.56, tint.g * 0.52, tint.b * 0.54)
+	coping_mat.roughness = 0.72
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.10, 0.11, 0.14)
+	iron_mat.metallic = 0.65
+	iron_mat.roughness = 0.48
+
+	# Waist-high stone parapet wall (1.18m high — leaves 9+ meters of clear vista above!)
+	var wall := MeshInstance3D.new()
+	wall.name = "ParapetWall"
+	var wbm := BoxMesh.new()
+	wbm.size = Vector3(span, 1.18, 0.55)
+	wall.mesh = wbm
+	wall.position = Vector3(cx, base_y + 0.59, parapet_z)
+	wall.material_override = stone_mat
+	holder.add_child(wall)
+
+	var coping := MeshInstance3D.new()
+	coping.name = "ParapetCoping"
+	var cbm := BoxMesh.new()
+	cbm.size = Vector3(span + 0.2, 0.16, 0.72)
+	coping.mesh = cbm
+	coping.position = Vector3(cx, base_y + 1.24, parapet_z)
+	coping.material_override = coping_mat
+	holder.add_child(coping)
+
+	# Low broken wrought-iron railing pickets along the parapet top for eerie silhouette depth
+	var rail := MeshInstance3D.new()
+	rail.name = "TopIronRail"
+	var rbm := BoxMesh.new()
+	rbm.size = Vector3(span, 0.06, 0.06)
+	rail.mesh = rbm
+	rail.position = Vector3(cx, base_y + 1.78, parapet_z)
+	rail.material_override = iron_mat
+	holder.add_child(rail)
+
+	var picket_x := start_x + 1.0
+	var p_idx := 0
+	while picket_x < end_x - 0.8:
+		var picket := MeshInstance3D.new()
+		picket.name = "Picket_%02d" % p_idx
+		var pkm := CylinderMesh.new()
+		pkm.top_radius = 0.022
+		pkm.bottom_radius = 0.024
+		pkm.height = 0.52
+		picket.mesh = pkm
+		picket.position = Vector3(picket_x, base_y + 1.54, parapet_z)
+		picket.material_override = iron_mat
+		holder.add_child(picket)
+		picket_x += 1.65
+		p_idx += 1
+
+	# Framing sandstone end-pillars where the full Lakhori brick wall resumes
+	for side_x in [start_x + 0.45, end_x - 0.45]:
+		var pillar := MeshInstance3D.new()
+		pillar.name = "VistaPillar_%s" % ("L" if side_x < cx else "R")
+		var plm := BoxMesh.new()
+		plm.size = Vector3(0.95, 3.6, 0.92)
+		pillar.mesh = plm
+		pillar.position = Vector3(side_x, base_y + 1.8, parapet_z)
+		pillar.material_override = stone_mat
+		holder.add_child(pillar)
+
+		var cap := MeshInstance3D.new()
+		cap.name = "VistaPillarCap_%s" % ("L" if side_x < cx else "R")
+		var capm := BoxMesh.new()
+		capm.size = Vector3(1.22, 0.24, 1.18)
+		cap.mesh = capm
+		cap.position = Vector3(side_x, base_y + 3.68, parapet_z)
+		cap.material_override = coping_mat
+		holder.add_child(cap)
+	return holder
+
 static func add_alley_atmosphere_dressing(
 	parent: Node3D,
 	start_x: float,
@@ -649,23 +758,25 @@ static func add_glb_crawlspace(
 
 	var real_w := width_x
 	var real_roof_h := roof_h
-	var real_z_depth := 1.95
+	var real_z_depth := 1.50
 	var center_offset_x := 0.0
+	var center_offset_z := 0.0
 	if mounted != null:
 		var measured := GlbAssetLoader.compute_local_aabb(mount)
 		if measured.size.x > 0.25:
 			# Never let the roof collider protrude wider than the visible cover mesh!
-			real_w = clampf(minf(width_x, measured.size.x * 0.90), 0.85, width_x)
+			real_w = clampf(minf(width_x, measured.size.x * 0.86), 0.78, width_x)
 			center_offset_x = measured.get_center().x
 		if measured.size.y > 0.25:
 			var top_world := visual_y + measured.end.y
-			real_roof_h = maxf(top_world - (floor_y + clearance_y), 0.55)
+			real_roof_h = maxf(top_world - (floor_y + clearance_y), 0.50)
 		if measured.size.z > 0.25:
-			real_z_depth = clampf(measured.size.z * 0.96, 1.35, 2.45)
+			real_z_depth = clampf(measured.size.z * 0.86, 1.05, 1.88)
+			center_offset_z = measured.get_center().z
 	else:
 		var fallback := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(width_x, roof_h, 2.0)
+		bm.size = Vector3(width_x, roof_h, 1.70)
 		fallback.mesh = bm
 		fallback.position = Vector3(0.0, roof_h * 0.5, 0.0)
 		var mat := StandardMaterial3D.new()
@@ -690,13 +801,14 @@ static func add_glb_crawlspace(
 			visual.add_child(pier)
 	parent.add_child(visual)
 
-	# Upper solid obstacle blocking standing capsule (0.64m) while cleanly admitting crouch (0.38m)
-	var roof_depth := maxf(real_z_depth, 2.35)
+	# Upper solid obstacle centered tightly on the visible mesh Z footprint (zero floating invisible ceilings in 4D zones!)
+	var roof_depth := clampf(real_z_depth, 1.05, 1.92)
+	var roof_center_z := visual_z + center_offset_z
 	var roof := StaticBody3D.new()
 	roof.name = node_name + "_Roof"
 	roof.collision_layer = 1
 	roof.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
-	roof.position = Vector3(center_x + center_offset_x, floor_y + clearance_y + real_roof_h * 0.5, 0.0)
+	roof.position = Vector3(center_x + center_offset_x, floor_y + clearance_y + real_roof_h * 0.5, roof_center_z)
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(real_w, real_roof_h, roof_depth)
@@ -707,10 +819,10 @@ static func add_glb_crawlspace(
 	var zone := CrawlspaceZone.new()
 	zone.name = node_name + "_Zone"
 	zone.entry_sfx_id = entry_sfx
-	zone.position = Vector3(center_x + center_offset_x, floor_y + clearance_y * 0.5, 0.0)
+	zone.position = Vector3(center_x + center_offset_x, floor_y + clearance_y * 0.5, roof_center_z)
 	var zcol := CollisionShape3D.new()
 	var zbox := BoxShape3D.new()
-	zbox.size = Vector3(maxf(real_w - 0.10, 0.70), clearance_y, roof_depth)
+	zbox.size = Vector3(maxf(real_w - 0.10, 0.68), clearance_y, roof_depth)
 	zcol.shape = zbox
 	zone.add_child(zcol)
 	parent.add_child(zone)
@@ -793,9 +905,9 @@ static func add_glb_push_crate(
 		if mounted != null:
 			var aabb := GlbAssetLoader.compute_local_aabb(mount)
 			if aabb.size.x > 0.25:
-				crate_w = clampf(aabb.size.x * 0.94, 0.78, 1.34)
+				crate_w = clampf(aabb.size.x * 0.88, 0.74, 1.24)
 			if aabb.size.z > 0.25:
-				crate_d = clampf(aabb.size.z * 0.94, 0.78, 1.34)
+				crate_d = clampf(aabb.size.z * 0.88, 0.74, 1.24)
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -1160,7 +1272,7 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 static func add_push_crate(parent: Node3D, node_name: String, pos: Vector3, min_x: float, max_x: float) -> InteractableProp:
 	return add_glb_push_crate(parent, node_name, pos, min_x, max_x)
 
-static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: Vector3, continuous: bool, valve_glb_path: String = "") -> void:
+static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: Vector3, continuous: bool, valve_glb_path: String = "", floor_y: float = INF) -> void:
 	var hazard := SteamHazard.new()
 	hazard.name = "SteamHazard"
 	hazard.is_continuous = continuous
@@ -1185,36 +1297,75 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	hazard.add_child(sv)
 	parent.add_child(hazard)
 
+	var resolved_floor_y := floor_y if not is_inf(floor_y) else maxf(0.0, valve_pos.y - 1.45)
+	if valve_pos.y > 2.5 and is_inf(floor_y):
+		resolved_floor_y = maxf(2.90, valve_pos.y - 1.45)
+	var pipe_drop := clampf(valve_pos.y - resolved_floor_y, 0.85, 2.60)
+
 	var valve := SteamValve.new()
 	valve.name = "SteamValve"
 	valve.position = valve_pos
+	valve.floor_y = resolved_floor_y
+	# Trigger extends all the way down to the floor so tiny Chotu can grab the pipe rungs from the ground and climb up!
 	var vcol := CollisionShape3D.new()
 	var vbox := BoxShape3D.new()
-	vbox.size = Vector3(1.7, 1.8, 1.8)
+	vbox.size = Vector3(1.55, pipe_drop + 0.95, 1.55)
 	vcol.shape = vbox
+	vcol.position = Vector3(0.0, -pipe_drop * 0.5 + 0.25, 0.15)
 	valve.add_child(vcol)
 
-	var pipe := MeshInstance3D.new()
-	pipe.name = "ValvePipeStem"
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.08
-	pm.bottom_radius = 0.08
-	pm.height = 1.6
-	pipe.mesh = pm
-	pipe.position = Vector3(0.0, -0.5, -0.15)
 	var pmat := StandardMaterial3D.new()
 	pmat.albedo_color = Color(0.24, 0.26, 0.29)
 	pmat.metallic = 0.65
 	pmat.roughness = 0.45
+	var rung_mat := StandardMaterial3D.new()
+	rung_mat.albedo_color = Color(0.56, 0.38, 0.24)
+	rung_mat.metallic = 0.72
+	rung_mat.roughness = 0.38
+
+	# Full grounded vertical iron riser pipe + riveted copper climb rungs so climbing to high valves is 100% physical
+	var pipe := MeshInstance3D.new()
+	pipe.name = "ValvePipeStem"
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.085
+	pm.bottom_radius = 0.095
+	pm.height = pipe_drop + 0.35
+	pipe.mesh = pm
+	pipe.position = Vector3(0.0, -pipe_drop * 0.5 + 0.10, -0.14)
 	pipe.material_override = pmat
 	valve.add_child(pipe)
+
+	var flange := MeshInstance3D.new()
+	flange.name = "ValveFloorFlange"
+	var fm := CylinderMesh.new()
+	fm.top_radius = 0.20
+	fm.bottom_radius = 0.24
+	fm.height = 0.10
+	flange.mesh = fm
+	flange.position = Vector3(0.0, -pipe_drop + 0.05, -0.14)
+	flange.material_override = pmat
+	valve.add_child(flange)
+
+	var rung_count := maxi(2, int(floor(pipe_drop / 0.34)))
+	for r in range(rung_count):
+		var ry := -pipe_drop + 0.26 + float(r) * 0.33
+		if ry > -0.22:
+			break
+		var rung := MeshInstance3D.new()
+		rung.name = "PipeClimbRung_%02d" % r
+		var rm := BoxMesh.new()
+		rm.size = Vector3(0.34, 0.042, 0.09)
+		rung.mesh = rm
+		rung.position = Vector3(0.0, ry, -0.04)
+		rung.material_override = rung_mat
+		valve.add_child(rung)
 
 	var wheel_holder := Node3D.new()
 	wheel_holder.name = "WheelVisual"
 	var mounted_valve: Node3D = null
 	if not valve_glb_path.is_empty() and ResourceLoader.exists(valve_glb_path):
 		mounted_valve = GlbAssetLoader.mount_uniform_grounded(
-			wheel_holder, valve_glb_path, 0.86, 0.0, Vector3(0.0, -0.43, 0.0),
+			wheel_holder, valve_glb_path, 0.82, 0.0, Vector3(0.0, -0.41, 0.0),
 			{"name": "ValveGlb", "roughness": 0.42, "metallic": 0.55, "enable_rim": true}
 		)
 	if mounted_valve == null:

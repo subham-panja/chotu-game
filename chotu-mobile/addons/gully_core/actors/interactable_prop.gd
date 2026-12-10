@@ -45,8 +45,9 @@ func _ready() -> void:
 	detector.collision_mask = 1 << 1
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(_half_width * 2.0 + 0.72, _half_height * 2.0 + 0.20, 1.55)
+	box.size = Vector3(_half_width * 2.0 + 0.54, _half_height * 1.60, 1.16)
 	col.shape = box
+	col.position = Vector3(0.0, -0.08, 0.0)
 	detector.add_child(col)
 	add_child(detector)
 	detector.body_entered.connect(_on_body_entered)

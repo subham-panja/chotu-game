@@ -116,7 +116,13 @@ func _physics_process(delta: float) -> void:
 	)
 
 func _on_trauma_requested(amount: float, _pos: Vector3) -> void:
-	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+	var shake_scale := 1.0
+	var gsm := get_node_or_null("/root/GameSettingsManager")
+	if gsm:
+		shake_scale = clampf(float(gsm.get("camera_shake_scale")), 0.0, 1.0)
+	if shake_scale <= 0.001:
+		return
+	_trauma = clampf(_trauma + amount * shake_scale, 0.0, 1.0)
 
 func _on_zone_entered(config: Dictionary) -> void:
 	_zone_stack.append(config)

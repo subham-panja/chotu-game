@@ -8,10 +8,14 @@ extends Node3D
 @export var sweep_speed: float = 0.75
 @export var beam_half_width: float = 2.4
 @export var exposure_kill_sec: float = 0.70
-@export var stomp_interval_sec: float = 3.6
+@export var stomp_interval_sec: float = 3.2
 @export var glb_model_path: String = "res://assets/enemies/giant_colossus_front.glb"
-@export var giant_height: float = 9.4
+@export var giant_height: float = 10.4
+@export var ambient_sighting_only: bool = false
+@export var patrol_walk_span_x: float = 0.0
+@export var patrol_walk_speed: float = 0.28
 
+var _anchor_x: float = 0.0
 var _time: float = 0.0
 var _stomp_timer: float = 0.0
 var _caught_timer: float = 0.0
@@ -19,6 +23,7 @@ var _distract_timer: float = 0.0
 var _distract_x: float = 0.0
 var _beam_node: Node3D
 var _beam_cone_mat: ShaderMaterial
+var _beam_ground_light: OmniLight3D
 var _stomp_vfx: GPUParticles3D
 var _visual_root: Node3D
 var _anim_player: AnimationPlayer
@@ -27,6 +32,8 @@ var _current_clip: String = ""
 
 func _ready() -> void:
 	add_to_group("enemy")
+	add_to_group("giant_boss")
+	_anchor_x = global_position.x
 	_beam_node = get_node_or_null("SearchlightBeam")
 	_visual_root = get_node_or_null("VisualRoot")
 	_mount_glb()
@@ -41,14 +48,14 @@ func _mount_glb() -> void:
 		mount = Node3D.new()
 		mount.name = "ModelMount"
 		_visual_root.add_child(mount)
-	# Giant GLBs face +Z — standing at Z = -5.5 looking straight toward Chotu at Z = 0.0!
+	# Giant GLBs face +Z — standing beyond the low courtyard parapet looking straight toward Chotu at Z = 0.0!
 	var model := GlbAssetLoader.mount_uniform_grounded(
 		mount, glb_model_path, giant_height, 0.0, Vector3.ZERO,
 		{
 			"name": "GiantGlb",
-			"roughness": 0.72,
+			"roughness": 0.64,
 			"enable_rim": true,
-			"tint": Color(0.76, 0.78, 0.86),
+			"tint": Color(0.95, 0.96, 1.0),
 		}
 	)
 	if model:
@@ -64,32 +71,77 @@ func _mount_glb() -> void:
 				var a_res := _anim_player.get_animation(raw_name)
 				if a_res:
 					a_res.loop_mode = Animation.LOOP_LINEAR
-			_play_anim("idle", 0.15, 0.55)
+			_play_anim("walk" if patrol_walk_span_x > 0.5 else "idle", 0.15, 0.55)
 
 func _setup_giant_vfx() -> void:
-	if _beam_node and ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
-		var cone := MeshInstance3D.new()
-		cone.name = "VolumetricSearchlightCone"
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.45
-		cyl.bottom_radius = beam_half_width * 1.25
-		cyl.height = 10.5
-		cyl.radial_segments = 18
-		cone.mesh = cyl
-		cone.position = Vector3(0.0, -5.2, 0.0)
-		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_beam_cone_mat = ShaderMaterial.new()
-		_beam_cone_mat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
-		_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.82, 0.42, 1.0))
-		_beam_cone_mat.set_shader_parameter("intensity", 0.22)
-		_beam_cone_mat.set_shader_parameter("dust_speed", 0.38)
-		cone.material_override = _beam_cone_mat
-		_beam_node.add_child(cone)
+	# Dedicated dramatic silhouette lighting so the towering Giant Colossus is UNMISTAKABLY visible in monsoon darkness!
+	if _visual_root:
+		var rim_light := OmniLight3D.new()
+		rim_light.name = "GiantMoonRimLight"
+		rim_light.position = Vector3(0.0, giant_height * 0.68, -2.4)
+		rim_light.light_color = Color(0.54, 0.74, 1.0)
+		rim_light.light_energy = 6.2
+		rim_light.omni_range = 18.0
+		rim_light.omni_attenuation = 1.15
+		_visual_root.add_child(rim_light)
+
+		var front_fill := OmniLight3D.new()
+		front_fill.name = "GiantLanternKeyLight"
+		front_fill.position = Vector3(0.0, giant_height * 0.52, 2.8)
+		front_fill.light_color = Color(1.0, 0.72, 0.36)
+		front_fill.light_energy = 4.8
+		front_fill.omni_range = 16.0
+		front_fill.omni_attenuation = 1.25
+		_visual_root.add_child(front_fill)
+
+		var eye_mat := StandardMaterial3D.new()
+		eye_mat.albedo_color = Color(1.0, 0.82, 0.38)
+		eye_mat.emission_enabled = true
+		eye_mat.emission = Color(1.0, 0.72, 0.24)
+		eye_mat.emission_energy_multiplier = 4.6
+		for sx in [-0.26, 0.26]:
+			var eye := MeshInstance3D.new()
+			eye.name = "GiantEye_%s" % ("L" if sx < 0.0 else "R")
+			var sph := SphereMesh.new()
+			sph.radius = 0.11
+			sph.height = 0.22
+			eye.mesh = sph
+			eye.position = Vector3(sx, giant_height * 0.84, 0.85)
+			eye.material_override = eye_mat
+			_visual_root.add_child(eye)
+
+	if _beam_node:
+		if ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
+			var cone := MeshInstance3D.new()
+			cone.name = "VolumetricSearchlightCone"
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.50
+			cyl.bottom_radius = beam_half_width * 1.32
+			cyl.height = 11.2
+			cyl.radial_segments = 18
+			cone.mesh = cyl
+			cone.position = Vector3(0.0, -5.5, 0.0)
+			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_beam_cone_mat = ShaderMaterial.new()
+			_beam_cone_mat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
+			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.84, 0.46, 1.0))
+			_beam_cone_mat.set_shader_parameter("intensity", 0.26 if ambient_sighting_only else 0.32)
+			_beam_cone_mat.set_shader_parameter("dust_speed", 0.42)
+			cone.material_override = _beam_cone_mat
+			_beam_node.add_child(cone)
+
+		_beam_ground_light = OmniLight3D.new()
+		_beam_ground_light.name = "SearchlightGroundPool"
+		_beam_ground_light.position = Vector3(0.0, -9.2, 0.2)
+		_beam_ground_light.light_color = Color(1.0, 0.82, 0.42)
+		_beam_ground_light.light_energy = 3.2 if ambient_sighting_only else 4.5
+		_beam_ground_light.omni_range = 6.5
+		_beam_node.add_child(_beam_ground_light)
 
 	_stomp_vfx = GPUParticles3D.new()
 	_stomp_vfx.name = "VFX_GiantStompRing"
-	_stomp_vfx.position = Vector3(0.0, 0.16, 1.5)
-	_stomp_vfx.amount = 34
+	_stomp_vfx.position = Vector3(0.0, 0.16, 1.8)
+	_stomp_vfx.amount = 36
 	_stomp_vfx.lifetime = 0.72
 	_stomp_vfx.one_shot = true
 	_stomp_vfx.explosiveness = 0.92
@@ -99,8 +151,8 @@ func _setup_giant_vfx() -> void:
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
 	pm.emission_ring_axis = Vector3.UP
 	pm.emission_ring_height = 0.1
-	pm.emission_ring_radius = 1.6
-	pm.emission_ring_inner_radius = 1.1
+	pm.emission_ring_radius = 1.8
+	pm.emission_ring_inner_radius = 1.2
 	pm.direction = Vector3(0.0, 0.55, 0.0)
 	pm.spread = 80.0
 	pm.initial_velocity_min = 2.0
@@ -122,11 +174,26 @@ func _setup_giant_vfx() -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+
+	# Towering stalk across the open courtyard vista
+	if patrol_walk_span_x > 0.25:
+		var target_x := _anchor_x + sin(_time * patrol_walk_speed) * patrol_walk_span_x
+		global_position.x = lerpf(global_position.x, target_x, clampf(delta * 2.2, 0.0, 1.0))
+
+	var players := get_tree().get_nodes_in_group("player")
+	var player: ChotuController25D = (players[0] as ChotuController25D) if not players.is_empty() else null
+	var dist_to_player := absf(player.global_position.x - global_position.x) if player != null else 999.0
+
 	_stomp_timer += delta
 	if _stomp_timer >= stomp_interval_sec:
 		_stomp_timer = 0.0
-		GullyEventBus.camera_trauma_requested.emit(0.22, global_position)
-		GullyEventBus.foot_ripple_requested.emit(Vector3(global_position.x, 0.0, 0.0), 1.45)
+		if dist_to_player < 38.0:
+			var proximity_scale := clampf(1.0 - (dist_to_player / 38.0), 0.15, 1.0)
+			GullyEventBus.camera_trauma_requested.emit(0.28 * proximity_scale, global_position)
+			GullyEventBus.foot_ripple_requested.emit(Vector3(global_position.x, 0.0, 0.0), 1.65 * proximity_scale)
+			var settings_mgr := get_node_or_null("/root/GameSettingsManager")
+			if settings_mgr and settings_mgr.has_method("rumble"):
+				settings_mgr.rumble(0.25 * proximity_scale, 0.55 * proximity_scale, 0.22)
 		if _stomp_vfx:
 			_stomp_vfx.restart()
 			_stomp_vfx.emitting = true
@@ -138,19 +205,25 @@ func _physics_process(delta: float) -> void:
 	if _beam_node:
 		_beam_node.global_position.x = beam_x
 	if _visual_root:
-		var look_yaw := clampf((beam_x - global_position.x) * 0.025, -0.45, 0.45)
+		var walk_dir := cos(_time * patrol_walk_speed) * patrol_walk_span_x
+		var look_yaw := clampf((beam_x - global_position.x) * 0.032 + clampf(walk_dir * 0.04, -0.22, 0.22), -0.55, 0.55)
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, look_yaw, clampf(delta * 3.0, 0.0, 1.0))
+		# Heavy towering stride bob when stalking
+		var stride_bob := absf(sin(_time * (2.1 if patrol_walk_span_x > 0.25 else 0.9))) * (0.20 if patrol_walk_span_x > 0.25 else 0.07)
+		_visual_root.position.y = stride_bob
 
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return
-	var player := players[0] as ChotuController25D
 	if player == null:
+		return
+
+	if ambient_sighting_only:
+		var awe_pressure := clampf(1.0 - (dist_to_player / 24.0), 0.0, 0.42)
+		GullyChaosDirector.register_predator_pressure(get_instance_id(), awe_pressure)
+		_play_anim("walk" if patrol_walk_span_x > 0.25 else "idle", 0.25, 0.48)
 		return
 
 	var dist_x := absf(player.global_position.x - beam_x)
 	var in_beam := dist_x <= beam_half_width and not player.is_in_crawlspace
-	var proximity_p := clampf(1.0 - (absf(player.global_position.x - global_position.x) / 28.0), 0.0, 0.9)
+	var proximity_p := clampf(1.0 - (dist_to_player / 30.0), 0.0, 0.9)
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 1.0 if in_beam else proximity_p)
 
 	if in_beam:
@@ -158,17 +231,17 @@ func _physics_process(delta: float) -> void:
 		_play_anim("crouch_walk", 0.12, 0.95)
 		if _beam_cone_mat:
 			var t := clampf(_caught_timer / exposure_kill_sec, 0.0, 1.0)
-			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, lerpf(0.75, 0.22, t), lerpf(0.36, 0.14, t), 1.0))
-			_beam_cone_mat.set_shader_parameter("intensity", lerpf(0.24, 0.42, t))
+			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, lerpf(0.75, 0.20, t), lerpf(0.36, 0.12, t), 1.0))
+			_beam_cone_mat.set_shader_parameter("intensity", lerpf(0.32, 0.54, t))
 		if _caught_timer >= exposure_kill_sec:
 			_caught_timer = 0.0
 			GullyEventBus.player_died.emit(&"giant_searchlight", global_position)
 	else:
 		_caught_timer = maxf(0.0, _caught_timer - delta * 2.0)
-		_play_anim("walk" if absf(cos(_time * sweep_speed)) > 0.35 else "idle", 0.25, 0.52)
+		_play_anim("walk" if (patrol_walk_span_x > 0.25 or absf(cos(_time * sweep_speed)) > 0.35) else "idle", 0.25, 0.52)
 		if _beam_cone_mat:
-			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.82, 0.42, 1.0))
-			_beam_cone_mat.set_shader_parameter("intensity", 0.22)
+			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.84, 0.46, 1.0))
+			_beam_cone_mat.set_shader_parameter("intensity", 0.30)
 
 func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
 	if tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick":
@@ -176,9 +249,10 @@ func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, ta
 		_distract_timer = 5.2
 
 func reset_to_anchor() -> void:
+	global_position.x = _anchor_x
 	_caught_timer = 0.0
 	_distract_timer = 0.0
-	_play_anim("idle", 0.15, 0.55)
+	_play_anim("walk" if patrol_walk_span_x > 0.25 else "idle", 0.15, 0.55)
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _play_anim(clip: String, blend: float = 0.15, speed: float = 0.6) -> void:

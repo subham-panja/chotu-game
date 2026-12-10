@@ -24,6 +24,7 @@ GullyChaosDirector="*res://addons/gully_core/core/gully_chaos_director.gd"
 CheckpointManager="*res://addons/gully_core/core/checkpoint_manager.gd"
 GullyAudioManager="*res://addons/gully_core/core/audio_manager.gd"
 StageProgressManager="*res://addons/gully_core/core/stage_progress_manager.gd"
+GameSettingsManager="*res://addons/gully_core/core/game_settings_manager.gd"
 
 [display]
 
