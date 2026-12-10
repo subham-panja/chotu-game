@@ -25,8 +25,43 @@ func _ready() -> void:
 	_build_ground_rain_splashes()
 	_build_rain_sheets()
 	_build_drifting_alley_mist()
+	_build_floating_atmosphere_motes()
 	_build_sky_lightning_backdrop()
 	GullyEventBus.foot_ripple_requested.connect(_on_foot_ripple_requested)
+
+func _build_floating_atmosphere_motes() -> void:
+	var motes := GPUParticles3D.new()
+	motes.name = "AtmosphereDustMotes"
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	motes.position = Vector3(0.0, 2.2, -0.8)
+	motes.amount = 42
+	motes.lifetime = 3.8
+	motes.preprocess = 1.6
+	motes.visibility_aabb = AABB(Vector3(-18, -3, -6), Vector3(36, 9, 12))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(11.0, 2.1, 2.4)
+	pm.direction = Vector3(-0.22, 0.08, 0.0)
+	pm.spread = 42.0
+	pm.initial_velocity_min = 0.12
+	pm.initial_velocity_max = 0.34
+	pm.gravity = Vector3(0.0, 0.02, 0.0)
+	pm.scale_min = 0.55
+	pm.scale_max = 1.15
+	pm.color = Color(0.86, 0.80, 0.68, 0.42)
+	motes.process_material = pm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.032, 0.032)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sm.set_shader_parameter("tint_color", Vector3(0.92, 0.84, 0.68))
+		sm.set_shader_parameter("opacity", 0.44)
+		sm.set_shader_parameter("softness", 2.6)
+		sm.set_shader_parameter("hot_core", 0.35)
+		qm.material = sm
+	motes.draw_pass_1 = qm
+	add_child(motes)
 
 func _build_rain_particles() -> void:
 	# Kept strictly within alley Z = [-4.0 .. +0.8] so no drop ever gets huge near the camera at Z = +7.8!

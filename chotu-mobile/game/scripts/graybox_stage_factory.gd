@@ -1121,7 +1121,7 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 static func add_push_crate(parent: Node3D, node_name: String, pos: Vector3, min_x: float, max_x: float) -> InteractableProp:
 	return add_glb_push_crate(parent, node_name, pos, min_x, max_x)
 
-static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: Vector3, continuous: bool) -> void:
+static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: Vector3, continuous: bool, valve_glb_path: String = "") -> void:
 	var hazard := SteamHazard.new()
 	hazard.name = "SteamHazard"
 	hazard.is_continuous = continuous
@@ -1170,22 +1170,31 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	pipe.material_override = pmat
 	valve.add_child(pipe)
 
-	var wheel := MeshInstance3D.new()
-	wheel.name = "WheelVisual"
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.16
-	torus.outer_radius = 0.32
-	wheel.mesh = torus
-	wheel.rotation_degrees = Vector3(90, 0, 0)
-	var vmat := StandardMaterial3D.new()
-	vmat.albedo_color = Color(0.84, 0.22, 0.16)
-	vmat.emission_enabled = true
-	vmat.emission = Color(0.65, 0.16, 0.10)
-	vmat.emission_energy_multiplier = 0.45
-	vmat.metallic = 0.4
-	vmat.roughness = 0.35
-	wheel.material_override = vmat
-	valve.add_child(wheel)
+	var wheel_holder := Node3D.new()
+	wheel_holder.name = "WheelVisual"
+	var mounted_valve: Node3D = null
+	if not valve_glb_path.is_empty() and ResourceLoader.exists(valve_glb_path):
+		mounted_valve = GlbAssetLoader.mount_uniform_grounded(
+			wheel_holder, valve_glb_path, 0.86, 0.0, Vector3(0.0, -0.43, 0.0),
+			{"name": "ValveGlb", "roughness": 0.42, "metallic": 0.55, "enable_rim": true}
+		)
+	if mounted_valve == null:
+		var wheel := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.16
+		torus.outer_radius = 0.32
+		wheel.mesh = torus
+		wheel.rotation_degrees = Vector3(90, 0, 0)
+		var vmat := StandardMaterial3D.new()
+		vmat.albedo_color = Color(0.84, 0.22, 0.16)
+		vmat.emission_enabled = true
+		vmat.emission = Color(0.65, 0.16, 0.10)
+		vmat.emission_energy_multiplier = 0.45
+		vmat.metallic = 0.4
+		vmat.roughness = 0.35
+		wheel.material_override = vmat
+		wheel_holder.add_child(wheel)
+	valve.add_child(wheel_holder)
 	parent.add_child(valve)
 	valve.target_hazard_path = valve.get_path_to(hazard)
 
@@ -1470,3 +1479,257 @@ static func add_meter_spark_vfx(parent: Node3D, node_name: String, pos: Vector3)
 	sparks.draw_pass_1 = qm
 	parent.add_child(sparks)
 	return sparks
+
+static func add_tiled_deck_glb(
+	parent: Node3D,
+	node_name: String,
+	start_x: float,
+	end_x: float,
+	top_y: float,
+	depth_z: float,
+	glb_path: String,
+	fallback_color: Color = Color(0.24, 0.18, 0.14),
+	roughness: float = 0.46,
+	tile_width: float = 4.6
+) -> StaticBody3D:
+	## Builds a solid elevated Little Nightmares counter/marble deck tiled seamlessly with real GLB modules.
+	var span := maxf(end_x - start_x, 1.0)
+	var center_x := (start_x + end_x) * 0.5
+	var deck_h := 3.0
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = 1
+	body.collision_mask = 2
+	body.position = Vector3(center_x, top_y - deck_h * 0.5, 0.0)
+
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(span, deck_h, depth_z)
+	col.shape = shape
+	body.add_child(col)
+
+	var base_box := MeshInstance3D.new()
+	base_box.name = "DeckSubstructure"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(span, deck_h - 0.18, depth_z)
+	base_box.mesh = bm
+	base_box.position = Vector3(0.0, -0.09, 0.0)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = fallback_color.darkened(0.28)
+	bmat.roughness = 0.78
+	base_box.material_override = bmat
+	body.add_child(base_box)
+
+	# Thin glistening counter/marble sheen catching warm lantern light and footsteps
+	var sheen := MeshInstance3D.new()
+	sheen.name = "DeckWetSheen"
+	var sm := BoxMesh.new()
+	sm.size = Vector3(span, 0.02, depth_z + 0.06)
+	sheen.mesh = sm
+	sheen.position = Vector3(0.0, deck_h * 0.5 - 0.015, 0.0)
+	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
+		sh.set_shader_parameter("base_color", fallback_color)
+		sh.set_shader_parameter("wetness", 0.55)
+		sh.set_shader_parameter("puddle_level", 0.25)
+		sheen.material_override = sh
+		sheen.add_to_group("wet_surface_vfx")
+	else:
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = fallback_color
+		smat.roughness = roughness
+		sheen.material_override = smat
+	body.add_child(sheen)
+
+	if ResourceLoader.exists(glb_path):
+		var count := maxi(1, int(ceil(span / tile_width)))
+		var actual_w := span / float(count)
+		for i in range(count):
+			var lx := -span * 0.5 + actual_w * (float(i) + 0.5)
+			GlbAssetLoader.mount_box_fitted(
+				body,
+				glb_path,
+				Vector3(actual_w + 0.08, 1.65, depth_z + 0.25),
+				0.0,
+				Vector3(lx, deck_h * 0.5 + 0.02, -0.04),
+				{
+					"name": "DeckTile_%02d" % i,
+					"align_top": true,
+					"roughness": roughness,
+					"metallic": 0.08,
+				}
+			)
+
+	parent.add_child(body)
+	return body
+
+static func add_angithi_ember_vfx(parent: Node3D, node_name: String, pos: Vector3) -> Node3D:
+	## Glowing Old Delhi charcoal brazier embers + flickering firelight + rising heat-haze shimmer.
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = pos
+
+	var glow := FlickeringLight.new()
+	glow.name = "AngithiFireLight"
+	glow.position = Vector3(0.0, 0.42, 0.18)
+	glow.light_color = Color(1.0, 0.44, 0.14)
+	glow.base_energy = 2.6
+	glow.light_energy = 2.6
+	glow.flicker_amplitude = 0.42
+	glow.flicker_speed = 7.4
+	glow.omni_range = 6.2
+	holder.add_child(glow)
+
+	var embers := GPUParticles3D.new()
+	embers.name = "VFX_CharcoalEmbers"
+	embers.position = Vector3(0.0, 0.15, 0.0)
+	embers.amount = 22
+	embers.lifetime = 1.65
+	embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.42
+	pm.direction = Vector3(0.05, 1.0, 0.0)
+	pm.spread = 28.0
+	pm.initial_velocity_min = 0.65
+	pm.initial_velocity_max = 1.55
+	pm.gravity = Vector3(0.18, 0.35, 0.0)
+	pm.scale_min = 0.55
+	pm.scale_max = 1.20
+	pm.color = Color(1.0, 0.54, 0.16, 0.95)
+	embers.process_material = pm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.042, 0.042)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sh.set_shader_parameter("tint_color", Vector3(1.0, 0.48, 0.12))
+		sh.set_shader_parameter("opacity", 0.94)
+		sh.set_shader_parameter("softness", 2.0)
+		sh.set_shader_parameter("hot_core", 0.92)
+		qm.material = sh
+	embers.draw_pass_1 = qm
+	holder.add_child(embers)
+
+	if ResourceLoader.exists("res://game/assets/vfx/brazier_heat_haze.gdshader"):
+		var haze := MeshInstance3D.new()
+		haze.name = "VFX_BrazierHeatHaze"
+		haze.position = Vector3(0.0, 1.15, 0.22)
+		haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hq := QuadMesh.new()
+		hq.size = Vector2(1.55, 2.15)
+		haze.mesh = hq
+		var hmat := ShaderMaterial.new()
+		hmat.shader = load("res://game/assets/vfx/brazier_heat_haze.gdshader")
+		hmat.set_shader_parameter("distortion_strength", 0.014)
+		hmat.set_shader_parameter("rise_speed", 1.85)
+		hmat.set_shader_parameter("ember_tint", Color(1.0, 0.46, 0.14))
+		hmat.set_shader_parameter("tint_opacity", 0.15)
+		haze.material_override = hmat
+		holder.add_child(haze)
+
+	parent.add_child(holder)
+	return holder
+
+static func add_boiling_cauldron_vfx(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	radius: float = 0.85,
+	steam_tint: Color = Color(0.96, 0.92, 0.84)
+) -> Node3D:
+	## Aromatic curling steam plumes + rising heat distortion for brass samovars, milk cauldrons & kadhai pits.
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = pos
+
+	var plume := GPUParticles3D.new()
+	plume.name = "VFX_BoilingPlume"
+	plume.amount = 34
+	plume.lifetime = 2.1
+	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(radius, 0.08, radius * 0.65)
+	pm.direction = Vector3(0.04, 1.0, 0.0)
+	pm.spread = 24.0
+	pm.initial_velocity_min = 0.65
+	pm.initial_velocity_max = 1.45
+	pm.gravity = Vector3(0.12, 0.35, 0.0)
+	pm.scale_min = 0.70
+	pm.scale_max = 1.65
+	pm.color = Color(steam_tint.r, steam_tint.g, steam_tint.b, 0.46)
+	plume.process_material = pm
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.88, 0.88)
+	if ResourceLoader.exists("res://game/assets/vfx/steam_plume_soft.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/steam_plume_soft.gdshader")
+		sh.set_shader_parameter("steam_color", steam_tint)
+		sh.set_shader_parameter("softness", 2.0)
+		qm.material = sh
+	plume.draw_pass_1 = qm
+	holder.add_child(plume)
+
+	if ResourceLoader.exists("res://game/assets/vfx/brazier_heat_haze.gdshader"):
+		var haze := MeshInstance3D.new()
+		haze.name = "VFX_CauldronHeatHaze"
+		haze.position = Vector3(0.0, 1.25, 0.25)
+		haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hq := QuadMesh.new()
+		hq.size = Vector2(maxf(radius * 2.4, 1.6), 2.3)
+		haze.mesh = hq
+		var hmat := ShaderMaterial.new()
+		hmat.shader = load("res://game/assets/vfx/brazier_heat_haze.gdshader")
+		hmat.set_shader_parameter("distortion_strength", 0.011)
+		hmat.set_shader_parameter("rise_speed", 1.45)
+		hmat.set_shader_parameter("ember_tint", Color(1.0, 0.68, 0.32))
+		hmat.set_shader_parameter("tint_opacity", 0.09)
+		haze.material_override = hmat
+		holder.add_child(haze)
+
+	parent.add_child(holder)
+	return holder
+
+static func add_spice_dust_vfx(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	span_x: float = 10.0,
+	spice_color: Color = Color(0.98, 0.72, 0.22)
+) -> GPUParticles3D:
+	## Golden floating turmeric & saffron spice dust motes drifting through Stage 04 lantern beams.
+	var dust := GPUParticles3D.new()
+	dust.name = node_name
+	dust.position = pos
+	dust.amount = clampi(int(span_x * 4.5), 24, 72)
+	dust.lifetime = 3.4
+	dust.preprocess = 1.5
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(span_x * 0.5, 1.5, 1.4)
+	pm.direction = Vector3(0.18, 0.32, 0.0)
+	pm.spread = 45.0
+	pm.initial_velocity_min = 0.08
+	pm.initial_velocity_max = 0.28
+	pm.gravity = Vector3(0.02, 0.04, 0.0)
+	pm.scale_min = 0.55
+	pm.scale_max = 1.25
+	pm.color = Color(spice_color.r, spice_color.g, spice_color.b, 0.68)
+	dust.process_material = pm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.038, 0.038)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sh.set_shader_parameter("tint_color", Vector3(spice_color.r, spice_color.g, spice_color.b))
+		sh.set_shader_parameter("opacity", 0.66)
+		sh.set_shader_parameter("softness", 2.4)
+		sh.set_shader_parameter("hot_core", 0.42)
+		qm.material = sh
+	dust.draw_pass_1 = qm
+	parent.add_child(dust)
+	return dust

@@ -36,6 +36,30 @@ const S02_BENCH := "res://assets/stage02/s02_wooden_chai_bench_34.glb"
 const S02_RADDI := "res://assets/stage02/s02_raddi_push_crate_34.glb"
 const S02_LEDGE := "res://assets/stage02/s02_retaining_wall_ledge_34.glb"
 
+# Stage 03 Real GLB Assets (10/10 — The Boiling Chai Bazaar)
+const S03_COUNTER := "res://assets/stage03/s03_chai_stall_counter_34.glb"
+const S03_SAMOVAR := "res://assets/stage03/s03_brass_samovar_boiler_34.glb"
+const S03_ANGITHI := "res://assets/stage03/s03_charcoal_angithi_brazier_34.glb"
+const S03_KULHAD_ALCOVE := "res://assets/stage03/s03_cracked_giant_kulhad_alcove_34.glb"
+const S03_TUMBLERS := "res://assets/stage03/s03_stacked_steel_tumblers_34.glb"
+const S03_KETTLE := "res://assets/stage03/s03_aluminum_chai_kettle_34.glb"
+const S03_KULHAD_STEPS := "res://assets/stage03/s03_kulhad_step_platforms_34.glb"
+const S03_BISCUIT_JARS := "res://assets/stage03/s03_parle_biscuit_jar_row_34.glb"
+const S03_STEAM_VALVE := "res://assets/stage03/s03_red_steam_valve_34.glb"
+const S03_TEA_TRAY := "res://assets/stage03/s03_tilted_metal_tea_tray_34.glb"
+
+# Stage 04 Real GLB Assets (10/10 — The Halwai & Spice Lane)
+const S04_MARBLE_SLAB := "res://assets/stage04/s04_halwai_marble_slab_34.glb"
+const S04_SPICE_SACKS := "res://assets/stage04/s04_hanging_spice_sacks_34.glb"
+const S04_KADHAI := "res://assets/stage04/s04_halwai_iron_kadhai_34.glb"
+const S04_CAULDRON := "res://assets/stage04/s04_copper_milk_cauldron_34.glb"
+const S04_CANDY_JARS := "res://assets/stage04/s04_glass_candy_jars_34.glb"
+const S04_SPICE_SHELF := "res://assets/stage04/s04_spice_shelf_unit_34.glb"
+const S04_TURMERIC_SACK := "res://assets/stage04/s04_open_turmeric_sack_34.glb"
+const S04_SCALE := "res://assets/stage04/s04_brass_weighing_scale_34.glb"
+const S04_SIGNBOARD := "res://assets/stage04/s04_painted_halwai_signboard_34.glb"
+const S04_THALI_STACK := "res://assets/stage04/s04_brass_thali_stack_34.glb"
+
 # Enemy Variant GLBs (10/10 total across AI scripts)
 const ENEMY_CHAI_GIANT := "res://assets/enemies/chai_stall_giant_front.glb"
 const ENEMY_DRAIN_SWARM := "res://assets/enemies/drain_swarm_front.glb"
@@ -76,6 +100,10 @@ func _ready() -> void:
 			GullyEventBus.story_whisper_requested.emit("The monsoon broke fast. Follow the golden Haveli lantern down the flooded alley.", 5.0)
 		elif stage_id == 2:
 			GullyEventBus.story_whisper_requested.emit("The auto-rickshaw yard ahead... stay low beneath the chassis and throw a decoy to draw the hound away.", 5.4)
+		elif stage_id == 3:
+			GullyEventBus.story_whisper_requested.emit("Boiling steam and glowing coals... slip beneath the giant clay cups when the Chai Giant's lamp sweeps past.", 5.6)
+		elif stage_id == 4:
+			GullyEventBus.story_whisper_requested.emit("Turmeric hangs thick in the lantern light... leap the swaying spice sacks and creep quiet beneath the shelves.", 5.6)
 
 func _build_stage_layout(id: int) -> Vector3:
 	match id:
@@ -584,80 +612,305 @@ func _build_stage_02() -> Vector3:
 
 
 func _build_stage_03() -> Vector3:
-	# Stage 03: The Boiling Chai Bazaar (X = 230 -> 350, elevated counters + ChaiStallGiant searchlight + rhythmic steam)
-	GrayboxStageFactory.add_backdrop_walls(self, 224.0, 354.0, 2.5, Color(0.30, 0.20, 0.16))
-	GrayboxStageFactory.add_solid_box(self, "ChaiCounterDeck", Vector3(290.0, 1.4, 0.0), Vector3(124.0, 3.0, 3.2), Color(0.24, 0.18, 0.14), "chai_counter.glb", true)
-	GrayboxStageFactory.add_checkpoint(self, "CP_03A", 3, Vector3(234.0, 3.1, 0.0))
-	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false)
-	GrayboxStageFactory.add_crawlspace(self, "CrackedKulhadAlcove", 268.0, 2.9, 3.6, 0.54, 1.65, Color(0.61, 0.33, 0.21), "s03_cracked_giant_kulhad_alcove.glb")
-	GrayboxStageFactory.add_crawlspace(self, "StackedSteelTumblers", 286.0, 2.9, 3.4, 0.55, 1.85, Color(0.52, 0.56, 0.60), "s03_stacked_steel_tumblers.glb")
-	GrayboxStageFactory.add_checkpoint(self, "CP_03B", 3, Vector3(292.0, 3.1, 0.0))
+	# =========================================================================
+	# STAGE 03: THE BOILING CHAI BAZAAR (X = 230 -> 350) — ALL 10 STAGE 03 GLBs
+	# =========================================================================
+	GrayboxStageFactory.add_backdrop_walls(self, 224.0, 354.0, 2.5, Color(0.34, 0.22, 0.16))
+	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 228.0, 350.0, 2.90)
+	GrayboxStageFactory.add_tiled_deck_glb(
+		self, "ChaiCounterDeck", 228.0, 352.0, 2.90, 3.5, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 5.2
+	)
+	GrayboxStageFactory.add_checkpoint(self, "CP_03A", 3, Vector3(234.0, 3.10, 0.0))
+
+	# Warm amber bazaar lanterns + wall-flush Parle biscuit jar rows & glowing Charcoal Angithi braziers
+	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_01", Vector3(244.0, 6.4, -2.08), Color(1.0, 0.66, 0.24), 2.8, 13.0)
+	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_02", Vector3(276.0, 6.5, -2.08), Color(1.0, 0.62, 0.22), 2.9, 13.5)
+	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_03", Vector3(308.0, 6.6, -2.08), Color(1.0, 0.64, 0.24), 3.0, 14.0)
+	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_Exit", Vector3(340.0, 6.8, -2.08), Color(1.0, 0.72, 0.30), 3.0, 14.0)
+
+	# Row of towering glass Parle biscuit jars lining the rear counter wall (Little Nightmares scale!)
+	GrayboxStageFactory.add_glb_prop(
+		self, "ParleBiscuitJars_A", Vector3(240.5, 2.90, -1.96), S03_BISCUIT_JARS, 1.95, 0.0,
+		{"roughness": 0.24, "metallic": 0.10, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "ParleBiscuitJars_B", Vector3(305.5, 2.90, -1.96), S03_BISCUIT_JARS, 2.05, 8.0,
+		{"roughness": 0.24, "metallic": 0.10, "auto_solid": true, "enable_rim": true}
+	)
+
+	# Glowing Charcoal Angithi Braziers with live rising embers, warm firelight & heat-haze distortion
+	GrayboxStageFactory.add_glb_prop(
+		self, "CharcoalAngithi_01", Vector3(249.0, 2.90, -1.86), S03_ANGITHI, 1.65, 18.0,
+		{"roughness": 0.78, "auto_solid": true, "keep_emissive": true, "emissive_energy": 1.6}
+	)
+	GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_AngithiEmbers_01", Vector3(249.0, 3.85, -1.78))
+
+	GrayboxStageFactory.add_glb_prop(
+		self, "CharcoalAngithi_02", Vector3(326.5, 2.90, -1.86), S03_ANGITHI, 1.72, -14.0,
+		{"roughness": 0.78, "auto_solid": true, "keep_emissive": true, "emissive_energy": 1.6}
+	)
+	GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_AngithiEmbers_02", Vector3(326.5, 3.92, -1.78))
+
+	# Towering Brass Samovar Boilers steaming continuously along the rear deck + Red Steam Valve & rhythmic jet
+	GrayboxStageFactory.add_glb_prop(
+		self, "BrassSamovar_01", Vector3(256.2, 2.90, -1.92), S03_SAMOVAR, 3.45, 0.0,
+		{"roughness": 0.30, "metallic": 0.72, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_SamovarSteam_01", Vector3(256.2, 5.95, -1.75), 0.75, Color(0.95, 0.91, 0.84))
+	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false, S03_STEAM_VALVE)
+
+	# Monumental Cracked Giant Kulhad Alcove & Stacked Steel Tumblers crawlspaces (0.54-0.55m snug clearance!)
+	GrayboxStageFactory.add_glb_crawlspace(
+		self, "CrackedKulhadAlcove", 268.0, 2.90, 3.8, 0.54, 1.80, S03_KULHAD_ALCOVE, 0.0, "sfx_s2_kulhad_clink_oneshot",
+		{
+			"target_height": 2.35,
+			"ground_at_floor": true,
+			"visual_z": -0.10,
+			"roughness": 0.74,
+			"enable_rim": true,
+		}
+	)
+	GrayboxStageFactory.add_glb_crawlspace(
+		self, "StackedSteelTumblers", 286.0, 2.90, 3.6, 0.55, 1.95, S03_TUMBLERS, 0.0, "",
+		{
+			"target_height": 2.45,
+			"ground_at_floor": false,
+			"add_support_piers": true,
+			"visual_z": -0.10,
+			"roughness": 0.28,
+			"metallic": 0.76,
+			"enable_rim": true,
+		}
+	)
+
+	GrayboxStageFactory.add_checkpoint(self, "CP_03B", 3, Vector3(292.0, 3.10, 0.0))
+
+	# Towering Chai Stall Giant sweeping searchlight across the boiling counter!
 	var giant := GIANT_SCENE.instantiate() as GiantBrain
 	giant.name = "ChaiStallGiant"
 	giant.glb_model_path = ENEMY_CHAI_GIANT
-	giant.giant_height = 9.0
-	giant.position = Vector3(296.0, 1.0, -5.5)
+	giant.giant_height = 9.4
+	giant.position = Vector3(296.0, 0.6, -5.6)
 	giant.sweep_span_x = 18.0
 	add_child(giant)
-	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_01", Vector3(246.0, 6.2, -2.1), Color(1.0, 0.66, 0.24), 2.8, 13.0)
-	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_02", Vector3(296.0, 6.5, -2.1), Color(1.0, 0.62, 0.22), 3.0, 14.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S03_SteamMist", Vector3(290.0, 3.15, -0.3), Vector2(54.0, 4.6), 0.16, Color(0.76, 0.68, 0.56, 1.0))
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_03_GiantSweep", Vector3(288.0, 4.4, 0.0), Vector3(38.0, 5.2, 3.6),
+		Vector3(1.6, 2.05, 10.6), 41.0, -7.5
+	)
+
+	# Second Brass Samovar + Tilted Metal Tea Tray smooth ramp + Pushable Giant Aluminum Chai Kettle!
+	GrayboxStageFactory.add_glb_prop(
+		self, "BrassSamovar_02", Vector3(336.0, 2.90, -1.92), S03_SAMOVAR, 3.60, -12.0,
+		{"roughness": 0.30, "metallic": 0.72, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_SamovarSteam_02", Vector3(336.0, 6.10, -1.75), 0.78, Color(0.95, 0.91, 0.84))
+
+	GrayboxStageFactory.add_smooth_step_ramp(self, "TiltedTeaTrayRamp", 299.2, 303.6, 2.90, 3.45, 2.6)
+	GrayboxStageFactory.add_glb_prop(
+		self, "TiltedTeaTray_Visual", Vector3(301.4, 2.90, -0.04), S03_TEA_TRAY, 0.72, 0.0,
+		{"box_size": Vector3(4.5, 0.65, 2.6), "roughness": 0.34, "metallic": 0.72, "enable_rim": true}
+	)
+
+	GrayboxStageFactory.add_glb_push_crate(self, "AluminumKettleProp", Vector3(316.0, 3.46, 0.0), 309.0, 333.5, S03_KETTLE)
+	GrayboxStageFactory.add_steam_and_valve(self, Vector3(336.0, 4.2, 0.0), Vector3(332.0, 4.35, -0.5), true, S03_STEAM_VALVE)
+
+	# Stepped Kulhad Platforms ascending smoothly to the Stage 03 Exit Portal
+	GrayboxStageFactory.add_smooth_step_ramp(self, "KulhadStepsRamp", 340.5, 345.0, 2.90, 4.05, 2.8)
+	GrayboxStageFactory.add_glb_prop(
+		self, "KulhadStepPlatforms_Exit", Vector3(342.8, 2.90, -0.06), S03_KULHAD_STEPS, 1.28, 0.0,
+		{"box_size": Vector3(4.6, 1.24, 2.8), "roughness": 0.72, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_tiled_deck_glb(
+		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 4.2
+	)
+
+	# Atmospheric mist, 4D counter plazas, purposeful throwable decoys & Old Delhi wildlife
+	GrayboxStageFactory.add_ground_mist_band(self, "S03_SteamMist", Vector3(290.0, 3.12, -0.3), Vector2(68.0, 4.6), 0.16, Color(0.76, 0.68, 0.56, 1.0))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaA", "Chai Counter Plaza", Vector3(248.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaB", "Kettle Deck", Vector3(316.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryKulhad", Vector3(243.5, 3.08, 0.0), "Chai Kulhad", "kulhad")
-	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryLota", Vector3(282.5, 3.08, -0.30), "Steel Lota", "lota")
+	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryKulhad", Vector3(243.5, 3.06, 0.0), "Chai Kulhad", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryLota", Vector3(282.5, 3.06, -0.30), "Steel Lota", "lota")
 	_spawn_ambient_pigeons("S03_BazaarPigeons", Vector3(242.0, 2.90, -1.25), 4, 0.0, 1.8)
 	_spawn_ambient_rats("S03_CounterRats", Vector3(276.0, 2.90, -1.15), 3)
 	GrayboxStageFactory.add_decor_box(self, "S03_CatShelf", Vector3(322.0, 5.28, -2.20), Vector3(6.8, 0.22, 0.90), Color(0.28, 0.19, 0.14))
 	_spawn_ambient_cat("S03_ShelfCat", Vector3(322.0, 5.39, -2.12), 2.7, 1.8)
-	GrayboxStageFactory.add_push_crate(self, "AluminumKettleProp", Vector3(316.0, 3.45, 0.0), 310.0, 332.0)
-	GrayboxStageFactory.add_steam_and_valve(self, Vector3(336.0, 4.2, 0.0), Vector3(332.0, 4.5, -0.5), true)
-	GrayboxStageFactory.add_exit_portal(self, 3, Vector3(348.0, 4.3, 0.0))
-	return Vector3(232.0, 3.1, 0.0)
+	GrayboxStageFactory.add_exit_portal(self, 3, Vector3(349.0, 5.25, 0.0))
+	return Vector3(232.0, 3.04, 0.0)
 
 func _build_stage_04() -> Vector3:
-	# Stage 04: The Halwai & Spice Lane (X = 350 -> 470, swaying spice sacks + AlleyCat + kadhai pit + brass thali ramp)
+	# =========================================================================
+	# STAGE 04: THE HALWAI & SPICE LANE (X = 350 -> 470) — ALL 10 STAGE 04 GLBs
+	# =========================================================================
 	GrayboxStageFactory.add_backdrop_walls(self, 344.0, 474.0, 2.0, Color(0.36, 0.24, 0.16))
-	GrayboxStageFactory.add_solid_box(self, "SpiceEntryFloor", Vector3(368.0, 1.4, 0.0), Vector3(38.0, 3.0, 3.2), Color(0.24, 0.19, 0.16), "s04_halwai_marble_slab.glb", true)
-	GrayboxStageFactory.add_checkpoint(self, "CP_04A", 4, Vector3(354.0, 3.1, 0.0))
+	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 348.0, 470.0, 2.90)
+	GrayboxStageFactory.add_tiled_deck_glb(
+		self, "SpiceEntryFloor", 348.0, 387.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.32, 4.8
+	)
+	GrayboxStageFactory.add_checkpoint(self, "CP_04A", 4, Vector3(354.0, 3.10, 0.0))
 
-	# Swaying Hanging Spice Sacks over gutter pit
-	GrayboxStageFactory.add_kill_pit(self, "SpicePit", Vector3(400.0, 0.6, 0.0), Vector3(26.0, 0.8, 3.2), &"kadhai_pit")
+	# Warm golden Halwai lanterns & Painted Halwai Signboard hanging overhead
+	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_01", Vector3(366.0, 6.4, -2.08), Color(1.0, 0.68, 0.26), 2.8, 13.5)
+	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_Pit", Vector3(400.0, 6.8, -2.05), Color(1.0, 0.56, 0.20), 3.1, 15.0)
+	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_02", Vector3(434.0, 6.4, -2.08), Color(1.0, 0.66, 0.24), 2.8, 13.5)
+	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_Exit", Vector3(460.0, 6.5, -2.08), Color(1.0, 0.72, 0.28), 3.0, 14.0)
+
+	GrayboxStageFactory.add_glb_prop(
+		self, "PaintedHalwaiSignboard", Vector3(368.0, 5.25, -2.28), S04_SIGNBOARD, 2.15, 0.0,
+		{"roughness": 0.58, "enable_rim": true}
+	)
+
+	# Open Turmeric Sacks & Steaming Copper Milk Cauldron on entry marble slab
+	GrayboxStageFactory.add_glb_prop(
+		self, "OpenTurmericSack_Entry", Vector3(360.5, 2.90, -1.94), S04_TURMERIC_SACK, 1.65, 18.0,
+		{"roughness": 0.86, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_spice_dust_vfx(self, "VFX_TurmericDust_Entry", Vector3(364.0, 4.2, -0.8), 16.0, Color(0.98, 0.72, 0.18))
+
+	GrayboxStageFactory.add_glb_prop(
+		self, "CopperMilkCauldron_Entry", Vector3(379.5, 2.90, -1.84), S04_CAULDRON, 2.25, -14.0,
+		{"roughness": 0.30, "metallic": 0.76, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_01", Vector3(379.5, 4.75, -1.75), 0.92, Color(0.98, 0.95, 0.88))
+
+	# Boiling Halwai Iron Kadhai Pit spanned by 4 Swaying Hanging Spice Sacks (real GLB + ceiling ropes!)
+	GrayboxStageFactory.add_kill_pit(self, "SpicePit", Vector3(400.0, 0.65, 0.0), Vector3(26.0, 0.85, 3.4), &"kadhai_pit")
+	for k in range(2):
+		var kx := 394.5 + float(k) * 11.0
+		GrayboxStageFactory.add_glb_prop(
+			self, "BoilingIronKadhai_%02d" % k, Vector3(kx, 0.25, -0.35), S04_KADHAI, 2.45, float(k) * 28.0,
+			{"roughness": 0.42, "metallic": 0.65}
+		)
+		GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_KadhaiSteam_%02d" % k, Vector3(kx, 1.75, -0.15), 2.1, Color(0.98, 0.84, 0.56))
+		GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_KadhaiCoals_%02d" % k, Vector3(kx, 0.85, -0.35))
+
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_04_SpicePit", Vector3(400.0, 3.8, 0.0), Vector3(28.0, 5.5, 3.8),
+		Vector3(1.5, 2.15, 10.8), 42.0, -8.5
+	)
+
+	var rope_mat := StandardMaterial3D.new()
+	rope_mat.albedo_color = Color(0.32, 0.24, 0.16)
+	rope_mat.roughness = 0.90
 	for i in range(4):
 		var sack := SwayingPlatform.new()
 		sack.name = "HangingSpiceSack_%02d" % i
-		sack.position = Vector3(391.0 + i * 5.8, 2.8, 0.0)
-		sack.sway_axis = Vector3(0.55, 0.12, 0.0)
+		sack.position = Vector3(391.2 + float(i) * 5.8, 2.85, 0.0)
+		sack.sway_axis = Vector3(0.52, 0.10, 0.0)
 		sack.phase_offset = float(i) * 1.1
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(2.4, 0.8, 2.0)
+		box.size = Vector3(2.45, 0.72, 2.1)
 		col.shape = box
 		sack.add_child(col)
-		GrayboxStageFactory.add_decor_box(sack, "SackVisual", Vector3.ZERO, Vector3(2.4, 0.8, 2.0), Color(0.64, 0.45, 0.18), "s04_hanging_spice_sacks.glb")
+		# Physical suspension rope up into the rafters
+		var rope := MeshInstance3D.new()
+		rope.name = "SuspensionRope"
+		var rm := CylinderMesh.new()
+		rm.top_radius = 0.04
+		rm.bottom_radius = 0.04
+		rm.height = 5.4
+		rope.mesh = rm
+		rope.position = Vector3(0.0, 2.95, 0.0)
+		rope.material_override = rope_mat
+		sack.add_child(rope)
+		var sack_mount := Node3D.new()
+		sack_mount.name = "ModelMount"
+		sack.add_child(sack_mount)
+		var mounted_sack: Node3D = null
+		if ResourceLoader.exists(S04_SPICE_SACKS):
+			mounted_sack = GlbAssetLoader.mount_box_fitted(
+				sack_mount, S04_SPICE_SACKS, Vector3(2.50, 1.35, 2.15), float(i) * 14.0, Vector3(0.0, 0.36, 0.0),
+				{"name": "SackGlb", "align_top": true, "roughness": 0.84, "enable_rim": true}
+			)
+		if mounted_sack == null:
+			GrayboxStageFactory.add_decor_box(sack, "SackVisual", Vector3.ZERO, Vector3(2.45, 0.72, 2.1), Color(0.64, 0.45, 0.18), S04_SPICE_SACKS)
 		add_child(sack)
 
-	GrayboxStageFactory.add_solid_box(self, "SpiceLaneMain", Vector3(441.5, 1.4, 0.0), Vector3(57.0, 3.0, 3.2), Color(0.24, 0.19, 0.16), "s04_halwai_marble_slab.glb", true)
-	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(416.0, 3.1, 0.0))
-	GrayboxStageFactory.add_crawlspace(self, "GlassCandyJarsCover", 430.0, 2.9, 3.6, 0.54, 1.65, Color(0.45, 0.56, 0.52), "s04_glass_candy_jars.glb")
-	GrayboxStageFactory.add_decor_box(self, "S04_SpiceCatShelf", Vector3(436.0, 5.08, -0.10), Vector3(17.2, 0.24, 1.15), Color(0.30, 0.20, 0.14))
+	# Main Halwai Marble Slab Lane (X = 413 -> 472) with Spice Shelf Units, Glass Candy Jars, Brass Scale & Thali Stack
+	GrayboxStageFactory.add_tiled_deck_glb(
+		self, "SpiceLaneMain", 413.0, 472.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.32, 4.8
+	)
+	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(416.0, 3.10, 0.0))
+
+	# Wall-flush towering Wooden Spice Shelf Units (Little Nightmares vertical architecture!)
+	GrayboxStageFactory.add_glb_prop(
+		self, "SpiceShelfUnit_A", Vector3(424.5, 2.90, -2.14), S04_SPICE_SHELF, 4.25, 0.0,
+		{"roughness": 0.72, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "SpiceShelfUnit_B", Vector3(436.0, 2.90, -2.14), S04_SPICE_SHELF, 4.25, 0.0,
+		{"roughness": 0.72, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "SpiceShelfUnit_C", Vector3(447.5, 2.90, -2.14), S04_SPICE_SHELF, 4.25, 0.0,
+		{"roughness": 0.72, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "OpenTurmericSack_Lane", Vector3(419.0, 2.90, -1.94), S04_TURMERIC_SACK, 1.55, -24.0,
+		{"roughness": 0.86, "auto_solid": true}
+	)
+	GrayboxStageFactory.add_spice_dust_vfx(self, "VFX_TurmericDust_Lane", Vector3(438.0, 4.3, -0.6), 34.0, Color(0.96, 0.62, 0.18))
+
+	# Glass Candy Jars GLB Crawlspace (0.54m snug clearance shielding Chotu from AlleyCat_04 overhead!)
+	GrayboxStageFactory.add_glb_crawlspace(
+		self, "GlassCandyJarsCover", 430.0, 2.90, 3.8, 0.54, 1.75, S04_CANDY_JARS, 0.0, "",
+		{
+			"target_height": 2.15,
+			"ground_at_floor": false,
+			"add_support_piers": true,
+			"visual_z": -0.08,
+			"roughness": 0.22,
+			"metallic": 0.12,
+			"enable_rim": true,
+		}
+	)
+
+	# AlleyCat stalking along the high Halwai timber spice shelf beam
+	GrayboxStageFactory.add_decor_box(self, "S04_SpiceCatShelf", Vector3(436.0, 5.10, -0.10), Vector3(17.2, 0.24, 1.15), Color(0.30, 0.20, 0.14))
 	var cat := AlleyCat.new()
 	cat.name = "AlleyCat_04"
-	cat.position = Vector3(436.0, 5.20, 0.0)
+	cat.position = Vector3(436.0, 5.22, 0.0)
 	add_child(cat)
-	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_01", Vector3(368.0, 6.2, -2.1), Color(1.0, 0.68, 0.26), 2.8, 13.0)
-	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_02", Vector3(440.0, 6.2, -2.1), Color(1.0, 0.64, 0.24), 2.8, 13.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S04_SpiceMist", Vector3(440.0, 3.15, -0.3), Vector2(44.0, 4.6), 0.15, Color(0.74, 0.56, 0.36, 1.0))
+
+	# Inspectable Brass Weighing Scale clue & Second Steaming Copper Milk Cauldron
+	GrayboxStageFactory.add_inspectable_clue(
+		self,
+		"BrassWeighingScale_Clue",
+		Vector3(443.5, 2.90, -1.25),
+		"Examine Brass Scale",
+		"The halwai's brass pan still swings with saffron threads... whoever weighed the spices ran out mid-pour.",
+		S04_SCALE,
+		1.42,
+		-18.0,
+		{
+			"inspected_label": "Brass Weighing Scale",
+			"highlight_color": Color(1.0, 0.76, 0.30),
+			"highlight_energy": 0.95,
+			"roughness": 0.30,
+			"metallic": 0.78,
+			"enable_rim": true,
+			"trigger_size": Vector3(2.2, 1.8, 2.4),
+		}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "CopperMilkCauldron_Exit", Vector3(461.5, 2.90, -1.86), S04_CAULDRON, 2.35, 22.0,
+		{"roughness": 0.30, "metallic": 0.76, "auto_solid": true, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_02", Vector3(461.5, 4.82, -1.78), 0.90, Color(0.98, 0.95, 0.88))
+
+	# Pushable Brass Thali Stack (real GLB) + 4D Halwai Courtyard + throwable Spice Jar + Wildlife
+	GrayboxStageFactory.add_ground_mist_band(self, "S04_SpiceMist", Vector3(440.0, 3.12, -0.3), Vector2(54.0, 4.6), 0.15, Color(0.76, 0.56, 0.32, 1.0))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S04_SpiceYard", "Halwai Courtyard", Vector3(438.0, 4.1, 0.0), Vector3(38.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(422.0, 3.08, 0.0), "Spice Jar", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(422.0, 3.06, 0.0), "Spice Jar", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S04_BrassLota", Vector3(446.0, 3.06, -0.35), "Halwai Lota", "lota")
 	GrayboxStageFactory.add_decor_box(self, "S04_SignBeam", Vector3(372.0, 5.88, -2.15), Vector3(1.8, 0.22, 0.95), Color(0.28, 0.19, 0.14))
 	_spawn_ambient_crow("S04_SpiceCrow", Vector3(372.0, 5.99, -2.05))
 	_spawn_ambient_pigeons("S04_SpicePigeons", Vector3(420.0, 2.90, -1.20), 4, 0.0, 1.6)
 	GrayboxStageFactory.add_decor_box(self, "S04_BandarShelf", Vector3(458.0, 5.28, -2.20), Vector3(2.2, 0.24, 0.95), Color(0.30, 0.22, 0.18))
 	_spawn_ambient_bandar("S04_SpiceBandar", Vector3(458.0, 5.40, -2.12))
-	GrayboxStageFactory.add_push_crate(self, "BrassThaliStack", Vector3(452.0, 3.45, 0.0), 446.0, 462.0)
+	GrayboxStageFactory.add_glb_push_crate(self, "BrassThaliStack", Vector3(452.0, 3.46, 0.0), 445.0, 463.5, S04_THALI_STACK)
 	GrayboxStageFactory.add_exit_portal(self, 4, Vector3(468.0, 4.3, 0.0))
-	return Vector3(352.0, 3.1, 0.0)
+	return Vector3(352.0, 3.04, 0.0)
 
 func _build_stage_05() -> Vector3:
 	# Stage 05: The Tailor's Cloth Gully (X = 470 -> 590, hanging saris + PigeonFlock alarm + DogStalker + cloth bolts)

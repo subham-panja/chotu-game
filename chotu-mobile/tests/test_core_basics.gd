@@ -30,7 +30,7 @@ func _init() -> void:
 		if not ResourceLoader.exists(path):
 			failures.append("Missing required scene: " + path)
 
-	# 2. Verify all 11 VFX shaders compile / load cleanly
+	# 2. Verify all 12 VFX shaders compile / load cleanly
 	var required_shaders: Array[String] = [
 		"res://game/assets/vfx/wet_walkway_water.gdshader",
 		"res://game/assets/vfx/chotu_moonlight_rim.gdshader",
@@ -39,6 +39,7 @@ func _init() -> void:
 		"res://game/assets/vfx/soft_droplet_particle.gdshader",
 		"res://game/assets/vfx/gutter_torrent_water.gdshader",
 		"res://game/assets/vfx/steam_plume_soft.gdshader",
+		"res://game/assets/vfx/brazier_heat_haze.gdshader",
 		"res://game/assets/vfx/tension_lens.gdshader",
 		"res://game/assets/vfx/death_desaturate.gdshader",
 		"res://game/assets/vfx/volumetric_light_shaft.gdshader",
@@ -72,6 +73,9 @@ func _init() -> void:
 		ChotuProceduralAnimator.ActionPose.THROW_RELEASE: &"throw_release",
 		ChotuProceduralAnimator.ActionPose.INSPECT_KNEEL: &"inspect_kneel",
 		ChotuProceduralAnimator.ActionPose.LEVER_PULL: &"lever_pull",
+		ChotuProceduralAnimator.ActionPose.EDGE_BALANCE: &"edge_balance",
+		ChotuProceduralAnimator.ActionPose.COVER_HUDDLE: &"cover_huddle",
+		ChotuProceduralAnimator.ActionPose.AIR_FALL_FLAIL: &"air_fall_flail",
 	}
 	for pose_enum in expected_poses:
 		var got_name := ChotuProceduralAnimator.get_pose_name(pose_enum)
@@ -132,7 +136,7 @@ func _init() -> void:
 		inst.free()
 
 	if failures.is_empty():
-		print("[CHOTU TEST PASS] All 17 scenes, 11 shaders, 12 Chotu action poses, throw_item action, Little Nightmares scale, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
+		print("[CHOTU TEST PASS] All 17 scenes, 12 shaders, 15 Chotu action poses, throw_item action, Little Nightmares scale, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
 		quit(0)
 	else:
 		for f in failures:

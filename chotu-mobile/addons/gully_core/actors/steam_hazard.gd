@@ -13,8 +13,10 @@ var _timer: float = 0.0
 var _jet_active: bool = true
 var _visual_mesh: MeshInstance3D
 var _particles: GPUParticles3D
+var _pre_hiss_particles: GPUParticles3D
 var _drip_particles: GPUParticles3D
 var _steam_light: OmniLight3D
+var _heat_shimmer: MeshInstance3D
 
 func _ready() -> void:
 	add_to_group("resettable_prop")
@@ -26,10 +28,10 @@ func _ready() -> void:
 		_visual_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if _visual_mesh.material_override is StandardMaterial3D:
 			var sm := (_visual_mesh.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-			sm.albedo_color = Color(0.88, 0.93, 0.98, 0.16)
+			sm.albedo_color = Color(0.88, 0.93, 0.98, 0.14)
 			sm.emission_enabled = true
 			sm.emission = Color(0.75, 0.86, 0.95)
-			sm.emission_energy_multiplier = 0.28
+			sm.emission_energy_multiplier = 0.25
 			_visual_mesh.material_override = sm
 	_setup_steam_particles()
 	body_entered.connect(_on_body_entered)
@@ -39,7 +41,7 @@ func _setup_steam_particles() -> void:
 	_particles.name = "VFX_SteamJetHazard"
 	_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_particles.position = Vector3(0.0, -1.15, 0.0)
-	_particles.amount = 64
+	_particles.amount = 72
 	_particles.lifetime = 0.95
 	_particles.emitting = true
 
@@ -48,16 +50,16 @@ func _setup_steam_particles() -> void:
 	pm.emission_box_extents = Vector3(0.32, 0.08, 0.22)
 	pm.direction = Vector3(0.0, 1.0, 0.0)
 	pm.spread = 18.0
-	pm.initial_velocity_min = 2.8
-	pm.initial_velocity_max = 4.6
-	pm.gravity = Vector3(0.0, 0.42, 0.0)
+	pm.initial_velocity_min = 2.9
+	pm.initial_velocity_max = 4.8
+	pm.gravity = Vector3(0.0, 0.48, 0.0)
 	pm.scale_min = 0.55
-	pm.scale_max = 1.35
-	pm.color = Color(0.92, 0.95, 0.99, 0.56)
+	pm.scale_max = 1.42
+	pm.color = Color(0.92, 0.95, 0.99, 0.58)
 	_particles.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.95, 0.95)
+	qm.size = Vector2(0.98, 0.98)
 	if ResourceLoader.exists("res://game/assets/vfx/steam_plume_soft.gdshader"):
 		var sh := ShaderMaterial.new()
 		sh.shader = load("res://game/assets/vfx/steam_plume_soft.gdshader")
@@ -73,6 +75,32 @@ func _setup_steam_particles() -> void:
 		qm.material = mat
 	_particles.draw_pass_1 = qm
 	add_child(_particles)
+
+	# Fair Little Nightmares warning hiss-puff 0.55s before rhythmic steam blast erupts
+	_pre_hiss_particles = GPUParticles3D.new()
+	_pre_hiss_particles.name = "VFX_SteamPreWarning"
+	_pre_hiss_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pre_hiss_particles.position = Vector3(0.0, -1.18, 0.0)
+	_pre_hiss_particles.amount = 16
+	_pre_hiss_particles.lifetime = 0.42
+	_pre_hiss_particles.emitting = false
+	var wpm := ParticleProcessMaterial.new()
+	wpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	wpm.emission_sphere_radius = 0.14
+	wpm.direction = Vector3(0.0, 1.0, 0.0)
+	wpm.spread = 32.0
+	wpm.initial_velocity_min = 0.75
+	wpm.initial_velocity_max = 1.45
+	wpm.gravity = Vector3(0.0, 0.3, 0.0)
+	wpm.scale_min = 0.25
+	wpm.scale_max = 0.55
+	wpm.color = Color(1.0, 0.86, 0.68, 0.62)
+	_pre_hiss_particles.process_material = wpm
+	var wqm := QuadMesh.new()
+	wqm.size = Vector2(0.45, 0.45)
+	wqm.material = qm.material
+	_pre_hiss_particles.draw_pass_1 = wqm
+	add_child(_pre_hiss_particles)
 
 	# Boiling condensate droplets spitting from the vent
 	_drip_particles = GPUParticles3D.new()
@@ -103,6 +131,24 @@ func _setup_steam_particles() -> void:
 	_drip_particles.draw_pass_1 = sph
 	add_child(_drip_particles)
 
+	# Subtle rising heat-haze distortion plane over active scalding jet
+	if ResourceLoader.exists("res://game/assets/vfx/brazier_heat_haze.gdshader"):
+		_heat_shimmer = MeshInstance3D.new()
+		_heat_shimmer.name = "VFX_SteamHeatShimmer"
+		_heat_shimmer.position = Vector3(0.0, 0.0, 0.25)
+		_heat_shimmer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hq := QuadMesh.new()
+		hq.size = Vector2(1.45, 2.55)
+		_heat_shimmer.mesh = hq
+		var hsh := ShaderMaterial.new()
+		hsh.shader = load("res://game/assets/vfx/brazier_heat_haze.gdshader")
+		hsh.set_shader_parameter("distortion_strength", 0.012)
+		hsh.set_shader_parameter("rise_speed", 2.4)
+		hsh.set_shader_parameter("ember_tint", Color(0.86, 0.92, 0.98))
+		hsh.set_shader_parameter("tint_opacity", 0.05)
+		_heat_shimmer.material_override = hsh
+		add_child(_heat_shimmer)
+
 	_steam_light = OmniLight3D.new()
 	_steam_light.name = "SteamHazardLight"
 	_steam_light.position = Vector3(0.0, -0.3, 0.35)
@@ -113,36 +159,42 @@ func _setup_steam_particles() -> void:
 
 func _physics_process(delta: float) -> void:
 	if disabled:
-		_set_active(false)
+		_set_active(false, false)
 		return
 	if is_continuous:
-		_set_active(true)
+		_set_active(true, false)
 	else:
 		_timer += delta
 		var total := cycle_on_sec + cycle_off_sec
 		var phase := fmod(_timer, total)
-		_set_active(phase < cycle_on_sec)
+		var is_active := phase < cycle_on_sec
+		var is_warning := (not is_active) and (phase >= total - 0.58)
+		_set_active(is_active, is_warning)
 
 func shut_off() -> void:
 	disabled = true
-	_set_active(false)
+	_set_active(false, false)
 
 func reset_prop() -> void:
 	disabled = _initial_disabled
 	_timer = 0.0
-	_set_active(not disabled)
+	_set_active(not disabled, false)
 
-func _set_active(active: bool) -> void:
+func _set_active(active: bool, warning: bool = false) -> void:
 	_jet_active = active
 	monitoring = active
 	if _visual_mesh:
 		_visual_mesh.visible = active
 	if _particles:
 		_particles.emitting = active
+	if _pre_hiss_particles:
+		_pre_hiss_particles.emitting = warning
 	if _drip_particles:
 		_drip_particles.emitting = active
+	if _heat_shimmer:
+		_heat_shimmer.visible = active or warning
 	if _steam_light:
-		_steam_light.light_energy = 0.95 if active else 0.0
+		_steam_light.light_energy = 1.05 if active else (0.42 if warning else 0.0)
 
 func _on_body_entered(body: Node3D) -> void:
 	if _jet_active and body.is_in_group("player"):

@@ -95,6 +95,8 @@ var _squash_vel: float = 0.0
 var _lean_pitch: float = 0.0
 var _bank_roll: float = 0.0
 var _last_air_vy: float = 0.0
+var _air_fall_time: float = 0.0
+var _is_edge_teetering: bool = false
 var _death_tween: Tween = null
 var _breath_timer: float = 0.0
 var _coat_shake_timer: float = 4.2
@@ -132,6 +134,7 @@ var _stand_ceiling_ray: RayCast3D
 var _ledge_chest_ray: RayCast3D
 var _ledge_head_ray: RayCast3D
 var _ledge_surface_ray: RayCast3D
+var _edge_drop_ray: RayCast3D
 
 # Pooled Chotu VFXRig particles (all zero-shadow for Forward Mobile)
 var _vfx_micro_splash: GPUParticles3D
@@ -203,6 +206,12 @@ func _setup_raycasts() -> void:
 	_ledge_surface_ray.target_position = Vector3(0.0, -1.04, 0.0)
 	_ledge_surface_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_surface_ray)
+
+	_edge_drop_ray = RayCast3D.new()
+	_edge_drop_ray.position = Vector3(0.32, 0.24, 0.0)
+	_edge_drop_ray.target_position = Vector3(0.0, -1.15, 0.0)
+	_edge_drop_ray.collision_mask = (1 << 0) | (1 << 3)
+	add_child(_edge_drop_ray)
 
 func _setup_vfx_rig() -> void:
 	var rig := Node3D.new()
@@ -583,6 +592,8 @@ func _update_ledge_ray_directions() -> void:
 	_ledge_chest_ray.target_position = dir * 0.42
 	_ledge_head_ray.target_position = dir * 0.54
 	_ledge_surface_ray.position = Vector3(dir.x * 0.50, 1.24, dir.z * 0.50)
+	if _edge_drop_ray:
+		_edge_drop_ray.position = Vector3(dir.x * 0.32, 0.24, dir.z * 0.32)
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
@@ -756,6 +767,12 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		_last_air_vy = minf(_last_air_vy, velocity.y)
+		if velocity.y < -1.8:
+			_air_fall_time += delta
+		else:
+			_air_fall_time = 0.0
+	else:
+		_air_fall_time = 0.0
 
 	_was_on_floor = is_on_floor()
 	move_and_slide()
@@ -1139,6 +1156,7 @@ func _emit_footstep() -> void:
 func _on_landed() -> void:
 	var impact := clampf(absf(_last_air_vy) / 14.0, 0.15, 1.0)
 	_last_air_vy = 0.0
+	_air_fall_time = 0.0
 	_squash_y = lerpf(0.88, 0.74, impact)
 	_squash_vel = 0.0
 	if impact >= 0.62 and _carried_prop == null and _grabbed_prop == null:
@@ -1204,6 +1222,9 @@ func _update_secondary_motion(delta: float, input_x: float, horiz_speed: float, 
 	elif horiz_speed > 0.22:
 		target_lean = -0.06
 		bob_y = absf(sin(_anim_time * 9.0)) * 0.014
+	elif _is_edge_teetering:
+		target_lean = 0.09 + sin(_anim_time * 3.8) * 0.03
+		breath_scale = 1.0 + sin(_anim_time * 4.5) * 0.012
 	else:
 		breath_scale = 1.0 + sin(_anim_time * 2.1) * 0.010
 
@@ -1246,11 +1267,28 @@ func _compute_threat_look_yaw() -> float:
 	var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
 	return clampf(angle_difference(cur_yaw, enemy_yaw), -0.85, 0.85)
 
+func _compute_interest_look_yaw() -> float:
+	if _current_tension >= 0.20:
+		var t_yaw := _compute_threat_look_yaw()
+		if absf(t_yaw) > 0.02:
+			return t_yaw
+	var nearest := _get_nearest_interactable()
+	if nearest is Node3D and is_instance_valid(nearest):
+		var to_obj := (nearest as Node3D).global_position - global_position
+		if to_obj.length() <= 3.2:
+			to_obj.y = 0.0
+			if to_obj.length_squared() > 0.02:
+				var obj_yaw := atan2(-to_obj.z, to_obj.x)
+				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
+				return clampf(angle_difference(cur_yaw, obj_yaw), -0.55, 0.55)
+	return 0.0
+
 func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	var turn_look := 0.0
 	if _visual_root:
 		turn_look = clampf(angle_difference(_visual_root.rotation.y, _target_visual_yaw), -0.45, 0.45)
-	var threat_look := _compute_threat_look_yaw() if _current_tension >= 0.25 else 0.0
+	var interest_look := _compute_interest_look_yaw()
+	_is_edge_teetering = false
 
 	if _is_turning_valve:
 		_play_anim("idle", 0.12, 0.5)
@@ -1258,7 +1296,13 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		return
 
 	if not is_on_floor():
-		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE if _carried_prop != null else ChotuProceduralAnimator.ActionPose.NONE, 0.0, turn_look)
+		if _carried_prop != null:
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look, interest_look)
+		elif _air_fall_time > 0.24:
+			var fall_prog := clampf((_air_fall_time - 0.24) / 0.55, 0.0, 1.0)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.AIR_FALL_FLAIL, fall_prog, turn_look, 0.0)
+		else:
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE, 0.0, turn_look, interest_look)
 		if _anim_player == null:
 			return
 		if _current_logical_anim != "jump":
@@ -1295,13 +1339,13 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	if _carried_prop != null:
 		if moving:
 			_play_anim("walk", 0.12, clampf(horiz_speed / HOLD_WALK_SPEED, 0.72, 1.15))
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_WALK, 0.0, turn_look)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_WALK, 0.0, turn_look, interest_look)
 		else:
 			_play_anim("idle", 0.16, 0.85)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look, interest_look)
 		return
 
-	# Expressive Inspect Kneel, Lever Pull, Fear, Flinch, Heavy-Landing, and Rain-Shiver procedural overlays!
+	# Expressive Little Nightmares procedural overlays: Kneel, Lever, Flinch, Heavy Land, Flee, Cover Huddle, Edge Balance, Fear, Rain Shiver!
 	var overlay_pose := ChotuProceduralAnimator.ActionPose.NONE
 	var overlay_prog := 0.0
 	if _action_anim_timer > 0.0 and _action_anim_pose != ChotuProceduralAnimator.ActionPose.NONE:
@@ -1315,14 +1359,20 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		overlay_prog = 1.0 - (_land_heavy_timer / LAND_HEAVY_SEC)
 	elif is_sprinting and _current_tension >= 0.45:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_FLEE
+	elif is_in_crawlspace and not moving:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.COVER_HUDDLE
+		overlay_prog = _current_tension
 	elif is_crouching and _current_tension >= 0.34:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_CREEP
+	elif not moving and not is_crouching and _edge_drop_ray != null and not _edge_drop_ray.is_colliding():
+		overlay_pose = ChotuProceduralAnimator.ActionPose.EDGE_BALANCE
+		_is_edge_teetering = true
 	elif not moving and _current_tension >= 0.40:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_IDLE
 	elif not moving and _idle_rain_timer >= 3.5:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.RAIN_SHIVER
 
-	_proc_anim.set_pose_state(overlay_pose, overlay_prog, turn_look, threat_look)
+	_proc_anim.set_pose_state(overlay_pose, overlay_prog, turn_look, interest_look)
 	if _anim_player == null:
 		return
 
@@ -1404,6 +1454,8 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	_depth_zones.clear()
 	_refresh_depth_zone_state()
 	_last_air_vy = 0.0
+	_air_fall_time = 0.0
+	_is_edge_teetering = false
 	_squash_y = 1.0
 	_squash_vel = 0.0
 	_lean_pitch = 0.0

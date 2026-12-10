@@ -30,6 +30,10 @@ var _state_whisper_lbl: Label
 var _state_whisper_tween: Tween
 var _was_in_crawlspace: bool = false
 var _was_4d_zone: bool = false
+var _in_crawlspace: bool = false
+var _hidden_veil_val: float = 0.0
+var _current_tension: float = 0.0
+var _threat_side_val: float = 0.0
 
 # Minimal bottom-right Diya autosave emblem
 var _autosave_box: HBoxContainer
@@ -37,11 +41,14 @@ var _autosave_diamond: ColorRect
 var _autosave_label: Label
 var _autosave_tween: Tween
 
-# World-projected diegetic interaction glyph
+# World-projected diegetic interaction glyph + brass hold-to-turn progress bar
 var _world_hint_root: Control
+var _single_hint_col: VBoxContainer
 var _single_hint_row: HBoxContainer
 var _single_key_label: Label
 var _single_caption_label: Label
+var _hold_progress_bg: ColorRect
+var _hold_progress_fill: ColorRect
 var _holding_hint_row: HBoxContainer
 var _hint_tween: Tween
 var _hint_active: bool = false
@@ -54,6 +61,11 @@ var _hint_bob_time: float = 0.0
 var _whisper_root: Control
 var _whisper_label: Label
 var _whisper_tween: Tween
+
+# One-time faint cinema controls whisper on Stage 01 entry
+var _controls_whisper_lbl: Label
+var _controls_whisper_tween: Tween
+var _controls_whisper_shown: bool = false
 
 # Fullscreen stark monochrome Death Overlay
 var _death_overlay: Control
@@ -81,10 +93,44 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var real_dt := delta / maxf(Engine.time_scale, 0.08)
 	if _tension_rect and _tension_rect.material is ShaderMaterial:
+		var tmat := _tension_rect.material as ShaderMaterial
 		var flash := clampf(GullyChaosDirector.lightning_timer * 2.5, 0.0, 1.0)
-		(_tension_rect.material as ShaderMaterial).set_shader_parameter("lightning_flash", flash)
+		tmat.set_shader_parameter("lightning_flash", flash)
+
+		# Smooth diegetic shadow-cover veil when tucked inside a crawlspace
+		var target_veil := 1.0 if _in_crawlspace else 0.0
+		_hidden_veil_val = lerpf(_hidden_veil_val, target_veil, clampf(real_dt * 4.6, 0.0, 1.0))
+		tmat.set_shader_parameter("hidden_veil", _hidden_veil_val)
+
+		# Directional screen-edge threat aura pointing toward nearest stalking predator
+		var target_side := _compute_threat_side_target()
+		_threat_side_val = lerpf(_threat_side_val, target_side, clampf(real_dt * 5.2, 0.0, 1.0))
+		tmat.set_shader_parameter("threat_side", _threat_side_val)
 
 	_update_world_hint_projection(real_dt)
+
+func _compute_threat_side_target() -> float:
+	if _current_tension < 0.22:
+		return 0.0
+	var players := get_tree().get_nodes_in_group("player")
+	if players.is_empty() or not (players[0] is Node3D):
+		return 0.0
+	var p_pos := (players[0] as Node3D).global_position
+	var enemies := get_tree().get_nodes_in_group("enemy")
+	var best_d := 16.0
+	var best_dx := 0.0
+	var found := false
+	for e in enemies:
+		if e is Node3D and is_instance_valid(e):
+			var e_pos := (e as Node3D).global_position
+			var d := p_pos.distance_to(e_pos)
+			if d < best_d:
+				best_d = d
+				best_dx = e_pos.x - p_pos.x
+				found = true
+	if not found:
+		return 0.0
+	return clampf(best_dx / 5.5, -1.0, 1.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
@@ -144,6 +190,7 @@ func _build_overlays() -> void:
 	_build_autosave_emblem()
 	_build_world_interaction_hint()
 	_build_story_subtitle()
+	_build_controls_whisper()
 	_build_death_overlay()
 
 	# Auto-mount mobile touch controls if on mobile
@@ -234,13 +281,39 @@ func _build_stage_intro_banner() -> void:
 	_stage_banner.add_theme_font_size_override("font_size", 38)
 	_stage_banner_box.add_child(_stage_banner)
 
+	var rule_row := HBoxContainer.new()
+	rule_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rule_row.add_theme_constant_override("separation", 10)
+	rule_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	rule_row.add_child(_make_brass_diamond(5.0))
+
 	_stage_rule = ColorRect.new()
 	_stage_rule.custom_minimum_size = Vector2(0, 1)
 	_stage_rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_stage_rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_stage_rule.color = Color(0.95, 0.72, 0.32, 0.78)
-	_stage_banner_box.add_child(_stage_rule)
+	rule_row.add_child(_stage_rule)
+
+	rule_row.add_child(_make_brass_diamond(5.0))
+	_stage_banner_box.add_child(rule_row)
 
 	_hud_root.add_child(_stage_banner_box)
+
+func _make_brass_diamond(size_px: float) -> Control:
+	var wrap := Control.new()
+	wrap.custom_minimum_size = Vector2(size_px + 4.0, size_px + 4.0)
+	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sq := ColorRect.new()
+	sq.size = Vector2(size_px, size_px)
+	sq.position = Vector2(2.0, 2.0)
+	sq.pivot_offset = Vector2(size_px * 0.5, size_px * 0.5)
+	sq.rotation_degrees = 45.0
+	sq.color = Color(0.96, 0.74, 0.34, 0.85)
+	sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(sq)
+	return wrap
 
 func _build_autosave_emblem() -> void:
 	_autosave_box = HBoxContainer.new()
@@ -327,7 +400,12 @@ func _build_world_interaction_hint() -> void:
 	_world_hint_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_world_hint_root)
 
-	# Standard single interaction glyph ([E] + borderless warm ivory caption)
+	# Standard single interaction glyph ([E] + borderless warm ivory caption + thin brass hold gauge)
+	_single_hint_col = VBoxContainer.new()
+	_single_hint_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	_single_hint_col.add_theme_constant_override("separation", 5)
+	_single_hint_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	_single_hint_row = HBoxContainer.new()
 	_single_hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_single_hint_row.add_theme_constant_override("separation", 9)
@@ -337,7 +415,25 @@ func _build_world_interaction_hint() -> void:
 	_single_hint_row.add_child(single_badge)
 	_single_caption_label = _make_diegetic_caption("")
 	_single_hint_row.add_child(_single_caption_label)
-	_world_hint_root.add_child(_single_hint_row)
+	_single_hint_col.add_child(_single_hint_row)
+
+	_hold_progress_bg = ColorRect.new()
+	_hold_progress_bg.custom_minimum_size = Vector2(126.0, 3.0)
+	_hold_progress_bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_hold_progress_bg.color = Color(0.06, 0.08, 0.12, 0.72)
+	_hold_progress_bg.visible = false
+	_hold_progress_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hold_progress_fill = ColorRect.new()
+	_hold_progress_fill.anchor_left = 0.0
+	_hold_progress_fill.anchor_top = 0.0
+	_hold_progress_fill.anchor_bottom = 1.0
+	_hold_progress_fill.anchor_right = 0.0
+	_hold_progress_fill.color = Color(1.0, 0.76, 0.30, 0.96)
+	_hold_progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hold_progress_bg.add_child(_hold_progress_fill)
+	_single_hint_col.add_child(_hold_progress_bg)
+
+	_world_hint_root.add_child(_single_hint_col)
 
 	# Holding carryable dual glyph ([F] Throw  ·  [E] Place)
 	_holding_hint_row = HBoxContainer.new()
@@ -384,7 +480,7 @@ func _update_world_hint_projection(real_dt: float) -> void:
 		_hint_screen_pos = _hint_screen_pos.lerp(projected, clampf(real_dt * 14.0, 0.0, 1.0))
 
 	_hint_bob_time += real_dt
-	var active_row: Control = _holding_hint_row if _holding_hint_row.visible else _single_hint_row
+	var active_row: Control = _holding_hint_row if _holding_hint_row.visible else _single_hint_col
 	var row_size := active_row.get_combined_minimum_size()
 	var bob_y := sin(_hint_bob_time * 3.1) * 2.4
 	_world_hint_root.position = Vector2(_hint_screen_pos.x - row_size.x * 0.5, _hint_screen_pos.y - row_size.y - 10.0 + bob_y)
@@ -432,6 +528,35 @@ func _build_story_subtitle() -> void:
 	_whisper_root.add_child(_whisper_label)
 
 	_hud_root.add_child(_whisper_root)
+
+func _build_controls_whisper() -> void:
+	_controls_whisper_lbl = Label.new()
+	_controls_whisper_lbl.name = "FirstStageControlsWhisper"
+	_controls_whisper_lbl.anchor_left = 0.14
+	_controls_whisper_lbl.anchor_right = 0.86
+	_controls_whisper_lbl.anchor_top = 0.935
+	_controls_whisper_lbl.anchor_bottom = 0.975
+	_controls_whisper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_controls_whisper_lbl.text = "[A/D] Move   ·   [C] Crouch   ·   [Shift] Sprint   ·   [E] Interact   ·   [F] Throw   ·   [Esc] Pause"
+	_controls_whisper_lbl.add_theme_color_override("font_color", Color(0.86, 0.88, 0.92, 0.78))
+	_controls_whisper_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
+	_controls_whisper_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	_controls_whisper_lbl.add_theme_font_size_override("font_size", 11)
+	_controls_whisper_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls_whisper_lbl.modulate.a = 0.0
+	_hud_root.add_child(_controls_whisper_lbl)
+
+func _show_first_stage_controls_whisper() -> void:
+	if _controls_whisper_shown or _controls_whisper_lbl == null or PlatformBridge.is_mobile_platform():
+		return
+	_controls_whisper_shown = true
+	if _controls_whisper_tween and _controls_whisper_tween.is_running():
+		_controls_whisper_tween.kill()
+	_controls_whisper_tween = create_tween()
+	_controls_whisper_tween.tween_interval(3.8)
+	_controls_whisper_tween.tween_property(_controls_whisper_lbl, "modulate:a", 0.62, 0.75).set_trans(Tween.TRANS_SINE)
+	_controls_whisper_tween.tween_interval(5.2)
+	_controls_whisper_tween.tween_property(_controls_whisper_lbl, "modulate:a", 0.0, 1.15).set_trans(Tween.TRANS_SINE)
 
 func _build_death_overlay() -> void:
 	_death_overlay = Control.new()
@@ -499,16 +624,19 @@ func show_stage_title(title_text: String, eyebrow_text: String = "ACT I  ·  OLD
 		if _stage_banner_tween and _stage_banner_tween.is_running():
 			_stage_banner_tween.kill()
 		_stage_banner_box.modulate.a = 0.0
+		_stage_banner_box.offset_top = 12.0
 		if _stage_rule:
 			_stage_rule.custom_minimum_size = Vector2(0.0, 1.0)
 		_set_letterbox(0.048, 0.65)
 		_stage_banner_tween = create_tween()
 		_stage_banner_tween.tween_property(_stage_banner_box, "modulate:a", 1.0, 0.65).set_trans(Tween.TRANS_SINE)
+		_stage_banner_tween.parallel().tween_property(_stage_banner_box, "offset_top", 0.0, 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		if _stage_rule:
-			_stage_banner_tween.parallel().tween_property(_stage_rule, "custom_minimum_size:x", 240.0, 0.90).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_stage_banner_tween.parallel().tween_property(_stage_rule, "custom_minimum_size:x", 220.0, 0.90).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_stage_banner_tween.tween_interval(2.45)
 		_stage_banner_tween.tween_property(_stage_banner_box, "modulate:a", 0.0, 1.05).set_trans(Tween.TRANS_SINE)
 		_stage_banner_tween.parallel().tween_callback(func() -> void: _set_letterbox(0.0, 0.95))
+	_show_first_stage_controls_whisper()
 
 func _on_checkpoint_activated(_checkpoint_id: String, _world_pos: Vector3, _stage_id: int) -> void:
 	if _autosave_box == null:
@@ -534,11 +662,13 @@ func _on_story_whisper(text: String, duration: float) -> void:
 	_whisper_tween.tween_property(_whisper_root, "modulate:a", 0.0, 0.95).set_trans(Tween.TRANS_SINE)
 
 func _on_exposure_changed(_exposure: float, in_crawlspace: bool) -> void:
+	_in_crawlspace = in_crawlspace
 	if in_crawlspace and not _was_in_crawlspace:
 		_show_state_whisper("HIDDEN IN SHADOW", Color(0.62, 0.88, 0.78, 0.90), 1.65, 0.78)
 	_was_in_crawlspace = in_crawlspace
 
 func _on_tension_changed(tension: float, _tier: int) -> void:
+	_current_tension = tension
 	if _tension_rect and _tension_rect.material is ShaderMaterial:
 		(_tension_rect.material as ShaderMaterial).set_shader_parameter("tension", tension)
 
@@ -625,16 +755,35 @@ func _on_player_respawned(_pos: Vector3) -> void:
 		_death_shader_tween.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("vignette_amount", v), 0.90, 0.0, 0.85).set_trans(Tween.TRANS_SINE)
 		_death_shader_tween.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("grain_amount", v), 0.72, 0.0, 0.75).set_trans(Tween.TRANS_SINE)
 
+func _extract_hold_progress(raw_label: String) -> Dictionary:
+	var open_idx := raw_label.rfind("(")
+	var pct_idx := raw_label.rfind("%)")
+	if open_idx > 0 and pct_idx > open_idx:
+		var num_str := raw_label.substr(open_idx + 1, pct_idx - open_idx - 1).strip_edges()
+		if num_str.is_valid_int():
+			var pct := clampf(float(num_str.to_int()) / 100.0, 0.0, 1.0)
+			return {
+				"caption": raw_label.substr(0, open_idx).strip_edges(),
+				"progress": pct,
+				"has_progress": true,
+			}
+	return { "caption": raw_label, "progress": 0.0, "has_progress": false }
+
 func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3) -> void:
 	_hint_active = visible_hint
 	if visible_hint:
 		_hint_world_pos = world_pos
 		var is_holding := (label == "HOLDING_DECOY")
 		_holding_hint_row.visible = is_holding
-		_single_hint_row.visible = not is_holding
+		_single_hint_col.visible = not is_holding
 		if not is_holding:
+			var parsed := _extract_hold_progress(label)
 			_single_key_label.text = "E"
-			_single_caption_label.text = label
+			_single_caption_label.text = String(parsed["caption"])
+			var has_prog := bool(parsed["has_progress"])
+			if _hold_progress_bg and _hold_progress_fill:
+				_hold_progress_bg.visible = has_prog
+				_hold_progress_fill.anchor_right = float(parsed["progress"]) if has_prog else 0.0
 		if not _world_hint_root.visible:
 			_hint_has_screen_pos = false
 			_world_hint_root.visible = true
@@ -644,6 +793,8 @@ func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3)
 			_hint_tween = create_tween()
 			_hint_tween.tween_property(_world_hint_root, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
 	else:
+		if _hold_progress_bg:
+			_hold_progress_bg.visible = false
 		if _world_hint_root.visible:
 			if _hint_tween and _hint_tween.is_running():
 				_hint_tween.kill()
