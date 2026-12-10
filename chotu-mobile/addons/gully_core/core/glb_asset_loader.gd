@@ -1,0 +1,231 @@
+class_name GlbAssetLoader
+extends Object
+## Runtime GLB loader, AABB auto-grounder, and AI-GLB unlit-emissive -> lit PBR material converter
+## for Chotu Mobile (Godot 4.7+ Forward Mobile).
+
+static var _scene_cache: Dictionary = {}
+
+static func load_scene(res_path: String) -> PackedScene:
+	if res_path.is_empty():
+		return null
+	if _scene_cache.has(res_path):
+		return _scene_cache[res_path] as PackedScene
+	if not ResourceLoader.exists(res_path):
+		return null
+	var res := ResourceLoader.load(res_path)
+	if res is PackedScene:
+		_scene_cache[res_path] = res
+		return res as PackedScene
+	return null
+
+static func instantiate_glb(res_path: String) -> Node3D:
+	var packed := load_scene(res_path)
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	if inst is Node3D:
+		return inst as Node3D
+	inst.queue_free()
+	return null
+
+static func compute_local_aabb(root: Node3D) -> AABB:
+	return _compute_aabb_recursive(root, Transform3D.IDENTITY)
+
+static func _compute_aabb_recursive(node: Node, parent_xform: Transform3D) -> AABB:
+	var combined := AABB()
+	var has_any := false
+	var cur_xform := parent_xform
+	if node is Node3D and node.get_parent() != null:
+		cur_xform = parent_xform * (node as Node3D).transform
+
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var local_aabb := mi.mesh.get_aabb()
+			var transformed := _transform_aabb(local_aabb, cur_xform)
+			combined = transformed
+			has_any = true
+
+	for child in node.get_children():
+		var child_aabb := _compute_aabb_recursive(child, cur_xform)
+		if child_aabb.size.length_squared() > 0.000001:
+			if has_any:
+				combined = combined.merge(child_aabb)
+			else:
+				combined = child_aabb
+				has_any = true
+	return combined
+
+static func _transform_aabb(aabb: AABB, xform: Transform3D) -> AABB:
+	var p := aabb.position
+	var s := aabb.size
+	var corners: Array[Vector3] = [
+		p,
+		p + Vector3(s.x, 0, 0),
+		p + Vector3(0, s.y, 0),
+		p + Vector3(0, 0, s.z),
+		p + Vector3(s.x, s.y, 0),
+		p + Vector3(s.x, 0, s.z),
+		p + Vector3(0, s.y, s.z),
+		p + s
+	]
+	var min_v := xform * corners[0]
+	var max_v := min_v
+	for i in range(1, corners.size()):
+		var c := xform * corners[i]
+		min_v = Vector3(minf(min_v.x, c.x), minf(min_v.y, c.y), minf(min_v.z, c.z))
+		max_v = Vector3(maxf(max_v.x, c.x), maxf(max_v.y, c.y), maxf(max_v.z, c.z))
+	return AABB(min_v, max_v - min_v)
+
+static func fix_pbr_materials(
+	root: Node,
+	roughness: float = 0.62,
+	metallic: float = 0.0,
+	keep_emissive: bool = false,
+	emissive_energy: float = 1.15,
+	enable_rim: bool = false,
+	tint: Color = Color.WHITE
+) -> void:
+	if root is MeshInstance3D:
+		var mi := root as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mi.mesh != null:
+			var surf_count := mi.mesh.get_surface_count()
+			for s in range(surf_count):
+				var orig := mi.get_active_material(s)
+				if orig is BaseMaterial3D:
+					var mat := (orig as BaseMaterial3D).duplicate() as BaseMaterial3D
+					# Convert AI-GLB unlit emissive-only exports into real lit PBR surfaces
+					if mat.albedo_texture == null and mat.emission_texture != null:
+						mat.albedo_texture = mat.emission_texture
+						mat.albedo_color = tint
+						if keep_emissive:
+							mat.emission_enabled = true
+							mat.emission_energy_multiplier = emissive_energy
+						else:
+							mat.emission_enabled = false
+							mat.emission_texture = null
+							mat.emission = Color.BLACK
+					else:
+						mat.albedo_color = mat.albedo_color * tint
+						if keep_emissive:
+							mat.emission_enabled = true
+							mat.emission_energy_multiplier = emissive_energy
+
+					mat.roughness = roughness
+					mat.metallic = metallic
+					mat.metallic_specular = 0.55
+					mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+					if enable_rim:
+						mat.rim_enabled = true
+						mat.rim = 0.42
+						mat.rim_tint = 0.65
+					mi.set_surface_override_material(s, mat)
+
+	for child in root.get_children():
+		fix_pbr_materials(child, roughness, metallic, keep_emissive, emissive_energy, enable_rim, tint)
+
+## Mounts a GLB uniformly scaled to target_height, centered in X/Z, with bottom grounded at local Y=0.
+static func mount_uniform_grounded(
+	parent: Node3D,
+	res_path: String,
+	target_height: float,
+	yaw_deg: float = 0.0,
+	local_offset: Vector3 = Vector3.ZERO,
+	opts: Dictionary = {}
+) -> Node3D:
+	var inst := instantiate_glb(res_path)
+	if inst == null:
+		return null
+
+	var aabb := _compute_aabb_recursive(inst, Transform3D.IDENTITY)
+	var scale_factor := 1.0
+	if opts.has("target_width") and aabb.size.x > 0.001:
+		scale_factor = float(opts["target_width"]) / aabb.size.x
+	elif opts.has("target_depth") and aabb.size.z > 0.001:
+		scale_factor = float(opts["target_depth"]) / aabb.size.z
+	elif aabb.size.y > 0.001:
+		scale_factor = target_height / aabb.size.y
+
+	var wrapper := Node3D.new()
+	wrapper.name = String(opts.get("name", "GlbModel"))
+	wrapper.position = local_offset
+	wrapper.rotation_degrees = Vector3(
+		float(opts.get("pitch_deg", 0.0)),
+		yaw_deg,
+		float(opts.get("roll_deg", 0.0))
+	)
+
+	var center := aabb.get_center()
+	inst.scale = Vector3.ONE * scale_factor
+	var align_top := bool(opts.get("align_top", false))
+	var y_shift := (-aabb.end.y * scale_factor) if align_top else (-aabb.position.y * scale_factor)
+	inst.position = Vector3(-center.x * scale_factor, y_shift, -center.z * scale_factor)
+
+	wrapper.add_child(inst)
+	fix_pbr_materials(
+		inst,
+		float(opts.get("roughness", 0.62)),
+		float(opts.get("metallic", 0.0)),
+		bool(opts.get("keep_emissive", false)),
+		float(opts.get("emissive_energy", 1.15)),
+		bool(opts.get("enable_rim", false)),
+		opts.get("tint", Color.WHITE) as Color
+	)
+	parent.add_child(wrapper)
+	return wrapper
+
+## Fits a modular GLB cleanly into a target 3D box (useful for walkways, brick walls, and ledges).
+static func mount_box_fitted(
+	parent: Node3D,
+	res_path: String,
+	target_size: Vector3,
+	yaw_deg: float = 0.0,
+	local_offset: Vector3 = Vector3.ZERO,
+	opts: Dictionary = {}
+) -> Node3D:
+	var inst := instantiate_glb(res_path)
+	if inst == null:
+		return null
+
+	var aabb := _compute_aabb_recursive(inst, Transform3D.IDENTITY)
+	var rotated_90 := absf(fmod(absf(yaw_deg), 180.0) - 90.0) < 25.0
+	var fit_x := target_size.z if rotated_90 else target_size.x
+	var fit_z := target_size.x if rotated_90 else target_size.z
+
+	var sx := fit_x / maxf(aabb.size.x, 0.001)
+	var sy := target_size.y / maxf(aabb.size.y, 0.001)
+	var sz := fit_z / maxf(aabb.size.z, 0.001)
+
+	var wrapper := Node3D.new()
+	wrapper.name = String(opts.get("name", "GlbBoxFitted"))
+	wrapper.position = local_offset
+	wrapper.rotation_degrees = Vector3(
+		float(opts.get("pitch_deg", 0.0)),
+		yaw_deg,
+		float(opts.get("roll_deg", 0.0))
+	)
+
+	var center := aabb.get_center()
+	inst.scale = Vector3(sx, sy, sz)
+	var align_top := bool(opts.get("align_top", false))
+	var align_bottom := bool(opts.get("align_bottom", true))
+	var y_shift := -center.y * sy
+	if align_top:
+		y_shift = -aabb.end.y * sy
+	elif align_bottom:
+		y_shift = -aabb.position.y * sy
+	inst.position = Vector3(-center.x * sx, y_shift, -center.z * sz)
+
+	wrapper.add_child(inst)
+	fix_pbr_materials(
+		inst,
+		float(opts.get("roughness", 0.58)),
+		float(opts.get("metallic", 0.0)),
+		bool(opts.get("keep_emissive", false)),
+		float(opts.get("emissive_energy", 1.15)),
+		bool(opts.get("enable_rim", false)),
+		opts.get("tint", Color.WHITE) as Color
+	)
+	parent.add_child(wrapper)
+	return wrapper

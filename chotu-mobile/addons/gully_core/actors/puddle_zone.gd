@@ -2,15 +2,53 @@ class_name PuddleZone
 extends Area3D
 ## Shallow rainwater puddle amplifying footsteps unless Chotu crouch-creeps.
 
+var _splash_vfx: GPUParticles3D
+
 func _ready() -> void:
 	collision_layer = 1 << 4
 	collision_mask = 1 << 1
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	_setup_splash_vfx()
+
+func _setup_splash_vfx() -> void:
+	_splash_vfx = GPUParticles3D.new()
+	_splash_vfx.name = "PuddleEntrySplash"
+	_splash_vfx.amount = 14
+	_splash_vfx.lifetime = 0.4
+	_splash_vfx.one_shot = true
+	_splash_vfx.explosiveness = 0.85
+	_splash_vfx.emitting = false
+
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 1.0, 0.0)
+	pm.spread = 58.0
+	pm.initial_velocity_min = 1.6
+	pm.initial_velocity_max = 3.2
+	pm.gravity = Vector3(0.0, -10.5, 0.0)
+	pm.scale_min = 0.03
+	pm.scale_max = 0.07
+	pm.color = Color(0.76, 0.88, 0.98, 0.78)
+	_splash_vfx.process_material = pm
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.09, 0.09)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(0.78, 0.90, 1.0, 0.75)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = mat
+	_splash_vfx.draw_pass_1 = qm
+	add_child(_splash_vfx)
 
 func _on_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player") and body.has_method("enter_puddle"):
 		body.enter_puddle()
+		if _splash_vfx and (not (body is ChotuController25D) or not (body as ChotuController25D).is_crouching):
+			_splash_vfx.global_position = Vector3(body.global_position.x, global_position.y + 0.04, 0.0)
+			_splash_vfx.restart()
+			_splash_vfx.emitting = true
 
 func _on_body_exited(body: Node3D) -> void:
 	if body.is_in_group("player") and body.has_method("exit_puddle"):

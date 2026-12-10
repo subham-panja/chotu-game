@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://addons/gully_core/ai/dog_stalker.gd" id="1_dog_script"]
 
@@ -9,11 +9,31 @@ size = Vector3(1.8, 1.1, 0.7)
 size = Vector3(2.1, 1.0, 1.1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dog"]
-albedo_color = Color(0.24, 0.18, 0.14, 1)
-roughness = 0.65
+albedo_color = Color(0.22, 0.16, 0.12, 1)
+roughness = 0.72
+rim_enabled = true
+rim = 0.35
 
-[sub_resource type="BoxMesh" id="BoxMesh_dog"]
-size = Vector3(1.8, 0.95, 0.65)
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eyes"]
+albedo_color = Color(1, 0.55, 0.14, 1)
+emission_enabled = true
+emission = Color(1, 0.55, 0.14, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_dog_torso"]
+size = Vector3(1.18, 0.52, 0.48)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dog_head"]
+size = Vector3(0.46, 0.36, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dog_snout"]
+size = Vector3(0.28, 0.18, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dog_leg"]
+size = Vector3(0.16, 0.5, 0.16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dog_eyes"]
+size = Vector3(0.08, 0.07, 0.28)
 
 [node name="DogStalker" type="CharacterBody3D"]
 collision_layer = 4
@@ -29,12 +49,47 @@ shape = SubResource("BoxShape3D_dog_body")
 [node name="GrayboxVisuals" type="Node3D" parent="VisualRoot"]
 
 [node name="TorsoMesh" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0.62, 0)
 material_override = SubResource("StandardMaterial3D_dog")
-mesh = SubResource("BoxMesh_dog")
+mesh = SubResource("BoxMesh_dog_torso")
+
+[node name="HeadMesh" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.64, 0.84, 0)
+material_override = SubResource("StandardMaterial3D_dog")
+mesh = SubResource("BoxMesh_dog_head")
+
+[node name="SnoutMesh" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.96, 0.77, 0)
+material_override = SubResource("StandardMaterial3D_dog")
+mesh = SubResource("BoxMesh_dog_snout")
+
+[node name="EyesMesh" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 0.90, 0)
+material_override = SubResource("StandardMaterial3D_eyes")
+mesh = SubResource("BoxMesh_dog_eyes")
+
+[node name="FrontLegL" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.25, 0.15)
+material_override = SubResource("StandardMaterial3D_dog")
+mesh = SubResource("BoxMesh_dog_leg")
+
+[node name="FrontLegR" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.25, -0.15)
+material_override = SubResource("StandardMaterial3D_dog")
+mesh = SubResource("BoxMesh_dog_leg")
+
+[node name="BackLegL" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.46, 0.25, 0.15)
+material_override = SubResource("StandardMaterial3D_dog")
+mesh = SubResource("BoxMesh_dog_leg")
+
+[node name="BackLegR" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.46, 0.25, -0.15)
+material_override = SubResource("StandardMaterial3D_dog")
+mesh = SubResource("BoxMesh_dog_leg")
 
 [node name="ModelMount" type="Node3D" parent="VisualRoot"]
-metadata/glb_slot = "res://game/assets/models/act1/ai/dog_stalker.glb"
+metadata/glb_slot = "res://assets/enemies/dog_stalker.glb"
 
 [node name="KillZone" type="Area3D" parent="."]
 collision_layer = 4

@@ -1,24 +1,27 @@
 class_name GrayboxStageFactory
 extends Node
-## Programmatic Graybox World Builder for all 10 Act I Stages + Mechanics Gym.
-## Every static prop, obstacle, platform, and landmark creates a `ModelMount` child tagged with
-## `metadata/glb_slot` so future .glb models attach cleanly without altering collision geometry.
+## Programmatic World Builder for all 10 Act I Stages + Mechanics Gym.
+## Supports both real GLB-dressed interactive stages (Stage 01, Stage 02, Gym) and graybox stages (03-10).
+
+const GLB_COBBLE_SLAB := "res://assets/stage01/s01_wet_cobble_gutter_slab_34.glb"
+const GLB_LAKHORI_WALL := "res://assets/stage01/s01_lakhori_brick_wall_34.glb"
+const GLB_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb"
 
 static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.051, 0.086, 0.145)
+	env.background_color = Color(0.036, 0.062, 0.112)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.118, 0.169, 0.259)
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = Color(0.14, 0.20, 0.30)
+	env.ambient_light_energy = 0.78
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = 1.15
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.055, 0.086, 0.141)
-	env.fog_density = 0.014
+	env.fog_light_color = Color(0.055, 0.088, 0.148)
+	env.fog_density = 0.015
 	env.glow_enabled = true
-	env.glow_intensity = 0.65
-	env.glow_bloom = 0.18
+	env.glow_intensity = 0.72
+	env.glow_bloom = 0.22
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -27,17 +30,499 @@ static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
-	moon.light_color = Color(0.29, 0.396, 0.58)
-	moon.light_energy = 0.65
+	moon.light_color = Color(0.36, 0.49, 0.70)
+	moon.light_energy = 0.85
 	moon.shadow_enabled = true
-	moon.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
+	moon.rotation_degrees = Vector3(-40.0, -26.0, 0.0)
 	root.add_child(moon)
 
 	var storm := ThunderstormController.new()
 	storm.name = "ThunderstormController"
 	root.add_child(storm)
 	storm.moonlight_path = storm.get_path_to(moon)
+
+	var rain := MonsoonRainRig.new()
+	rain.name = "MonsoonRainRig"
+	root.add_child(rain)
 	return moon
+
+static func add_warm_lantern(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	color: Color = Color(1.0, 0.68, 0.30),
+	energy: float = 2.2,
+	light_range: float = 9.0,
+	spark_mode: bool = false,
+	show_bulb: bool = true
+) -> FlickeringLight:
+	var holder := Node3D.new()
+	holder.name = node_name
+	holder.position = pos
+
+	var light := FlickeringLight.new()
+	light.name = "LanternLight"
+	light.light_color = color
+	light.base_energy = energy
+	light.light_energy = energy
+	light.omni_range = light_range
+	light.omni_attenuation = 1.35
+	light.spark_mode = spark_mode
+	light.flicker_amplitude = 0.35 if spark_mode else 0.18
+	holder.add_child(light)
+
+	if show_bulb:
+		var bulb := MeshInstance3D.new()
+		bulb.name = "BulbVisual"
+		var sph := SphereMesh.new()
+		sph.radius = 0.11
+		sph.height = 0.22
+		bulb.mesh = sph
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = color
+		bmat.emission_enabled = true
+		bmat.emission = color
+		bmat.emission_energy_multiplier = 3.2
+		bulb.material_override = bmat
+		holder.add_child(bulb)
+
+		var hood := MeshInstance3D.new()
+		hood.name = "LanternHood"
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.05
+		cone.bottom_radius = 0.24
+		cone.height = 0.14
+		hood.mesh = cone
+		hood.position = Vector3(0.0, 0.11, 0.0)
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(0.14, 0.15, 0.17)
+		hmat.roughness = 0.6
+		hmat.metallic = 0.5
+		hood.material_override = hmat
+		holder.add_child(hood)
+
+	parent.add_child(holder)
+	return light
+
+static func add_tiled_cobble_floor(
+	parent: Node3D,
+	node_name: String,
+	start_x: float,
+	end_x: float,
+	top_y: float = 0.0,
+	depth_z: float = 3.4,
+	glb_path: String = GLB_COBBLE_SLAB
+) -> StaticBody3D:
+	var span := maxf(end_x - start_x, 1.0)
+	var center_x := (start_x + end_x) * 0.5
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = 1
+	body.collision_mask = 2
+	body.position = Vector3(center_x, top_y - 1.5, 0.0)
+
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(span, 3.0, depth_z)
+	col.shape = shape
+	body.add_child(col)
+
+	# Dark wet under-slab curb to prevent any gaps beneath the cobble tiles
+	var curb := MeshInstance3D.new()
+	curb.name = "FoundationCurb"
+	var cm := BoxMesh.new()
+	cm.size = Vector3(span, 2.55, depth_z - 0.1)
+	curb.mesh = cm
+	curb.position = Vector3(0.0, -0.22, 0.0)
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(0.09, 0.11, 0.14)
+	cmat.roughness = 0.55
+	curb.material_override = cmat
+	body.add_child(curb)
+
+	if ResourceLoader.exists(glb_path):
+		var tile_w := 3.6
+		var count := maxi(1, int(ceil(span / tile_w)))
+		var actual_w := span / float(count)
+		for i in range(count):
+			var local_x := -span * 0.5 + actual_w * (float(i) + 0.5)
+			var yaw := 0.0 if (i % 2 == 0) else 180.0
+			GlbAssetLoader.mount_box_fitted(
+				body,
+				glb_path,
+				Vector3(actual_w + 0.08, 0.52, depth_z + 0.35),
+				yaw,
+				Vector3(local_x, 1.50, 0.0),
+				{
+					"name": "CobbleTile_%02d" % i,
+					"align_top": true,
+					"roughness": 0.32,
+					"metallic": 0.08,
+					"tint": Color(0.86, 0.90, 0.96),
+				}
+			)
+	else:
+		var fallback := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(span, 3.0, depth_z)
+		fallback.mesh = bm
+		if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
+			var smat := ShaderMaterial.new()
+			smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
+			smat.set_shader_parameter("base_color", Color(0.14, 0.17, 0.22))
+			fallback.material_override = smat
+		body.add_child(fallback)
+
+	parent.add_child(body)
+	return body
+
+static func add_tiled_lakhori_walls(
+	parent: Node3D,
+	start_x: float,
+	end_x: float,
+	base_y: float = 0.0,
+	wall_z: float = -2.45,
+	glb_path: String = GLB_LAKHORI_WALL,
+	tint: Color = Color(0.84, 0.80, 0.78)
+) -> void:
+	var holder := Node3D.new()
+	holder.name = "LakhoriWallBackdrop"
+	parent.add_child(holder)
+
+	var tile_w := 6.4
+	var tile_h := 6.8
+	var x := start_x
+	var idx := 0
+	var has_glb := ResourceLoader.exists(glb_path)
+	while x < end_x:
+		var cx := x + tile_w * 0.5
+		if has_glb:
+			var shade := 0.94 if (idx % 2 == 0) else 0.84
+			GlbAssetLoader.mount_box_fitted(
+				holder,
+				glb_path,
+				Vector3(tile_w + 0.14, tile_h, 1.4),
+				0.0,
+				Vector3(cx, base_y - 0.15, wall_z),
+				{
+					"name": "LakhoriWall_%02d" % idx,
+					"align_bottom": true,
+					"roughness": 0.78,
+					"tint": Color(tint.r * shade, tint.g * shade, tint.b * shade),
+				}
+			)
+			# Upper dark Old Delhi haveli masonry story above the Lakhori bricks
+			var upper := MeshInstance3D.new()
+			upper.name = "UpperMasonry_%02d" % idx
+			var ubm := BoxMesh.new()
+			ubm.size = Vector3(tile_w + 0.08, 6.0, 1.2)
+			upper.mesh = ubm
+			upper.position = Vector3(cx, base_y + tile_h + 2.75, wall_z - 0.35)
+			var umat := StandardMaterial3D.new()
+			umat.albedo_color = Color(0.11, 0.09, 0.11)
+			umat.roughness = 0.88
+			upper.material_override = umat
+			holder.add_child(upper)
+		else:
+			add_decor_box(
+				holder,
+				"LakhoriWall_%02d" % idx,
+				Vector3(cx, base_y + 4.5, wall_z),
+				Vector3(tile_w, 9.5, 0.9),
+				tint
+			)
+		x += tile_w
+		idx += 1
+
+static func add_haveli_beacon_landmark(
+	parent: Node3D,
+	pos: Vector3,
+	target_height: float = 5.4,
+	yaw_deg: float = 0.0
+) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "HaveliBeaconWindow"
+	holder.position = pos
+
+	if ResourceLoader.exists(GLB_HAVELI_BEACON):
+		GlbAssetLoader.mount_uniform_grounded(
+			holder,
+			GLB_HAVELI_BEACON,
+			target_height,
+			yaw_deg,
+			Vector3.ZERO,
+			{
+				"name": "BeaconGlb",
+				"roughness": 0.45,
+				"keep_emissive": true,
+				"emissive_energy": 1.45,
+			}
+		)
+	else:
+		add_decor_box(holder, "BeaconFallback", Vector3(0.0, target_height * 0.5, 0.0), Vector3(3.0, target_height, 1.0), Color(1.0, 0.67, 0.27), "", true)
+
+	var glow := FlickeringLight.new()
+	glow.name = "HaveliBeaconGlow"
+	glow.position = Vector3(0.0, target_height * 0.52, 1.4)
+	glow.light_color = Color(1.0, 0.70, 0.28)
+	glow.base_energy = 5.5
+	glow.flicker_amplitude = 0.4
+	glow.flicker_speed = 2.6
+	glow.omni_range = 24.0
+	holder.add_child(glow)
+
+	parent.add_child(holder)
+	return holder
+
+static func add_glb_prop(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	glb_path: String,
+	target_height: float,
+	yaw_deg: float = 0.0,
+	opts: Dictionary = {}
+) -> Node3D:
+	var root_node: Node3D
+	if opts.has("solid_size"):
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		body.collision_mask = 2
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		var sz := opts["solid_size"] as Vector3
+		shape.size = sz
+		col.shape = shape
+		col.position = opts.get("solid_offset", Vector3(0.0, sz.y * 0.5, 0.0)) as Vector3
+		body.add_child(col)
+		root_node = body
+	else:
+		root_node = Node3D.new()
+
+	root_node.name = node_name
+	root_node.position = pos
+
+	var mount := Node3D.new()
+	mount.name = "ModelMount"
+	mount.set_meta("glb_slot", glb_path)
+	root_node.add_child(mount)
+
+	var model: Node3D = null
+	if ResourceLoader.exists(glb_path):
+		if opts.has("box_size"):
+			model = GlbAssetLoader.mount_box_fitted(mount, glb_path, opts["box_size"] as Vector3, yaw_deg, opts.get("model_offset", Vector3.ZERO) as Vector3, opts)
+		else:
+			model = GlbAssetLoader.mount_uniform_grounded(mount, glb_path, target_height, yaw_deg, opts.get("model_offset", Vector3.ZERO) as Vector3, opts)
+
+	if model == null:
+		var fallback := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = opts.get("box_size", Vector3(target_height, target_height, target_height)) as Vector3
+		fallback.mesh = bm
+		fallback.position = Vector3(0.0, bm.size.y * 0.5, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = opts.get("fallback_color", Color(0.32, 0.28, 0.25)) as Color
+		fallback.material_override = mat
+		root_node.add_child(fallback)
+
+	parent.add_child(root_node)
+	return root_node
+
+static func add_glb_crawlspace(
+	parent: Node3D,
+	node_name: String,
+	center_x: float,
+	floor_y: float,
+	width_x: float,
+	clearance_y: float,
+	roof_h: float,
+	glb_path: String,
+	yaw_deg: float = 0.0,
+	entry_sfx: String = "",
+	opts: Dictionary = {}
+) -> Node3D:
+	# Upper solid obstacle blocking standing capsule (1.0u) while admitting crouch (0.55u)
+	var roof := StaticBody3D.new()
+	roof.name = node_name + "_Roof"
+	roof.collision_layer = 1
+	roof.collision_mask = 2
+	roof.position = Vector3(center_x, floor_y + clearance_y + roof_h * 0.5, 0.0)
+
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(width_x, roof_h, 2.2)
+	col.shape = shape
+	roof.add_child(col)
+	parent.add_child(roof)
+
+	# Visual GLB holder anchored at floor_y or clearance_y
+	var visual := Node3D.new()
+	visual.name = node_name + "_Visual"
+	var ground_at_floor := bool(opts.get("ground_at_floor", false))
+	var visual_y := floor_y if ground_at_floor else (floor_y + clearance_y - 0.04)
+	visual.position = Vector3(center_x, visual_y, float(opts.get("visual_z", 0.0)))
+
+	var mount := Node3D.new()
+	mount.name = "ModelMount"
+	mount.set_meta("glb_slot", glb_path)
+	visual.add_child(mount)
+
+	var mounted: Node3D = null
+	if ResourceLoader.exists(glb_path):
+		if opts.has("box_size"):
+			mounted = GlbAssetLoader.mount_box_fitted(mount, glb_path, opts["box_size"] as Vector3, yaw_deg, Vector3.ZERO, opts)
+		else:
+			var target_h := float(opts.get("target_height", roof_h + (clearance_y if ground_at_floor else 0.1)))
+			mounted = GlbAssetLoader.mount_uniform_grounded(mount, glb_path, target_h, yaw_deg, Vector3.ZERO, opts)
+
+	if mounted == null:
+		var fallback := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(width_x, roof_h, 2.2)
+		fallback.mesh = bm
+		fallback.position = Vector3(0.0, roof_h * 0.5, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = opts.get("fallback_color", Color(0.22, 0.30, 0.32)) as Color
+		fallback.material_override = mat
+		visual.add_child(fallback)
+	parent.add_child(visual)
+
+	var zone := CrawlspaceZone.new()
+	zone.name = node_name + "_Zone"
+	zone.entry_sfx_id = entry_sfx
+	zone.position = Vector3(center_x, floor_y + clearance_y * 0.5, 0.0)
+	var zcol := CollisionShape3D.new()
+	var zbox := BoxShape3D.new()
+	zbox.size = Vector3(width_x, clearance_y, 2.0)
+	zcol.shape = zbox
+	zone.add_child(zcol)
+	parent.add_child(zone)
+	return visual
+
+static func add_glb_push_crate(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	min_x: float,
+	max_x: float,
+	glb_path: String = "res://assets/stage02/s02_raddi_push_crate_34.glb"
+) -> InteractableProp:
+	var crate := InteractableProp.new()
+	crate.name = node_name
+	crate.position = pos
+	crate.min_x_limit = min_x
+	crate.max_x_limit = max_x
+	crate.mass = 12.0
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.12, 1.12, 1.12)
+	col.shape = box
+	crate.add_child(col)
+
+	var mount := Node3D.new()
+	mount.name = "ModelMount"
+	mount.set_meta("glb_slot", glb_path)
+	crate.add_child(mount)
+
+	var mounted: Node3D = null
+	if ResourceLoader.exists(glb_path):
+		mounted = GlbAssetLoader.mount_box_fitted(
+			mount,
+			glb_path,
+			Vector3(1.18, 1.14, 1.18),
+			0.0,
+			Vector3(0.0, -0.56, 0.0),
+			{
+				"name": "CrateGlb",
+				"align_bottom": true,
+				"roughness": 0.72,
+				"enable_rim": true,
+			}
+		)
+
+	if mounted == null:
+		var mesh := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.12, 1.12, 1.12)
+		mesh.mesh = bm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.45, 0.31, 0.19)
+		mesh.material_override = mat
+		crate.add_child(mesh)
+
+	parent.add_child(crate)
+	return crate
+
+static func add_inspectable_clue(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	label: String,
+	whisper_text: String,
+	glb_path: String,
+	target_height: float,
+	yaw_deg: float = 0.0,
+	opts: Dictionary = {}
+) -> InspectableClueProp:
+	var prop := InspectableClueProp.new()
+	prop.name = node_name
+	prop.position = pos
+	prop.interact_label = label
+	prop.inspected_label = String(opts.get("inspected_label", label))
+	prop.story_whisper = whisper_text
+	prop.whisper_duration = float(opts.get("whisper_duration", 4.6))
+	prop.sfx_id = String(opts.get("sfx_id", ""))
+	prop.emits_noise = bool(opts.get("emits_noise", false))
+	prop.noise_intensity = float(opts.get("noise_intensity", 0.45))
+	prop.noise_radius = float(opts.get("noise_radius", 10.0))
+	prop.one_shot = bool(opts.get("one_shot", false))
+	prop.highlight_color = opts.get("highlight_color", Color(1.0, 0.68, 0.28)) as Color
+	prop.highlight_energy = float(opts.get("highlight_energy", 0.9))
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = opts.get("trigger_size", Vector3(2.2, 2.0, 2.4)) as Vector3
+	col.shape = box
+	col.position = opts.get("trigger_offset", Vector3(0.0, 0.7, 0.0)) as Vector3
+	prop.add_child(col)
+
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+		GlbAssetLoader.mount_uniform_grounded(
+			prop,
+			glb_path,
+			target_height,
+			yaw_deg,
+			opts.get("model_offset", Vector3.ZERO) as Vector3,
+			opts
+		)
+
+	parent.add_child(prop)
+	return prop
+
+static func add_camera_zone(
+	parent: Node3D,
+	zone_id: String,
+	pos: Vector3,
+	size: Vector3,
+	offset: Vector3,
+	fov: float = 40.0,
+	pitch: float = -6.0
+) -> CameraZone3D:
+	var cz := CameraZone3D.new()
+	cz.name = zone_id
+	cz.zone_id = zone_id
+	cz.position = pos
+	cz.camera_offset = offset
+	cz.camera_fov = fov
+	cz.camera_pitch = pitch
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	col.shape = box
+	cz.add_child(col)
+	parent.add_child(cz)
+	return cz
 
 static func add_solid_box(
 	parent: Node3D,
@@ -158,22 +643,28 @@ static func add_crawlspace(
 static func add_puddle(parent: Node3D, node_name: String, center_x: float, floor_y: float, width_x: float) -> void:
 	var zone := PuddleZone.new()
 	zone.name = node_name
-	zone.position = Vector3(center_x, floor_y + 0.08, 0.0)
+	zone.position = Vector3(center_x, floor_y + 0.05, 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(width_x, 0.22, 1.8)
+	box.size = Vector3(width_x, 0.24, 1.8)
 	col.shape = box
 	zone.add_child(col)
 
 	var mesh := MeshInstance3D.new()
 	var pm := BoxMesh.new()
-	pm.size = Vector3(width_x, 0.03, 1.5)
+	pm.size = Vector3(width_x, 0.025, 1.65)
 	mesh.mesh = pm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.08, 0.16, 0.26, 0.72)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.06
-	mesh.material_override = mat
+	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
+		var smat := ShaderMaterial.new()
+		smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
+		smat.set_shader_parameter("base_color", Color(0.08, 0.16, 0.27))
+		mesh.material_override = smat
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.08, 0.16, 0.26, 0.72)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness = 0.05
+		mesh.material_override = mat
 	zone.add_child(mesh)
 	parent.add_child(zone)
 
@@ -203,7 +694,7 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 
 	var water := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(size.x, 0.15, size.z)
+	bm.size = Vector3(size.x, 0.18, size.z)
 	water.mesh = bm
 	if ResourceLoader.exists("res://game/assets/vfx/gutter_torrent_water.gdshader"):
 		var smat := ShaderMaterial.new()
@@ -213,35 +704,7 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 	parent.add_child(pit)
 
 static func add_push_crate(parent: Node3D, node_name: String, pos: Vector3, min_x: float, max_x: float) -> InteractableProp:
-	var crate := InteractableProp.new()
-	crate.name = node_name
-	crate.position = pos
-	crate.min_x_limit = min_x
-	crate.max_x_limit = max_x
-	crate.mass = 12.0
-
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.1, 1.1, 1.1)
-	col.shape = box
-	crate.add_child(col)
-
-	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.1, 1.1, 1.1)
-	mesh.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.31, 0.19)
-	mesh.material_override = mat
-	crate.add_child(mesh)
-
-	var mount := Node3D.new()
-	mount.name = "ModelMount"
-	mount.set_meta("glb_slot", "res://game/assets/models/act1/stage2/push_crate.glb")
-	crate.add_child(mount)
-
-	parent.add_child(crate)
-	return crate
+	return add_glb_push_crate(parent, node_name, pos, min_x, max_x)
 
 static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: Vector3, continuous: bool) -> void:
 	var hazard := SteamHazard.new()
@@ -258,11 +721,11 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	sv.name = "SteamVisual"
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.22
-	cyl.bottom_radius = 0.72
+	cyl.bottom_radius = 0.62
 	cyl.height = 2.6
 	sv.mesh = cyl
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.86, 0.91, 0.96, 0.55)
+	smat.albedo_color = Color(0.86, 0.91, 0.96, 0.28)
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sv.material_override = smat
 	hazard.add_child(sv)
@@ -273,19 +736,39 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	valve.position = valve_pos
 	var vcol := CollisionShape3D.new()
 	var vbox := BoxShape3D.new()
-	vbox.size = Vector3(1.5, 1.6, 1.6)
+	vbox.size = Vector3(1.7, 1.8, 1.8)
 	vcol.shape = vbox
 	valve.add_child(vcol)
+
+	var pipe := MeshInstance3D.new()
+	pipe.name = "ValvePipeStem"
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.08
+	pm.bottom_radius = 0.08
+	pm.height = 1.6
+	pipe.mesh = pm
+	pipe.position = Vector3(0.0, -0.5, -0.15)
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.24, 0.26, 0.29)
+	pmat.metallic = 0.65
+	pmat.roughness = 0.45
+	pipe.material_override = pmat
+	valve.add_child(pipe)
 
 	var wheel := MeshInstance3D.new()
 	wheel.name = "WheelVisual"
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.14
-	torus.outer_radius = 0.28
+	torus.inner_radius = 0.16
+	torus.outer_radius = 0.32
 	wheel.mesh = torus
 	wheel.rotation_degrees = Vector3(90, 0, 0)
 	var vmat := StandardMaterial3D.new()
-	vmat.albedo_color = Color(0.76, 0.2, 0.16)
+	vmat.albedo_color = Color(0.84, 0.22, 0.16)
+	vmat.emission_enabled = true
+	vmat.emission = Color(0.65, 0.16, 0.10)
+	vmat.emission_energy_multiplier = 0.45
+	vmat.metallic = 0.4
+	vmat.roughness = 0.35
 	wheel.material_override = vmat
 	valve.add_child(wheel)
 	parent.add_child(valve)
@@ -330,39 +813,26 @@ static func add_exit_portal(parent: Node3D, stage_id: int, pos: Vector3) -> void
 
 	var glow := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.35, 3.2, 1.8)
+	bm.size = Vector3(0.32, 3.2, 1.8)
 	glow.mesh = bm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.68, 0.26, 0.45)
+	mat.albedo_color = Color(1.0, 0.72, 0.30, 0.38)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.62, 0.18)
-	mat.emission_energy_multiplier = 1.6
+	mat.emission = Color(1.0, 0.64, 0.20)
+	mat.emission_energy_multiplier = 2.0
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.material_override = mat
 	portal.add_child(glow)
+
+	var beacon := FlickeringLight.new()
+	beacon.name = "PortalBeaconLight"
+	beacon.position = Vector3(-0.6, 0.6, 0.4)
+	beacon.light_color = Color(1.0, 0.72, 0.32)
+	beacon.base_energy = 3.2
+	beacon.omni_range = 10.0
+	portal.add_child(beacon)
 	parent.add_child(portal)
 
 static func add_backdrop_walls(parent: Node3D, start_x: float, end_x: float, base_y: float, tint: Color) -> void:
-	var x := start_x
-	var idx := 0
-	while x < end_x:
-		add_decor_box(
-			parent,
-			"LakhoriWall_%02d" % idx,
-			Vector3(x + 6.0, base_y + 4.5, -2.6),
-			Vector3(11.6, 10.0, 0.8),
-			tint,
-			"res://game/assets/models/act1/stage1/lakhori_wall_brick.glb"
-		)
-		x += 12.0
-		idx += 1
-	# Distant Golden Haveli Beacon North Star
-	add_decor_box(
-		parent,
-		"HaveliBeaconWindow",
-		Vector3(end_x - 10.0, base_y + 22.0, -38.0),
-		Vector3(3.4, 5.0, 1.2),
-		Color(1.0, 0.67, 0.27),
-		"res://game/assets/models/act1/stage1/haveli_beacon.glb",
-		true
-	)
+	add_tiled_lakhori_walls(parent, start_x, end_x, base_y, -2.55, GLB_LAKHORI_WALL, tint)
+	add_haveli_beacon_landmark(parent, Vector3(end_x - 10.0, base_y + 18.0, -34.0), 6.2, 0.0)

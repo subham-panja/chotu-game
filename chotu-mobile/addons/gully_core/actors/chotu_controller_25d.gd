@@ -2,27 +2,34 @@ class_name ChotuController25D
 extends CharacterBody3D
 ## Hands-Free 2.5D Stealth-Horror Character Controller (GDD v2.0 & Level Design v4.1).
 ## Scale: 1.0u standing height, 0.55u crouched height, Z-track bounded near Z=0.0.
-## Drop-in .glb ready: attach chotu.glb inside $ModelMount and animations bind automatically.
+## Auto-mounts res://assets/characters/chotu_front.glb and binds all 5 skeletal clips:
+## idle, walk, sprint, crouch_walk, jump (with proper loop modes, grounding & smooth facing).
 
 const WALK_SPEED := 3.2
-const CROUCH_SPEED := 1.6
-const SPRINT_SPEED := 5.4
+const CROUCH_SPEED := 1.65
+const SPRINT_SPEED := 5.5
 const GRAB_MOVE_SPEED := 1.65
 const CLIMB_SPEED := 2.4
 
 const GRAVITY := 24.0
-const JUMP_VELOCITY := 8.15 # ~1.35u apex height at gravity 24.0
+const JUMP_VELOCITY := 8.25 # ~1.40u apex height at gravity 24.0
 const JUMP_RELEASE_MULT := 0.55
-const COYOTE_TIME := 0.12
-const JUMP_BUFFER_TIME := 0.14
-const LEDGE_HOIST_DURATION := 0.45
+const COYOTE_TIME := 0.13
+const JUMP_BUFFER_TIME := 0.15
+const LEDGE_HOIST_DURATION := 0.42
 
 const STAND_HEIGHT := 1.0
 const CROUCH_HEIGHT := 0.55
 const CAPSULE_RADIUS := 0.22
 
-@export var z_bound_min: float = -0.6
-@export var z_bound_max: float = 0.6
+const DEFAULT_CHARACTER_GLB := "res://assets/characters/chotu_front.glb"
+
+@export var character_glb_path: String = DEFAULT_CHARACTER_GLB
+@export var model_target_height: float = 1.06
+@export var model_yaw_offset_deg: float = 90.0 # chotu_front.glb faces +Z; +90 deg aligns front to +X
+@export var turn_lerp_speed: float = 13.0
+@export var z_bound_min: float = -0.65
+@export var z_bound_max: float = 0.65
 @export var floor_surface_tag: StringName = &"wet_cobble"
 
 var facing_sign: int = 1
@@ -44,16 +51,21 @@ var _grabbed_prop: InteractableProp = null
 var _nearby_interactables: Array[Node] = []
 var _active_cable: ClimbableCable = null
 var _external_wind_x: float = 0.0
+var _target_visual_yaw: float = 0.0
+var _anim_lookup: Dictionary = {}
+var _current_logical_anim: String = ""
 
 var _collision_shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _visual_root: Node3D
 var _graybox_visuals: Node3D
 var _model_mount: Node3D
+var _mounted_model: Node3D
 var _anim_player: AnimationPlayer
 var _stand_ceiling_ray: RayCast3D
 var _ledge_chest_ray: RayCast3D
 var _ledge_head_ray: RayCast3D
+var _splash_particles: GPUParticles3D
 
 func _ready() -> void:
 	add_to_group("player")
@@ -69,6 +81,9 @@ func _ready() -> void:
 	_model_mount = get_node_or_null("VisualRoot/ModelMount")
 
 	_setup_raycasts()
+	_setup_foot_splash_particles()
+	_setup_readability_rim_light()
+	_auto_mount_character_glb()
 	_refresh_animation_player()
 
 	GullyEventBus.player_died.connect(_on_player_died)
@@ -82,32 +97,139 @@ func _setup_raycasts() -> void:
 
 	_ledge_chest_ray = RayCast3D.new()
 	_ledge_chest_ray.position = Vector3(0.0, 0.68, 0.0)
-	_ledge_chest_ray.target_position = Vector3(0.45, 0.0, 0.0)
+	_ledge_chest_ray.target_position = Vector3(0.48, 0.0, 0.0)
 	_ledge_chest_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_chest_ray)
 
 	_ledge_head_ray = RayCast3D.new()
 	_ledge_head_ray.position = Vector3(0.0, 1.32, 0.0)
-	_ledge_head_ray.target_position = Vector3(0.55, 0.0, 0.0)
+	_ledge_head_ray.target_position = Vector3(0.58, 0.0, 0.0)
 	_ledge_head_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_head_ray)
+
+func _setup_foot_splash_particles() -> void:
+	_splash_particles = GPUParticles3D.new()
+	_splash_particles.name = "FootSplashParticles"
+	_splash_particles.position = Vector3(0.0, 0.06, 0.0)
+	_splash_particles.emitting = false
+	_splash_particles.one_shot = true
+	_splash_particles.explosiveness = 0.88
+	_splash_particles.amount = 14
+	_splash_particles.lifetime = 0.38
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.direction = Vector3(0.0, 1.0, 0.0)
+	pmat.spread = 52.0
+	pmat.initial_velocity_min = 1.2
+	pmat.initial_velocity_max = 2.6
+	pmat.gravity = Vector3(0.0, -9.8, 0.0)
+	pmat.scale_min = 0.03
+	pmat.scale_max = 0.07
+	pmat.color = Color(0.68, 0.80, 0.94, 0.75)
+	_splash_particles.process_material = pmat
+
+	var drop := SphereMesh.new()
+	drop.radius = 0.35
+	drop.height = 0.7
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.72, 0.85, 0.98, 0.75)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.roughness = 0.1
+	drop.material = dmat
+	_splash_particles.draw_pass_1 = drop
+	add_child(_splash_particles)
+
+func _setup_readability_rim_light() -> void:
+	# Subtle cool-moonlight fill so Chotu's saffron raincoat remains legible in deep alley shadow
+	var fill := OmniLight3D.new()
+	fill.name = "ChotuReadabilityLight"
+	fill.position = Vector3(0.0, 0.95, 0.95)
+	fill.light_color = Color(0.62, 0.75, 0.95)
+	fill.light_energy = 0.38
+	fill.omni_range = 2.6
+	fill.omni_attenuation = 1.6
+	fill.shadow_enabled = false
+	add_child(fill)
+
+func _auto_mount_character_glb() -> void:
+	if _model_mount == null:
+		return
+	if _model_mount.get_child_count() > 0:
+		# Model already mounted in scene editor; still ensure PBR fix
+		GlbAssetLoader.fix_pbr_materials(_model_mount, 0.56, 0.0, false, 1.0, true, Color.WHITE)
+		if _graybox_visuals:
+			_graybox_visuals.visible = false
+		return
+	if ResourceLoader.exists(character_glb_path):
+		var mounted := GlbAssetLoader.mount_uniform_grounded(
+			_model_mount,
+			character_glb_path,
+			model_target_height,
+			model_yaw_offset_deg,
+			Vector3.ZERO,
+			{
+				"name": "ChotuRig",
+				"roughness": 0.56,
+				"metallic": 0.0,
+				"keep_emissive": false,
+				"enable_rim": true,
+				"tint": Color(1.0, 0.98, 0.95)
+			}
+		)
+		if mounted != null:
+			_mounted_model = mounted
+			if _graybox_visuals:
+				_graybox_visuals.visible = false
 
 func attach_glb_model(glb_scene: PackedScene) -> void:
 	if _model_mount == null or glb_scene == null:
 		return
 	for child in _model_mount.get_children():
 		child.queue_free()
-	var inst := glb_scene.instantiate()
-	_model_mount.add_child(inst)
+	var inst := glb_scene.instantiate() as Node3D
+	if inst == null:
+		return
+	var aabb := GlbAssetLoader.compute_local_aabb(inst)
+	var scale_factor := model_target_height / maxf(aabb.size.y, 0.001)
+	var center := aabb.get_center()
+	var wrapper := Node3D.new()
+	wrapper.name = "ChotuRig"
+	wrapper.rotation_degrees = Vector3(0.0, model_yaw_offset_deg, 0.0)
+	inst.scale = Vector3.ONE * scale_factor
+	inst.position = Vector3(-center.x * scale_factor, -aabb.position.y * scale_factor, -center.z * scale_factor)
+	wrapper.add_child(inst)
+	GlbAssetLoader.fix_pbr_materials(inst, 0.56, 0.0, false, 1.0, true, Color.WHITE)
+	_model_mount.add_child(wrapper)
+	_mounted_model = wrapper
 	if _graybox_visuals:
 		_graybox_visuals.visible = false
 	_refresh_animation_player()
 
 func _refresh_animation_player() -> void:
+	_anim_lookup.clear()
 	if _model_mount:
 		_anim_player = _find_animation_player(_model_mount)
 	if _anim_player == null:
 		_anim_player = get_node_or_null("AnimationPlayer")
+	if _anim_player == null:
+		return
+
+	# Configure looping & index all clips from chotu_front.glb (idle, walk, sprint, crouch_walk, jump)
+	var loop_clips := ["idle", "walk", "sprint", "run", "crouch_walk", "crawl", "crouch_idle", "push", "pull", "climb"]
+	var raw_list := _anim_player.get_animation_list()
+	for raw_name in raw_list:
+		var lower := String(raw_name).to_lower()
+		_anim_lookup[lower] = String(raw_name)
+		var short_name := lower.get_slice("/", lower.get_slice_count("/") - 1)
+		_anim_lookup[short_name] = String(raw_name)
+		var anim_res := _anim_player.get_animation(raw_name)
+		if anim_res != null:
+			if short_name in loop_clips:
+				anim_res.loop_mode = Animation.LOOP_LINEAR
+			elif short_name == "jump" or short_name == "death" or short_name == "land":
+				anim_res.loop_mode = Animation.LOOP_NONE
+
+	_play_anim("idle", 0.05, 1.0)
 
 func _find_animation_player(root: Node) -> AnimationPlayer:
 	if root is AnimationPlayer:
@@ -117,6 +239,29 @@ func _find_animation_player(root: Node) -> AnimationPlayer:
 		if found:
 			return found
 	return null
+
+func _resolve_anim(clip_key: String) -> String:
+	var k := clip_key.to_lower()
+	if _anim_lookup.has(k):
+		return String(_anim_lookup[k])
+	# Graceful fallbacks for states that map onto our 5 embedded clips
+	match k:
+		"run":
+			if _anim_lookup.has("sprint"):
+				return String(_anim_lookup["sprint"])
+		"crawl", "crouch", "crouch_idle":
+			if _anim_lookup.has("crouch_walk"):
+				return String(_anim_lookup["crouch_walk"])
+		"push_pull", "push", "pull":
+			if _anim_lookup.has("walk"):
+				return String(_anim_lookup["walk"])
+		"fall":
+			if _anim_lookup.has("jump"):
+				return String(_anim_lookup["jump"])
+		"climb", "climb_idle", "ledge_hoist":
+			if _anim_lookup.has("jump"):
+				return String(_anim_lookup["jump"])
+	return ""
 
 func get_facing_sign() -> int:
 	return facing_sign
@@ -152,7 +297,14 @@ func unregister_interactable(node: Node) -> void:
 		_release_grab()
 
 func _physics_process(delta: float) -> void:
-	if is_dead or is_hoisting_ledge:
+	if is_dead:
+		return
+
+	# Smoothly rotate visual root toward facing direction
+	if _visual_root:
+		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_visual_yaw, clampf(turn_lerp_speed * delta, 0.0, 1.0))
+
+	if is_hoisting_ledge:
 		return
 
 	var input_x := Input.get_axis("move_left", "move_right")
@@ -161,10 +313,9 @@ func _physics_process(delta: float) -> void:
 	# Update facing when not locked to a grabbed prop
 	if absf(input_x) > 0.1 and _grabbed_prop == null:
 		facing_sign = 1 if input_x > 0.0 else -1
-		_ledge_chest_ray.target_position.x = 0.45 * facing_sign
-		_ledge_head_ray.target_position.x = 0.55 * facing_sign
-		if _visual_root:
-			_visual_root.rotation.y = 0.0 if facing_sign > 0 else PI
+		_ledge_chest_ray.target_position.x = 0.48 * facing_sign
+		_ledge_head_ray.target_position.x = 0.58 * facing_sign
+		_target_visual_yaw = 0.0 if facing_sign > 0 else PI
 
 	# Climbing state
 	if is_climbing and _active_cable:
@@ -180,7 +331,7 @@ func _physics_process(delta: float) -> void:
 		_apply_crouch_capsule(is_crouching)
 		GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 8.0)
 
-	# Interact / Grab / Valve / Cable
+	# Interact / Grab / Valve / Cable / Clue
 	_handle_interactions()
 
 	# Jump buffering & coyote time
@@ -223,7 +374,8 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer_timer = 0.0
 		GullyAudioManager.play_sfx("sfx_chotu_jump_takeoff", global_position, true, 10.0)
 		GullyEventBus.noise_emitted.emit(global_position, 0.30, 8.0, &"jump")
-		_play_anim("jump")
+		_trigger_splash_burst()
+		_play_anim("jump", 0.08, 1.65, true)
 
 	_was_on_floor = is_on_floor()
 	move_and_slide()
@@ -251,7 +403,7 @@ func _process_climbing(delta: float, input_x: float, input_z: float) -> void:
 	var climb_y := -input_z # W/Up climbs upward
 	velocity = Vector3(input_x * CLIMB_SPEED * 0.65, climb_y * CLIMB_SPEED, 0.0)
 	move_and_slide()
-	_play_anim("climb" if velocity.length() > 0.15 else "climb_idle")
+	_play_anim("climb", 0.12, 1.0 if velocity.length() > 0.15 else 0.0)
 	if Input.is_action_just_pressed("jump") or not Input.is_action_pressed("interact"):
 		is_climbing = false
 		_active_cable = null
@@ -272,6 +424,10 @@ func _handle_interactions() -> void:
 			if nearest is InteractableProp:
 				_grabbed_prop = nearest as InteractableProp
 				_grabbed_prop.begin_grab(self)
+				# Face the crate cleanly
+				var crate_dir := 1 if (_grabbed_prop.global_position.x >= global_position.x) else -1
+				facing_sign = crate_dir
+				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
 			elif nearest is ClimbableCable:
 				is_climbing = true
 				_active_cable = nearest as ClimbableCable
@@ -305,8 +461,8 @@ func _check_ledge_grab(input_x: float) -> void:
 		velocity = Vector3.ZERO
 		GullyAudioManager.play_sfx("sfx_chotu_ledge_grab_hoist", global_position, true, 10.0)
 		GullyEventBus.noise_emitted.emit(global_position, 0.25, 8.0, &"ledge_hoist")
-		_play_anim("ledge_hoist")
-		var target_pos := global_position + Vector3(0.58 * facing_sign, 0.88, 0.0)
+		_play_anim("jump", 0.08, 1.3, true)
+		var target_pos := global_position + Vector3(0.62 * facing_sign, 0.92, 0.0)
 		var tw := create_tween()
 		tw.tween_property(self, "global_position", target_pos, LEDGE_HOIST_DURATION).set_trans(Tween.TRANS_SINE)
 		tw.finished.connect(func() -> void:
@@ -321,6 +477,11 @@ func _apply_crouch_capsule(crouched: bool) -> void:
 	if _graybox_visuals:
 		_graybox_visuals.scale.y = 0.58 if crouched else 1.0
 
+func _trigger_splash_burst() -> void:
+	if _splash_particles:
+		_splash_particles.restart()
+		_splash_particles.emitting = true
+
 func _emit_footstep() -> void:
 	var noise := 0.20
 	var sfx_id := "sfx_chotu_step_wet_cobble_walk"
@@ -328,12 +489,14 @@ func _emit_footstep() -> void:
 		if is_sprinting:
 			sfx_id = "sfx_puddle_splash_step_sprint"
 			noise = 0.95
+			_trigger_splash_burst()
 		elif is_crouching:
 			sfx_id = "sfx_chotu_step_wet_cobble_crouch"
 			noise = 0.08
 		else:
 			sfx_id = "sfx_puddle_splash_step_walk"
 			noise = 0.35
+			_trigger_splash_burst()
 	elif floor_surface_tag == &"mossy_stone":
 		sfx_id = "sfx_chotu_step_mossy_stone"
 		noise = 0.18
@@ -343,6 +506,7 @@ func _emit_footstep() -> void:
 	elif is_sprinting:
 		sfx_id = "sfx_chotu_step_wet_cobble_sprint"
 		noise = 0.85
+		_trigger_splash_burst()
 
 	GullyAudioManager.play_sfx(sfx_id, global_position, true, 12.0)
 	GullyEventBus.noise_emitted.emit(global_position, noise, 6.0 + noise * 12.0, &"footstep")
@@ -350,7 +514,9 @@ func _emit_footstep() -> void:
 func _on_landed() -> void:
 	GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 12.0)
 	GullyEventBus.noise_emitted.emit(global_position, 0.45, 10.0, &"land")
-	_play_anim("land")
+	GullyEventBus.camera_trauma_requested.emit(0.06, global_position)
+	_trigger_splash_burst()
+	_current_logical_anim = ""
 
 func _emit_exposure() -> void:
 	var exp_val := 0.75
@@ -363,32 +529,72 @@ func _emit_exposure() -> void:
 	GullyEventBus.exposure_changed.emit(exp_val, is_in_crawlspace)
 
 func _update_locomotion_anim() -> void:
-	if not is_on_floor():
-		_play_anim("fall" if velocity.y < 0.0 else "jump")
+	if _anim_player == null:
 		return
-	if _grabbed_prop != null:
-		_play_anim("push_pull")
-		return
-	var moving := absf(velocity.x) > 0.2
-	if is_crouching:
-		_play_anim("crawl" if is_in_crawlspace and moving else ("crouch_walk" if moving else "crouch"))
-	elif is_sprinting:
-		_play_anim("run")
-	elif moving:
-		_play_anim("walk")
-	else:
-		_play_anim("idle")
 
-func _play_anim(anim_name: String) -> void:
-	if _anim_player and _anim_player.has_animation(anim_name):
-		if _anim_player.current_animation != anim_name:
-			_anim_player.play(anim_name, 0.12)
+	if not is_on_floor():
+		if _current_logical_anim != "jump":
+			_play_anim("jump", 0.08, 1.55, true)
+		elif velocity.y < -1.5:
+			# Hold graceful falling apex silhouette
+			_anim_player.speed_scale = 0.75
+		return
+
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	var moving := horiz_speed > 0.22
+
+	if _grabbed_prop != null:
+		if moving:
+			_play_anim("walk", 0.14, 0.72)
+		else:
+			_play_anim("idle", 0.16, 0.85)
+		return
+
+	if is_crouching:
+		if moving:
+			var crouch_rate := clampf(horiz_speed / CROUCH_SPEED, 0.72, 1.32)
+			_play_anim("crouch_walk", 0.14, crouch_rate)
+		else:
+			# Keep Chotu physically tucked in crouch pose instead of snapping upright to idle
+			if _current_logical_anim != "crouch_hold":
+				var resolved := _resolve_anim("crouch_walk")
+				if not resolved.is_empty():
+					if _anim_player.current_animation != resolved:
+						_anim_player.play(resolved, 0.14)
+						_anim_player.seek(0.18, true)
+					_anim_player.speed_scale = 0.0
+					_current_logical_anim = "crouch_hold"
+	elif is_sprinting:
+		var sprint_rate := clampf(horiz_speed / SPRINT_SPEED, 0.92, 1.38)
+		_play_anim("sprint", 0.10, sprint_rate)
+	elif moving:
+		var walk_rate := clampf(horiz_speed / WALK_SPEED, 0.75, 1.32)
+		_play_anim("walk", 0.12, walk_rate)
+	else:
+		_play_anim("idle", 0.18, 1.0)
+
+func _play_anim(logical_name: String, blend: float = 0.12, speed_scale: float = 1.0, force_restart: bool = false) -> void:
+	if _anim_player == null:
+		return
+	var resolved := _resolve_anim(logical_name)
+	if resolved.is_empty():
+		return
+	if force_restart or _current_logical_anim != logical_name or _anim_player.current_animation != resolved:
+		_anim_player.play(resolved, blend)
+		if force_restart:
+			_anim_player.seek(0.0, true)
+		_current_logical_anim = logical_name
+	_anim_player.speed_scale = speed_scale
 
 func _on_player_died(_cause: StringName, _pos: Vector3) -> void:
 	is_dead = true
 	_release_grab()
 	velocity = Vector3.ZERO
-	_play_anim("death")
+	if _anim_player:
+		_anim_player.speed_scale = 0.25
+	if _visual_root:
+		var tw := create_tween()
+		tw.tween_property(_visual_root, "rotation_degrees:z", -75.0 * facing_sign, 0.35).set_trans(Tween.TRANS_QUAD)
 
 func reset_after_respawn(spawn_pos: Vector3) -> void:
 	global_position = spawn_pos
@@ -396,6 +602,13 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	is_dead = false
 	is_hoisting_ledge = false
 	is_climbing = false
+	is_crouching = false
+	_crawlspace_count = 0
+	is_in_crawlspace = false
+	_apply_crouch_capsule(false)
 	_active_cable = null
 	_release_grab()
-	_play_anim("idle")
+	if _visual_root:
+		_visual_root.rotation_degrees.z = 0.0
+	_current_logical_anim = ""
+	_play_anim("idle", 0.08, 1.0, true)

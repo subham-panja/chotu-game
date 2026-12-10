@@ -1,7 +1,7 @@
 class_name DogStalker
 extends CharacterBody3D
 ## Feral Indian Street Dog — 6-State FSM (SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING).
-## Drop-in .glb ready: mount dog_stalker.glb in $VisualRoot/ModelMount.
+## Drop-in .glb ready: auto-mounts res://assets/enemies/dog_stalker.glb if present, otherwise uses sculpted silhouette.
 
 enum DogState { SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING }
 
@@ -12,6 +12,7 @@ enum DogState { SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING }
 @export var patrol_min_x: float = 140.0
 @export var patrol_max_x: float = 205.0
 @export var start_sleeping: bool = true
+@export var glb_model_path: String = "res://assets/enemies/dog_stalker.glb"
 
 var state: DogState = DogState.SLEEPING
 var _anchor_pos: Vector3
@@ -19,9 +20,13 @@ var _target_x: float = 0.0
 var _state_timer: float = 0.0
 var _lost_sight_timer: float = 0.0
 var _step_acc: float = 0.0
+var _motion_time: float = 0.0
 var _facing: int = -1
 var _anim_player: AnimationPlayer
 var _visual_root: Node3D
+var _graybox_root: Node3D
+var _eye_light: OmniLight3D
+var _eye_mat: StandardMaterial3D
 var _kill_zone: Area3D
 
 func _ready() -> void:
@@ -33,6 +38,9 @@ func _ready() -> void:
 	collision_mask = 1 << 0  # World
 
 	_visual_root = get_node_or_null("VisualRoot")
+	_graybox_root = get_node_or_null("VisualRoot/GrayboxVisuals")
+	_mount_glb_if_present()
+	_setup_eye_readability()
 	_anim_player = _find_anim(self)
 	_kill_zone = get_node_or_null("KillZone")
 	if _kill_zone:
@@ -40,6 +48,36 @@ func _ready() -> void:
 
 	GullyEventBus.noise_emitted.connect(_on_noise_emitted)
 	GullyEventBus.crow_alarm_triggered.connect(_on_crow_alarm)
+
+func _mount_glb_if_present() -> void:
+	if _visual_root == null or not ResourceLoader.exists(glb_model_path):
+		return
+	var mount := _visual_root.get_node_or_null("ModelMount") as Node3D
+	if mount == null:
+		return
+	var model := GlbAssetLoader.mount_uniform_grounded(mount, glb_model_path, 1.05, 90.0, Vector3.ZERO, {
+		"name": "DogGlbModel",
+		"roughness": 0.64,
+		"enable_rim": true,
+	})
+	if model != null and _graybox_root:
+		_graybox_root.visible = false
+
+func _setup_eye_readability() -> void:
+	if _visual_root == null:
+		return
+	_eye_light = OmniLight3D.new()
+	_eye_light.name = "DogEyeGlow"
+	_eye_light.position = Vector3(0.95, 0.78, 0.0)
+	_eye_light.light_color = Color(1.0, 0.52, 0.14)
+	_eye_light.light_energy = 0.0
+	_eye_light.omni_range = 2.2
+	_visual_root.add_child(_eye_light)
+
+	var eye_mesh := _visual_root.get_node_or_null("GrayboxVisuals/EyesMesh") as MeshInstance3D
+	if eye_mesh and eye_mesh.material_override is StandardMaterial3D:
+		_eye_mat = (eye_mesh.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		eye_mesh.material_override = _eye_mat
 
 func _physics_process(delta: float) -> void:
 	var player := _get_player()
@@ -110,11 +148,47 @@ func _physics_process(delta: float) -> void:
 				velocity.x = 0.0
 
 	move_and_slide()
+	_update_visual_posture(delta)
 	if absf(velocity.x) > 0.35:
 		_step_acc += absf(velocity.x) * delta
 		if _step_acc >= 1.35:
 			_step_acc = 0.0
 			GullyAudioManager.play_sfx("sfx_dog_stalker_paw_steps", global_position, true, 16.0)
+
+func _update_visual_posture(delta: float) -> void:
+	_motion_time += delta
+	var eye_col := Color(0.95, 0.62, 0.16)
+	var eye_energy := 0.0
+	var body_y := 0.0
+	var scale_y := 1.0
+
+	match state:
+		DogState.SLEEPING:
+			scale_y = 0.64 + sin(_motion_time * 1.8) * 0.03
+			eye_energy = 0.0
+		DogState.CURIOUS, DogState.RECOVERING:
+			body_y = absf(sin(_motion_time * 7.0)) * (0.06 if absf(velocity.x) > 0.3 else 0.01)
+			eye_col = Color(1.0, 0.72, 0.20)
+			eye_energy = 0.55
+		DogState.STALKING:
+			scale_y = 0.90
+			body_y = absf(sin(_motion_time * 9.5)) * 0.08
+			eye_col = Color(1.0, 0.45, 0.12)
+			eye_energy = 0.9
+		DogState.ALERTED, DogState.HUNTING:
+			body_y = absf(sin(_motion_time * 15.0)) * (0.14 if state == DogState.HUNTING else 0.04)
+			eye_col = Color(1.0, 0.16, 0.10)
+			eye_energy = 1.6
+
+	if _graybox_root and _graybox_root.visible:
+		_graybox_root.position.y = lerpf(_graybox_root.position.y, body_y, clampf(delta * 14.0, 0.0, 1.0))
+		_graybox_root.scale.y = lerpf(_graybox_root.scale.y, scale_y, clampf(delta * 10.0, 0.0, 1.0))
+	if _eye_light:
+		_eye_light.light_color = eye_col
+		_eye_light.light_energy = lerpf(_eye_light.light_energy, eye_energy, clampf(delta * 10.0, 0.0, 1.0))
+	if _eye_mat:
+		_eye_mat.emission = eye_col
+		_eye_mat.emission_energy_multiplier = eye_energy * 2.2
 
 func _can_see_player(player: Node3D, dist: float) -> bool:
 	if dist > vision_range:

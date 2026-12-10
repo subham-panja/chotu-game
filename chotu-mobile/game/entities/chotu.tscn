@@ -38,4 +38,4 @@ material_override = SubResource("ShaderMaterial_coat")
 mesh = SubResource("CapsuleMesh_body")
 
 [node name="ModelMount" type="Node3D" parent="VisualRoot"]
-metadata/glb_slot = "res://game/assets/models/act1/characters/chotu.glb"
+metadata/glb_slot = "res://assets/characters/chotu_front.glb"
