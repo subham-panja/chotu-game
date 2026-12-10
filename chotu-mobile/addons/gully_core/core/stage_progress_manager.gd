@@ -47,12 +47,12 @@ func load_main_menu() -> void:
 func load_stage(stage_id: int) -> void:
 	get_tree().paused = false
 	if stage_id > 10:
-		get_tree().change_scene_to_file(DEMO_END_SCENE)
+		get_tree().change_scene_to_file.call_deferred(DEMO_END_SCENE)
 		return
 	var info := get_stage_info(clampi(stage_id, 1, 10))
 	current_stage_id = int(info["id"])
 	unlocked_stage_max = maxi(unlocked_stage_max, current_stage_id)
-	get_tree().change_scene_to_file(String(info["scene"]))
+	get_tree().change_scene_to_file.call_deferred(String(info["scene"]))
 
 func _on_stage_completed(stage_id: int) -> void:
 	unlocked_stage_max = clampi(maxi(unlocked_stage_max, stage_id + 1), 1, 10)
