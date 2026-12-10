@@ -11,6 +11,7 @@ var _initial_transform: Transform3D
 var _is_grabbed: bool = false
 var _scrape_particles: GPUParticles3D
 var _scrape_timer: float = 0.0
+var _half_width: float = 0.56
 
 func _ready() -> void:
 	add_to_group("resettable_prop")
@@ -23,13 +24,20 @@ func _ready() -> void:
 	axis_lock_angular_z = true
 	linear_damp = 10.0
 
+	for child in get_children():
+		if child is CollisionShape3D:
+			var cs := child as CollisionShape3D
+			if cs.shape is BoxShape3D:
+				_half_width = (cs.shape as BoxShape3D).size.x * 0.5
+				break
+
 	var detector := Area3D.new()
 	detector.name = "GrabDetector"
 	detector.collision_layer = 1 << 4
 	detector.collision_mask = 1 << 1
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.25, 1.50, 1.85)
+	box.size = Vector3(_half_width * 2.0 + 0.72, 1.32, 1.55)
 	col.shape = box
 	detector.add_child(col)
 	add_child(detector)
@@ -86,6 +94,9 @@ func _physics_process(_delta: float) -> void:
 func get_interact_label() -> String:
 	return interact_label
 
+func get_half_width() -> float:
+	return _half_width
+
 func begin_grab(_player: Node) -> void:
 	_is_grabbed = true
 	sleeping = false
@@ -100,11 +111,33 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 	if not _is_grabbed:
 		return 0.0
 	var prev_x := global_position.x
-	var next_x := clampf(prev_x + speed_x * delta, min_x_limit, max_x_limit)
-	var dx := next_x - prev_x
-	global_position.x = next_x
+	var clamped_target := clampf(prev_x + speed_x * delta, min_x_limit, max_x_limit)
+	var desired_dx := clamped_target - prev_x
+	if absf(desired_dx) < 0.0001:
+		if _scrape_particles:
+			_scrape_particles.emitting = false
+		return 0.0
+
+	# Sweep against world/other solid props (temporarily ignoring player mask bit so Chotu doesn't block own pull)
+	var saved_mask := collision_mask
+	collision_mask = (1 << 0) | (1 << 3)
+	var allowed_dx := desired_dx
+	if test_move(global_transform, Vector3(desired_dx, 0.0, 0.0)):
+		var lo := 0.0
+		var hi := 1.0
+		for _step in range(6):
+			var mid := (lo + hi) * 0.5
+			if test_move(global_transform, Vector3(desired_dx * mid, 0.0, 0.0)):
+				hi = mid
+			else:
+				lo = mid
+		allowed_dx = desired_dx * lo
+	collision_mask = saved_mask
+
+	global_position.x = clampf(prev_x + allowed_dx, min_x_limit, max_x_limit)
+	var dx := global_position.x - prev_x
 	linear_velocity.x = 0.0
-	var moved := absf(dx) > 0.0015
+	var moved := absf(dx) > 0.0012
 	if _scrape_particles:
 		_scrape_particles.emitting = moved
 	if moved:

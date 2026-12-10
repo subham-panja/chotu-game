@@ -19,6 +19,7 @@ func _ready() -> void:
 	collision_layer = 1 << 4
 	collision_mask = 1 << 1
 	body_entered.connect(_on_body_entered)
+	GullyEventBus.noise_emitted.connect(_on_noise_emitted)
 	_spawn_pigeons()
 	_setup_feather_vfx()
 
@@ -34,7 +35,7 @@ func _spawn_pigeons() -> void:
 		bird.position = base_pos
 		var yaw := -35.0 + fmod(float(i) * 37.0, 70.0)
 		var model := GlbAssetLoader.mount_uniform_grounded(
-			bird, glb_model_path, 0.44, yaw, Vector3.ZERO,
+			bird, glb_model_path, 0.58, yaw, Vector3.ZERO,
 			{"name": "PigeonGlb", "roughness": 0.58, "enable_rim": true}
 		)
 		var ap: AnimationPlayer = null
@@ -135,6 +136,12 @@ func _on_body_entered(body: Node3D) -> void:
 	if body is ChotuController25D and (body as ChotuController25D).is_crouching:
 		return
 	_trigger_flush()
+
+func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
+	if _flushed:
+		return
+	if (tag == &"decoy_shatter" or tag == &"decoy_clang" or tag == &"decoy_brick") and global_position.distance_to(world_pos) < 7.5:
+		_trigger_flush()
 
 func _trigger_flush() -> void:
 	if _flushed:

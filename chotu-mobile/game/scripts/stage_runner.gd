@@ -58,7 +58,7 @@ func _ready() -> void:
 
 	var cam := GullyCameraDirector.new()
 	cam.name = "GullyCameraDirector"
-	cam.position = spawn_pos + Vector3(0.8, 1.85, 7.8)
+	cam.position = spawn_pos + Vector3(0.95, 1.52, 8.6)
 	add_child(cam)
 	cam.target_path = cam.get_path_to(chotu)
 
@@ -68,14 +68,14 @@ func _ready() -> void:
 
 	CheckpointManager.set_stage_spawn(stage_id, "CP_%02dA" % stage_id, spawn_pos)
 	if stage_id == 0:
-		hud.show_stage_title("Mechanics Gym — Old Delhi Sandbox")
+		hud.show_stage_title("Mechanics Gym", "ACT I  ·  SANDBOX")
 	else:
 		var info := StageProgressManager.get_stage_info(stage_id)
-		hud.show_stage_title("Stage %02d — %s" % [stage_id, String(info["name"])])
+		hud.show_stage_title(String(info["name"]), "ACT I  ·  STAGE %02d" % stage_id)
 		if stage_id == 1:
 			GullyEventBus.story_whisper_requested.emit("The monsoon broke fast. Follow the golden Haveli lantern down the flooded alley.", 5.0)
 		elif stage_id == 2:
-			GullyEventBus.story_whisper_requested.emit("The auto-rickshaw yard ahead... crouch past tin cans and stay silent near the hound.", 5.2)
+			GullyEventBus.story_whisper_requested.emit("The auto-rickshaw yard ahead... stay low beneath the chassis and throw a decoy to draw the hound away.", 5.4)
 
 func _build_stage_layout(id: int) -> Vector3:
 	match id:
@@ -114,32 +114,33 @@ func _build_gym() -> Vector3:
 
 	GrayboxStageFactory.add_puddle(self, "GymPuddle", 8.0, 0.0, 3.5)
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "GymCrawl", 16.0, 0.0, 4.5, 0.74, 1.45, S01_SHUTTER, 0.0, "sfx_s1_shutter_creak_oneshot",
+		self, "GymCrawl", 16.0, 0.0, 4.3, 0.54, 1.55, S01_SHUTTER, 0.0, "sfx_s1_shutter_creak_oneshot",
 		{
 			"repeat_x": 2,
-			"target_height": 1.62,
+			"target_height": 1.70,
 			"add_support_piers": true,
 			"visual_z": -0.14,
 			"roughness": 0.60,
 		}
 	)
-	GrayboxStageFactory.add_glb_push_crate(self, "GymCrate", Vector3(24.0, 0.56, 0.0), 20.0, 34.0, S02_RADDI)
+	GrayboxStageFactory.add_glb_push_crate(self, "GymCrate", Vector3(24.0, 0.56, 0.0), 20.0, 33.4, S02_RADDI)
 	GrayboxStageFactory.add_glb_prop(
 		self, "GymLedge", Vector3(36.0, 0.0, 0.0), S02_LEDGE, 2.0, 0.0,
 		{"box_size": Vector3(4.0, 2.0, 2.5), "solid_size": Vector3(4.0, 2.0, 2.5), "roughness": 0.75}
 	)
 	GrayboxStageFactory.add_climbable(self, "GymCable", Vector3(42.0, 2.2, 0.0), Vector3(1.0, 4.4, 1.2), "Climb Cable", "catenary_cable.glb")
-	GrayboxStageFactory.add_ground_mist_band(self, "GymMist_01", Vector3(16.0, 0.22, -0.4), Vector2(28.0, 4.6), 0.24)
-	GrayboxStageFactory.add_awning_rain_runoff(self, "GymShutterRunoff", Vector3(16.0, 2.2, 0.6), 4.4)
+	GrayboxStageFactory.add_ground_mist_band(self, "GymMist_01", Vector3(16.0, 0.22, -0.4), Vector2(28.0, 4.6), 0.16)
+	GrayboxStageFactory.add_awning_rain_runoff(self, "GymShutterRunoff", Vector3(16.0, 2.15, 0.6), 4.2)
 	# Wide courtyard zone in the Gym for testing 4-directional W/A/S/D movement & 360 facing
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_GymCourtyard", "Sandbox Yard",
 		Vector3(18.0, 1.2, 0.0), Vector3(26.0, 3.5, 4.0), -1.40, 1.35, 0.0
 	)
-	GrayboxStageFactory.add_carryable_prop(self, "GymKulhad", Vector3(5.5, 0.20, 0.0), "Pick Up Clay Kulhad", "kulhad")
-	GrayboxStageFactory.add_carryable_prop(self, "GymBrick", Vector3(20.5, 0.16, 0.0), "Pick Up Lakhori Brick", "brick")
-	_spawn_ambient_pigeons("GymPigeons", Vector3(11.0, 0.0, -1.45), 3, 0.0, 1.6)
-	_spawn_ambient_cat("GymCat", Vector3(16.0, 2.20, -0.14), 1.6, 1.5)
+	GrayboxStageFactory.add_carryable_prop(self, "GymKulhad", Vector3(5.5, 0.18, 0.0), "Clay Kulhad", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "GymLota", Vector3(11.8, 0.18, -0.35), "Brass Lota", "lota")
+	GrayboxStageFactory.add_carryable_prop(self, "GymBrick", Vector3(20.5, 0.16, 0.0), "Lakhori Brick", "brick")
+	_spawn_ambient_pigeons("GymPigeons", Vector3(11.0, 0.0, -1.55), 3, 0.0, 1.6)
+	_spawn_ambient_cat("GymCat", Vector3(16.0, 2.22, -0.14), 1.5, 1.5)
 	_spawn_ambient_crow("GymCrow", Vector3(37.1, 2.0, -0.75))
 	_spawn_ambient_rats("GymRats", Vector3(19.2, 0.0, -1.25), 4)
 	var dog := DOG_SCENE.instantiate() as DogStalker
@@ -147,7 +148,7 @@ func _build_gym() -> Vector3:
 	dog.patrol_min_x = 40.0
 	dog.patrol_max_x = 52.0
 	add_child(dog)
-	return Vector3(1.0, 0.15, 0.0)
+	return Vector3(1.0, 0.12, 0.0)
 
 func _build_stage_01() -> Vector3:
 	# =========================================================================
@@ -158,27 +159,27 @@ func _build_stage_01() -> Vector3:
 
 	# Left impassable alley storm grate (s01_rusted_storm_grate_34.glb, rotated 90 deg Y to block X)
 	GrayboxStageFactory.add_glb_prop(
-		self, "LeftStormGrate", Vector3(-2.4, 0.0, -0.10), S01_GRATE, 3.8, 90.0,
+		self, "LeftStormGrate", Vector3(-2.4, 0.0, -0.10), S01_GRATE, 4.2, 90.0,
 		{
-			"solid_size": Vector3(1.0, 4.2, 3.4),
+			"solid_size": Vector3(1.0, 4.4, 3.6),
 			"roughness": 0.62,
 			"metallic": 0.35,
 			"enable_rim": true,
 		}
 	)
 
-	# Soft stacked jute sacks tucked flush against alley walls (s01_jute_sacks_34.glb)
+	# Looming jute grain sacks stacked flush against the wet Lakhori brick wall (auto_solid AABB colliders!)
 	GrayboxStageFactory.add_glb_prop(
-		self, "JuteSacks_Spawn", Vector3(-0.45, 0.0, -1.55), S01_SACKS, 1.22, 18.0,
-		{"roughness": 0.86}
+		self, "JuteSacks_Spawn", Vector3(-0.35, 0.0, -1.96), S01_SACKS, 1.56, 14.0,
+		{"roughness": 0.86, "auto_solid": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "JuteSacks_Gutter", Vector3(21.2, 0.0, -1.65), S01_SACKS, 1.18, -32.0,
-		{"roughness": 0.86}
+		self, "JuteSacks_Gutter", Vector3(21.4, 0.0, -2.00), S01_SACKS, 1.48, -24.0,
+		{"roughness": 0.86, "auto_solid": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "JuteSacks_StallFlank", Vector3(48.6, 0.0, -1.60), S01_SACKS, 1.26, 14.0,
-		{"roughness": 0.86}
+		self, "JuteSacks_StallFlank", Vector3(48.8, 0.0, -1.96), S01_SACKS, 1.58, 12.0,
+		{"roughness": 0.86, "auto_solid": true}
 	)
 
 	# WalkFloor_01A (-3.5..14.5) + GutterGap_01 (14.5..16.7) + WalkFloor_01B (16.7..111.5)
@@ -186,14 +187,14 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_kill_pit(self, "GutterGap_01", Vector3(15.6, -0.82, 0.0), Vector3(2.2, 0.85, 3.4), &"gutter_fall")
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_01B", 16.7, 111.5, 0.0, 3.6, S01_COBBLE)
 
-	# Atmospheric Old Delhi wall-mounted sodium lamps & moonlight contrast across Stage 01
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Spawn", Vector3(2.2, 3.65, -2.22), Color(1.0, 0.68, 0.30), 2.5, 11.0)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Gutter", Vector3(15.6, 3.90, -2.22), Color(0.95, 0.72, 0.38), 2.2, 10.5)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Shutter", Vector3(31.2, 3.60, -2.22), Color(1.0, 0.64, 0.26), 2.4, 10.0)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Paan", Vector3(43.2, 4.05, -1.55), Color(1.0, 0.70, 0.28), 2.9, 12.0)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_DrainWait", Vector3(58.5, 3.65, -2.22), Color(0.96, 0.68, 0.32), 2.1, 10.5)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_DrainCold", Vector3(68.0, 3.35, -1.35), Color(0.45, 0.72, 0.96), 1.8, 9.0, false, false)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Steps", Vector3(92.0, 4.25, -2.18), Color(1.0, 0.70, 0.30), 2.8, 12.5)
+	# Atmospheric Old Delhi wall-mounted sodium lamps with wrought-iron brackets
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Spawn", Vector3(2.2, 3.55, -2.08), Color(1.0, 0.68, 0.30), 2.5, 11.0)
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Gutter", Vector3(15.6, 3.85, -2.08), Color(0.95, 0.72, 0.38), 2.2, 10.5)
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Shutter", Vector3(31.2, 3.55, -2.08), Color(1.0, 0.64, 0.26), 2.4, 10.0)
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Paan", Vector3(43.2, 4.35, -1.75), Color(1.0, 0.70, 0.28), 2.9, 12.5)
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_DrainWait", Vector3(58.5, 3.60, -2.08), Color(0.96, 0.68, 0.32), 2.2, 10.5)
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_DrainCold", Vector3(68.0, 3.45, -1.45), Color(0.45, 0.72, 0.96), 1.8, 9.0, false, false)
+	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Steps", Vector3(92.0, 4.25, -2.08), Color(1.0, 0.70, 0.30), 2.8, 12.5)
 
 	# Beat 1.1: Puddle, Checkpoint 01A & Gutter Jump Framing
 	GrayboxStageFactory.add_checkpoint(self, "CP_01A", 1, Vector3(2.0, 0.2, 0.0))
@@ -201,15 +202,15 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_01B", 23.4, 0.0, 2.8)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_GutterLeap", Vector3(15.6, 1.5, 0.0), Vector3(7.0, 4.0, 3.0),
-		Vector3(1.4, 2.1, 8.4), 41.0, -7.5
+		Vector3(1.3, 1.75, 9.2), 38.0, -7.5
 	)
 
-	# Beat 1.2: Fallen Teal Shutter Crawlspace — 2x uniform shutters propped on brick piers over true 0.74u clearance!
+	# Beat 1.2: Fallen Teal Shutter Crawlspace — snug 0.54m clearance blocking 0.64m standing Chotu, admitting 0.38m crouch!
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "FallenShutter_Gate", 32.0, 0.0, 5.2, 0.74, 1.55, S01_SHUTTER, 0.0, "sfx_s1_shutter_creak_oneshot",
+		self, "FallenShutter_Gate", 32.0, 0.0, 4.4, 0.54, 1.65, S01_SHUTTER, 0.0, "sfx_s1_shutter_creak_oneshot",
 		{
 			"repeat_x": 2,
-			"target_height": 1.65,
+			"target_height": 1.74,
 			"add_support_piers": true,
 			"visual_z": -0.14,
 			"roughness": 0.56,
@@ -218,80 +219,87 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_01_ShutterCrawl", Vector3(32.0, 1.2, 0.0), Vector3(7.0, 3.2, 3.0),
-		Vector3(0.8, 1.35, 6.2), 36.0, -4.0
+		self, "CamZone_01_ShutterCrawl", Vector3(32.0, 1.0, 0.0), Vector3(6.8, 3.0, 3.0),
+		Vector3(0.75, 1.12, 6.4), 34.0, -4.5
 	)
 
-	# Interactive Extinguished Clay Diya Lore Clue (s01_extinguished_clay_diya_clue_34.glb)
+	# Wayside stone plinth holding the Extinguished Clay Diya clue (grounded architectural vignette)
+	GrayboxStageFactory.add_solid_box(self, "DiyaShrinePlinth", Vector3(36.4, 0.13, -0.82), Vector3(0.74, 0.26, 0.66), Color(0.26, 0.21, 0.19))
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"StoryClue_ClayDiya",
-		Vector3(36.2, 0.0, -0.55),
-		"Examine Clay Diya",
+		Vector3(36.4, 0.26, -0.82),
+		"Examine Diya",
 		"A clay diya still warm with mustard oil... someone fled deeper into the gully minutes ago.",
 		S01_DIYA,
-		0.30,
-		-28.0,
+		0.40,
+		-24.0,
 		{
 			"inspected_label": "Warm Clay Diya",
 			"highlight_color": Color(1.0, 0.58, 0.20),
 			"highlight_energy": 1.15,
 			"roughness": 0.74,
 			"enable_rim": true,
-			"trigger_size": Vector3(2.2, 1.6, 2.4),
+			"trigger_size": Vector3(2.0, 1.5, 2.2),
 		}
 	)
 
-	# Interactive Shuttered Paan Stall sitting cleanly in front of rear wall (s01_shuttered_paan_stall_34.glb)
+	# Monumental Shuttered Paan Stall flush against rear brick wall with real AABB collision
+	GrayboxStageFactory.add_glb_prop(
+		self, "ShutteredPaanStall_Solid", Vector3(43.2, 0.0, -1.94), S01_PAAN, 4.10, 0.0,
+		{"roughness": 0.66, "auto_solid": true}
+	)
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"ShutteredPaanStall",
-		Vector3(43.2, 0.0, -1.72),
+		Vector3(43.2, 0.0, -1.10),
 		"Check Paan Stall",
 		"Heavy teal shutters padlocked tight against the storm. Not a soul is out tonight.",
-		S01_PAAN,
-		3.65,
+		"",
+		0.6,
 		0.0,
 		{
-			"inspected_label": "Padlocked Paan Stall",
+			"inspected_label": "Padlocked Stall",
 			"sfx_id": "sfx_s1_shutter_creak_oneshot",
 			"emits_noise": true,
 			"noise_intensity": 0.32,
 			"highlight_color": Color(1.0, 0.72, 0.34),
 			"highlight_energy": 0.65,
-			"roughness": 0.66,
-			"trigger_size": Vector3(3.4, 2.2, 3.2),
-			"trigger_offset": Vector3(0.0, 1.0, 1.45),
+			"trigger_size": Vector3(3.2, 2.0, 2.4),
+			"trigger_offset": Vector3(0.0, 0.85, 0.65),
 		}
 	)
 
-	# Grounded Old Delhi wildlife: crows perched on real overhead wire, cat prowling Paan Stall roof, rats beside jute sacks
-	_spawn_ambient_crow("AmbientCrow_SpawnCable", Vector3(8.5, 4.36, -1.85))
-	_spawn_ambient_crow("AmbientCrow_DiyaCable", Vector3(35.5, 4.36, -1.85))
-	_spawn_ambient_rats("AmbientRats_JuteSacks", Vector3(21.8, 0.0, -1.30), 3)
-	_spawn_ambient_cat("AmbientCat_PaanRoof", Vector3(43.2, 3.64, -1.60), 1.05, 1.45)
+	# Grounded Old Delhi wildlife: crows on wall brackets, cat prowling Paan Stall roof, rats tucked by sacks
+	GrayboxStageFactory.add_decor_box(self, "CrowPerchBracket_01", Vector3(8.5, 4.10, -2.28), Vector3(1.1, 0.16, 0.75), Color(0.24, 0.20, 0.18))
+	_spawn_ambient_crow("AmbientCrow_SpawnCable", Vector3(8.5, 4.18, -2.10))
+	GrayboxStageFactory.add_decor_box(self, "CrowPerchBracket_02", Vector3(35.5, 4.10, -2.28), Vector3(1.1, 0.16, 0.75), Color(0.24, 0.20, 0.18))
+	_spawn_ambient_crow("AmbientCrow_DiyaCable", Vector3(35.5, 4.18, -2.10))
+	_spawn_ambient_rats("AmbientRats_JuteSacks", Vector3(22.2, 0.0, -1.35), 3)
+	_spawn_ambient_cat("AmbientCat_PaanRoof", Vector3(43.2, 4.08, -1.78), 1.15, 1.45)
 
 	# Contextual 4-Way Courtyard around the Diya & Shuttered Paan Stall (W/S unlocks full 3D walk & turning!)
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_S01_PaanCourtyard", "Paan Courtyard",
-		Vector3(44.5, 1.2, 0.0), Vector3(18.0, 3.4, 3.8), -1.25, 1.20, 0.0
+		Vector3(44.5, 1.2, 0.0), Vector3(18.0, 3.4, 3.8), -1.15, 1.20, 0.0
 	)
-	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryKulhad", Vector3(7.2, 0.20, 0.0), "Pick Up Clay Kulhad", "kulhad")
-	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryBrick", Vector3(40.8, 0.16, -0.35), "Pick Up Lakhori Brick", "brick")
+	# Purposeful throwable decoys: Kulhad by spawn sacks (practice throw) + Lakhori Brick right before the huge Rat Swarm!
+	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryKulhad", Vector3(5.6, 0.16, -0.30), "Clay Kulhad", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryBrick", Vector3(60.6, 0.14, -0.22), "Lakhori Brick", "brick")
 	GrayboxStageFactory.add_ground_mist_band(self, "S01_Mist_Alley", Vector3(18.0, 0.22, -0.4), Vector2(30.0, 4.6), 0.14)
 	GrayboxStageFactory.add_ground_mist_band(self, "S01_Mist_Drain", Vector3(68.0, 0.25, -0.3), Vector2(28.0, 4.8), 0.16, Color(0.38, 0.56, 0.74, 1.0))
-	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_ShutterRunoff", Vector3(32.0, 2.25, 0.65), 4.8)
-	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_PaanRunoff", Vector3(43.2, 3.55, -0.45), 3.6)
+	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_ShutterRunoff", Vector3(32.0, 2.22, 0.62), 4.2)
+	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_PaanRunoff", Vector3(43.2, 3.96, -0.58), 3.8)
 
-	# Beat 1.3: CP_01B + RatDrainArchway (s01_rat_drain_archway_34.glb) + RatSwarm_01 + 7s Storm-Water Flush
+	# Beat 1.3: CP_01B + Monumental RatDrainArchway flush into wall + Huge RatSwarm_01 + 7s Storm-Water Flush
 	GrayboxStageFactory.add_checkpoint(self, "CP_01B", 1, Vector3(56.0, 0.2, 0.0))
 	GrayboxStageFactory.add_glb_prop(
-		self, "RatDrainArchway", Vector3(68.0, 0.0, -1.92), S01_ARCH, 4.65, 90.0,
+		self, "RatDrainArchway", Vector3(68.0, 0.0, -2.16), S01_ARCH, 5.10, 90.0,
 		{"roughness": 0.74, "tint": Color(0.88, 0.86, 0.88)}
 	)
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_01_RatDrain", Vector3(68.0, 1.8, 0.0), Vector3(14.0, 4.5, 3.0),
-		Vector3(1.1, 2.25, 9.4), 43.0, -8.0
+		self, "CamZone_01_RatDrain", Vector3(68.0, 1.6, 0.0), Vector3(14.0, 4.5, 3.0),
+		Vector3(1.1, 1.85, 9.6), 39.0, -8.0
 	)
 	var rats := RAT_SCENE.instantiate() as RatSwarm
 	rats.name = "RatSwarm_01"
@@ -303,16 +311,8 @@ func _build_stage_01() -> Vector3:
 	add_child(flush)
 	flush.rat_swarm_path = flush.get_path_to(rats)
 
-	# Beat 1.4: MossyStoneSteps (s01_mossy_stone_steps_34.glb rotated -90 deg Y so stairs climb left-to-right!)
-	GrayboxStageFactory.add_solid_box(self, "MossyStep_Col1", Vector3(92.0, 0.15, 0.0), Vector3(1.5, 0.3, 2.8), Color(0.36, 0.31, 0.26))
-	GrayboxStageFactory.add_solid_box(self, "MossyStep_Col2", Vector3(93.5, 0.35, 0.0), Vector3(1.5, 0.7, 2.8), Color(0.36, 0.31, 0.26))
-	GrayboxStageFactory.add_solid_box(self, "MossyStep_Col3", Vector3(95.0, 0.55, 0.0), Vector3(1.5, 1.1, 2.8), Color(0.36, 0.31, 0.26))
-	for step_name in ["MossyStep_Col1", "MossyStep_Col2", "MossyStep_Col3"]:
-		var st := get_node_or_null(step_name)
-		if st:
-			var gm := st.get_node_or_null("GrayboxMesh") as Node3D
-			if gm:
-				gm.visible = false
+	# Beat 1.4: MossyStoneSteps with smooth walkable wedge ramp collider so tiny 0.64m Chotu ascends smoothly!
+	GrayboxStageFactory.add_smooth_step_ramp(self, "MossyStepsRamp", 91.1, 95.8, 0.0, 1.20, 3.0)
 	GrayboxStageFactory.add_glb_prop(
 		self, "MossyStoneSteps_Visual", Vector3(93.5, 0.0, -0.05), S01_STEPS, 1.24, -90.0,
 		{"box_size": Vector3(4.85, 1.24, 3.15), "roughness": 0.68, "enable_rim": true}
@@ -320,15 +320,15 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "ElevatedLanding_01", 95.8, 111.5, 1.2, 3.2, S01_COBBLE)
 
 	# Glowing Golden Haveli Beacon Window (s01_haveli_beacon_window_34.glb) framing the vista!
-	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(104.5, 5.2, -11.5), 4.6, -10.0)
-	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(114.0, 14.5, -28.0), 6.4, 0.0)
+	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(104.5, 5.2, -11.5), 4.8, -10.0)
+	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(114.0, 14.5, -28.0), 6.6, 0.0)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_HaveliVista", Vector3(102.0, 2.4, 0.0), Vector3(14.0, 5.0, 3.5),
-		Vector3(1.8, 2.65, 10.6), 46.0, -3.5
+		Vector3(1.8, 2.35, 10.6), 43.0, -4.0
 	)
 
-	# Grounded pigeons at the base of the stone steps & bandar perched on a real sandstone Haveli chhajja ledge
-	_spawn_ambient_pigeons("AmbientPigeons_Steps", Vector3(88.8, 0.0, -1.35), 4, 0.0, 1.8)
+	# Grounded pigeons at the base of the stone steps & bandar perched on a sandstone Haveli chhajja ledge
+	_spawn_ambient_pigeons("AmbientPigeons_Steps", Vector3(88.8, 0.0, -1.42), 4, 0.0, 1.8)
 	GrayboxStageFactory.add_decor_box(self, "HaveliWallLedge_01", Vector3(100.5, 3.32, -2.25), Vector3(2.6, 0.24, 0.95), Color(0.28, 0.22, 0.20))
 	_spawn_ambient_bandar("AmbientBandar_HaveliWall", Vector3(100.5, 3.44, -2.15))
 	GrayboxStageFactory.add_depth_walk_zone(
@@ -338,7 +338,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_ground_mist_band(self, "S01_Mist_Vista", Vector3(102.0, 1.42, -0.3), Vector2(18.0, 4.4), 0.14, Color(0.68, 0.58, 0.44, 1.0))
 
 	GrayboxStageFactory.add_exit_portal(self, 1, Vector3(109.0, 2.8, 0.0))
-	return Vector3(0.5, 0.15, 0.0)
+	return Vector3(0.5, 0.12, 0.0)
 
 func _build_stage_02() -> Vector3:
 	# =========================================================================
@@ -362,14 +362,14 @@ func _build_stage_02() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Chai", Vector3(198.0, 3.9, -2.10), Color(1.0, 0.66, 0.26), 2.7, 12.0)
 	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Exit", Vector3(222.0, 5.2, -2.05), Color(1.0, 0.72, 0.30), 3.0, 14.0)
 
-	# Beat 2A: DelhiAutoRickshaw_01 Crawlspace — uniform scale jacked on mechanic brick piers with clear 0.76u crawlspace!
+	# Beat 2A: Towering DelhiAutoRickshaw_01 Crawlspace (2.65m tall = 4x Chotu!) with exact AABB collider & 0.55m crawl clearance!
 	var rickshaw_vis := GrayboxStageFactory.add_glb_crawlspace(
-		self, "DelhiAutoRickshaw_01", 118.0, 0.0, 4.2, 0.76, 1.85, S02_RICKSHAW, 90.0, "sfx_s2_rickshaw_frame_creak_oneshot",
+		self, "DelhiAutoRickshaw_01", 118.0, 0.0, 3.9, 0.55, 2.15, S02_RICKSHAW, 90.0, "sfx_s2_rickshaw_frame_creak_oneshot",
 		{
-			"target_height": 2.25,
+			"target_height": 2.65,
 			"ground_at_floor": false,
 			"add_support_piers": true,
-			"visual_y_offset": -0.08,
+			"visual_y_offset": -0.06,
 			"visual_z": -0.10,
 			"roughness": 0.44,
 			"metallic": 0.25,
@@ -378,7 +378,7 @@ func _build_stage_02() -> Vector3:
 	)
 	var headlight := SpotLight3D.new()
 	headlight.name = "RickshawHeadlight"
-	headlight.position = Vector3(1.65, 0.92, 0.0)
+	headlight.position = Vector3(1.90, 1.05, 0.0)
 	headlight.rotation_degrees = Vector3(-12.0, -90.0, 0.0)
 	headlight.light_color = Color(1.0, 0.88, 0.56)
 	headlight.light_energy = 4.2
@@ -389,9 +389,9 @@ func _build_stage_02() -> Vector3:
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"RickshawClue_02",
-		Vector3(115.2, 0.0, -0.35),
-		"Check Auto-Rickshaw",
-		"Engine ticking warm on brick repair blocks. Slip low beneath its chassis if anything hunts you.",
+		Vector3(115.0, 0.0, -0.35),
+		"Check Rickshaw",
+		"Engine ticking warm on brick repair blocks. Slip low beneath its chassis if the hound charges.",
 		"",
 		0.5,
 		0.0,
@@ -408,52 +408,53 @@ func _build_stage_02() -> Vector3:
 	var meter_box := GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"ElectricMeterBox_02",
-		Vector3(127.0, 0.85, -2.28),
+		Vector3(127.0, 0.72, -2.42),
 		"Pull Fuse Lever",
 		"Fuse snapped! The harsh yard floodlight dies — shadows cover your approach.",
 		S02_METER,
-		1.75,
+		2.05,
 		0.0,
 		{
-			"inspected_label": "Restore Yard Power",
+			"inspected_label": "Restore Power",
 			"sfx_id": "sfx_s2_valve_wheel_turn_oneshot",
 			"highlight_color": Color(0.55, 0.82, 1.0),
 			"highlight_energy": 1.2,
 			"roughness": 0.52,
 			"metallic": 0.4,
 			"trigger_size": Vector3(2.4, 2.2, 3.2),
-			"trigger_offset": Vector3(0.0, 0.35, 1.85),
+			"trigger_offset": Vector3(0.0, 0.35, 1.95),
 		}
 	)
 	meter_box.toggle_light_paths.append(meter_box.get_path_to(yard_flood))
-	GrayboxStageFactory.add_warm_lantern(self, "MeterSparkLight", Vector3(127.0, 1.78, -1.78), Color(0.52, 0.84, 1.0), 1.4, 5.2, true, false)
-	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.72, -1.82))
+	GrayboxStageFactory.add_warm_lantern(self, "MeterSparkLight", Vector3(127.0, 1.82, -1.96), Color(0.52, 0.84, 1.0), 1.4, 5.2, true, false)
+	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.78, -1.98))
 
 	# Contextual 4-Way Yard around Meter Box, Tin Cans & Dog Awning (full W/A/S/D maneuvering!)
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_S02_RickshawYard", "Rickshaw Yard",
-		Vector3(142.0, 1.2, 0.0), Vector3(38.0, 3.6, 3.9), -1.35, 1.30, 0.0
+		Vector3(142.0, 1.2, 0.0), Vector3(38.0, 3.6, 3.9), -1.20, 1.30, 0.0
 	)
-	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryKulhad", Vector3(124.2, 0.20, 0.0), "Pick Up Clay Kulhad", "kulhad")
-	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryLota", Vector3(145.6, 0.20, -0.45), "Pick Up Brass Lota", "lota")
-	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardA", Vector3(135.0, 0.22, -0.35), Vector2(36.0, 4.8), 0.26)
-	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardB", Vector3(186.0, 0.22, -0.35), Vector2(38.0, 4.8), 0.24)
-	GrayboxStageFactory.add_awning_rain_runoff(self, "S02_DogAwningRunoff", Vector3(154.0, 3.10, -0.45), 4.2)
+	# Purposeful throwables placed right in cover pockets before the giant Dog Stalker
+	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryKulhad", Vector3(123.6, 0.16, -0.32), "Clay Kulhad", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryLota", Vector3(145.6, 0.16, -0.45), "Brass Lota", "lota")
+	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardA", Vector3(135.0, 0.22, -0.35), Vector2(36.0, 4.8), 0.16)
+	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardB", Vector3(186.0, 0.22, -0.35), Vector2(38.0, 4.8), 0.15)
+	GrayboxStageFactory.add_awning_rain_runoff(self, "S02_DogAwningRunoff", Vector3(154.0, 3.38, -0.58), 4.4)
 
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_02A", 132.0, 0.0, 2.8)
 
-	# Tin Can Noise Trap (s02_tin_can_noise_trap_34.glb)
+	# Tin Can Noise Trap (scaled large relative to tiny 0.66m Chotu!)
 	var cans := TinCanTrap.new()
 	cans.name = "TinCanTrap_02"
 	cans.position = Vector3(138.0, 0.0, 0.0)
 	var ccol := CollisionShape3D.new()
 	var cbox := BoxShape3D.new()
-	cbox.size = Vector3(1.6, 0.55, 1.8)
+	cbox.size = Vector3(1.5, 0.50, 1.7)
 	ccol.shape = cbox
 	ccol.position = Vector3(0.0, 0.25, 0.0)
 	cans.add_child(ccol)
 	GlbAssetLoader.mount_uniform_grounded(
-		cans, S02_CANS, 0.36, 15.0, Vector3.ZERO,
+		cans, S02_CANS, 0.46, 15.0, Vector3.ZERO,
 		{
 			"name": "TinCanVisual",
 			"roughness": 0.35,
@@ -464,21 +465,21 @@ func _build_stage_02() -> Vector3:
 	add_child(cans)
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_02B", 143.0, 0.0, 2.6)
 
-	# Scrap Tire Stacks Yard Dressing cleanly against rear wall (s02_scrap_tire_stack_34.glb)
-	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_01", Vector3(147.8, 0.0, -1.78), S02_TIRES, 1.52, 22.0, {"roughness": 0.82})
-	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_02", Vector3(171.4, 0.0, -1.75), S02_TIRES, 1.42, -40.0, {"roughness": 0.82})
-	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_03", Vector3(186.2, 0.0, -1.72), S02_TIRES, 1.35, 65.0, {"roughness": 0.82})
+	# Looming Scrap Tire Stacks flush against rear brick wall with real AABB collision
+	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_01", Vector3(147.8, 0.0, -2.02), S02_TIRES, 1.82, 22.0, {"roughness": 0.82, "auto_solid": true})
+	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_02", Vector3(171.4, 0.0, -2.00), S02_TIRES, 1.72, -38.0, {"roughness": 0.82, "auto_solid": true})
+	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_03", Vector3(186.2, 0.0, -1.98), S02_TIRES, 1.66, 58.0, {"roughness": 0.82, "auto_solid": true})
 
-	# Beat 2B: Corrugated Dog Awning (s02_corrugated_dog_awning_34.glb) + Ambient Roosting Pigeons + DogStalker_02
+	# Beat 2B: Corrugated Dog Awning flush against wall + Roosting Pigeons + Giant DogStalker_02
 	GrayboxStageFactory.add_glb_prop(
-		self, "DogShelterAwning", Vector3(154.0, 0.0, -1.68), S02_AWNING, 3.25, 0.0,
-		{"roughness": 0.56, "metallic": 0.38}
+		self, "DogShelterAwning", Vector3(154.0, 0.0, -1.96), S02_AWNING, 3.55, 0.0,
+		{"roughness": 0.56, "metallic": 0.38, "auto_solid": true}
 	)
 	var yard_pigeons := PigeonFlock.new()
 	yard_pigeons.name = "YardPigeons_Awning"
-	yard_pigeons.position = Vector3(154.0, 0.0, -1.58)
+	yard_pigeons.position = Vector3(154.0, 0.0, -1.80)
 	yard_pigeons.pigeon_count = 3
-	yard_pigeons.roost_y = 3.22
+	yard_pigeons.roost_y = 3.52
 	yard_pigeons.roost_span_x = 1.6
 	yard_pigeons.ambient_only = true
 	var yp_col := CollisionShape3D.new()
@@ -490,30 +491,31 @@ func _build_stage_02() -> Vector3:
 	add_child(yard_pigeons)
 
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_02_DogYard", Vector3(158.0, 2.0, 0.0), Vector3(26.0, 5.0, 3.5),
-		Vector3(1.8, 2.3, 10.0), 44.0, -8.0
+		self, "CamZone_02_DogYard", Vector3(158.0, 1.8, 0.0), Vector3(26.0, 5.0, 3.5),
+		Vector3(1.8, 1.95, 10.4), 40.0, -8.0
 	)
 	var dog := DOG_SCENE.instantiate() as DogStalker
 	dog.name = "DogStalker_02"
 	dog.position = Vector3(154.0, 0.0, 0.0)
 	dog.patrol_min_x = 128.0
 	dog.patrol_max_x = 205.0
-	dog.patrol_min_z = -1.35
-	dog.patrol_max_z = 1.30
+	dog.patrol_min_z = -1.20
+	dog.patrol_max_z = 1.25
 	add_child(dog)
 
-	# Grounded Old Delhi wildlife: cat on real sandstone yard wall ledge, crow on overhead cable, rats by tires, dog napping by kiosk
+	# Grounded Old Delhi wildlife on sandstone ledges & tucked by tires
 	GrayboxStageFactory.add_decor_box(self, "YardWallLedge_02", Vector3(132.5, 2.78, -2.25), Vector3(5.2, 0.24, 0.95), Color(0.26, 0.21, 0.19))
 	_spawn_ambient_cat("AmbientCat_YardParapet", Vector3(132.5, 2.90, -2.18), 2.1, 1.65)
-	_spawn_ambient_crow("AmbientCrow_YardCable", Vector3(137.2, 4.36, -1.85))
+	GrayboxStageFactory.add_decor_box(self, "CrowPerchBracket_02A", Vector3(137.2, 4.10, -2.28), Vector3(1.1, 0.16, 0.75), Color(0.24, 0.20, 0.18))
+	_spawn_ambient_crow("AmbientCrow_YardCable", Vector3(137.2, 4.18, -2.10))
 	_spawn_ambient_rats("AmbientRats_ScrapTires", Vector3(185.2, 0.0, -1.25), 3)
 	_spawn_ambient_dog("AmbientDog_OutskirtsNap", Vector3(213.6, 0.0, -1.15), 210.0, 217.0, true)
 
-	# Overturned Veg Crate Crawlspace — uniform proportions propped cleanly above 0.72u crawl clearance!
+	# Overturned Veg Crate Crawlspace — exact AABB width + 0.54m snug clearance!
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "OverturnedVegCrate", 165.0, 0.0, 2.5, 0.72, 1.15, S02_VEG_CRATE, 0.0, "",
+		self, "OverturnedVegCrate", 165.0, 0.0, 1.9, 0.54, 1.35, S02_VEG_CRATE, 0.0, "",
 		{
-			"target_height": 1.48,
+			"target_height": 1.62,
 			"ground_at_floor": false,
 			"add_support_piers": true,
 			"visual_z": -0.10,
@@ -522,14 +524,14 @@ func _build_stage_02() -> Vector3:
 		}
 	)
 
-	# Tilted Scrapped Rickshaw Shell Crawlspace — uniform scale on brick blocks + CP_02B
+	# Tilted Scrapped Rickshaw Shell Crawlspace — exact AABB width + 0.55m clearance + CP_02B
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "ScrappedRickshaw_02", 178.0, 0.0, 4.0, 0.75, 1.65, S02_SHELL, 90.0, "sfx_s2_rickshaw_frame_creak_oneshot",
+		self, "ScrappedRickshaw_02", 178.0, 0.0, 3.6, 0.55, 1.95, S02_SHELL, 90.0, "sfx_s2_rickshaw_frame_creak_oneshot",
 		{
-			"target_height": 2.15,
+			"target_height": 2.45,
 			"ground_at_floor": false,
 			"add_support_piers": true,
-			"visual_y_offset": -0.06,
+			"visual_y_offset": -0.05,
 			"visual_z": -0.10,
 			"roughness": 0.56,
 			"metallic": 0.3,
@@ -538,11 +540,11 @@ func _build_stage_02() -> Vector3:
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_02B", 2, Vector3(178.0, 0.2, 0.0))
 
-	# Beat 2C: Wooden Chai Bench (open-legged grounded uniform prop) + Raddi Push Crate (uniform)
+	# Beat 2C: Wooden Chai Bench (open-legged grounded uniform prop, 0.54m clearance) + Raddi Push Crate
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "WoodenChaiBench", 194.0, 0.0, 3.2, 0.74, 0.52, S02_BENCH, 0.0, "",
+		self, "WoodenChaiBench", 194.0, 0.0, 2.8, 0.54, 0.85, S02_BENCH, 0.0, "",
 		{
-			"target_height": 1.24,
+			"target_height": 1.44,
 			"ground_at_floor": true,
 			"visual_z": -0.06,
 			"roughness": 0.76,
@@ -550,8 +552,8 @@ func _build_stage_02() -> Vector3:
 		}
 	)
 	GrayboxStageFactory.add_glb_push_crate(self, "RaddiCrate_02", Vector3(204.0, 0.56, 0.0), 197.0, 217.5, S02_RADDI)
-	GrayboxStageFactory.add_steam_and_valve(self, Vector3(212.0, 1.3, 0.0), Vector3(209.5, 1.65, -0.5), true)
-	GrayboxStageFactory.add_glb_prop(self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -1.85), S01_PAAN, 3.6, 0.0, {"roughness": 0.68})
+	GrayboxStageFactory.add_steam_and_valve(self, Vector3(212.0, 1.3, 0.0), Vector3(209.5, 1.45, -0.5), true)
+	GrayboxStageFactory.add_glb_prop(self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -2.02), S01_PAAN, 4.0, 0.0, {"roughness": 0.68, "auto_solid": true})
 
 	# Retaining Wall Ledge Ascent (s02_retaining_wall_ledge_34.glb) -> Exit Portal
 	GrayboxStageFactory.add_glb_prop(
@@ -572,13 +574,13 @@ func _build_stage_02() -> Vector3:
 			"enable_rim": true,
 		}
 	)
-	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(234.0, 13.0, -24.0), 6.0, 0.0)
+	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(234.0, 13.0, -24.0), 6.2, 0.0)
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_02_ExitClimb", Vector3(221.0, 2.5, 0.0), Vector3(18.0, 6.0, 3.5),
-		Vector3(1.2, 2.8, 10.2), 44.0, -5.0
+		self, "CamZone_02_ExitClimb", Vector3(221.0, 2.4, 0.0), Vector3(18.0, 6.0, 3.5),
+		Vector3(1.2, 2.45, 10.4), 41.0, -5.0
 	)
 	GrayboxStageFactory.add_exit_portal(self, 2, Vector3(229.0, 4.2, 0.0))
-	return Vector3(111.0, 0.15, 0.0)
+	return Vector3(111.0, 0.12, 0.0)
 
 
 func _build_stage_03() -> Vector3:
@@ -587,23 +589,23 @@ func _build_stage_03() -> Vector3:
 	GrayboxStageFactory.add_solid_box(self, "ChaiCounterDeck", Vector3(290.0, 1.4, 0.0), Vector3(124.0, 3.0, 3.2), Color(0.24, 0.18, 0.14), "chai_counter.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_03A", 3, Vector3(234.0, 3.1, 0.0))
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false)
-	GrayboxStageFactory.add_crawlspace(self, "CrackedKulhadAlcove", 268.0, 2.9, 3.6, 0.72, 1.5, Color(0.61, 0.33, 0.21), "s03_cracked_giant_kulhad_alcove.glb")
-	GrayboxStageFactory.add_crawlspace(self, "StackedSteelTumblers", 286.0, 2.9, 3.4, 0.74, 1.7, Color(0.52, 0.56, 0.60), "s03_stacked_steel_tumblers.glb")
+	GrayboxStageFactory.add_crawlspace(self, "CrackedKulhadAlcove", 268.0, 2.9, 3.6, 0.54, 1.65, Color(0.61, 0.33, 0.21), "s03_cracked_giant_kulhad_alcove.glb")
+	GrayboxStageFactory.add_crawlspace(self, "StackedSteelTumblers", 286.0, 2.9, 3.4, 0.55, 1.85, Color(0.52, 0.56, 0.60), "s03_stacked_steel_tumblers.glb")
 	GrayboxStageFactory.add_checkpoint(self, "CP_03B", 3, Vector3(292.0, 3.1, 0.0))
 	var giant := GIANT_SCENE.instantiate() as GiantBrain
 	giant.name = "ChaiStallGiant"
 	giant.glb_model_path = ENEMY_CHAI_GIANT
-	giant.giant_height = 7.8
+	giant.giant_height = 9.0
 	giant.position = Vector3(296.0, 1.0, -5.5)
 	giant.sweep_span_x = 18.0
 	add_child(giant)
 	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_01", Vector3(246.0, 6.2, -2.1), Color(1.0, 0.66, 0.24), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_02", Vector3(296.0, 6.5, -2.1), Color(1.0, 0.62, 0.22), 3.0, 14.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S03_SteamMist", Vector3(290.0, 3.15, -0.3), Vector2(54.0, 4.6), 0.30, Color(0.76, 0.68, 0.56, 1.0))
+	GrayboxStageFactory.add_ground_mist_band(self, "S03_SteamMist", Vector3(290.0, 3.15, -0.3), Vector2(54.0, 4.6), 0.16, Color(0.76, 0.68, 0.56, 1.0))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaA", "Chai Counter Plaza", Vector3(248.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaB", "Kettle Deck", Vector3(316.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryKulhad", Vector3(243.5, 3.15, 0.0), "Pick Up Chai Kulhad", "kulhad")
-	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryLota", Vector3(306.0, 3.15, -0.35), "Pick Up Steel Lota", "lota")
+	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryKulhad", Vector3(243.5, 3.08, 0.0), "Chai Kulhad", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryLota", Vector3(282.5, 3.08, -0.30), "Steel Lota", "lota")
 	_spawn_ambient_pigeons("S03_BazaarPigeons", Vector3(242.0, 2.90, -1.25), 4, 0.0, 1.8)
 	_spawn_ambient_rats("S03_CounterRats", Vector3(276.0, 2.90, -1.15), 3)
 	GrayboxStageFactory.add_decor_box(self, "S03_CatShelf", Vector3(322.0, 5.28, -2.20), Vector3(6.8, 0.22, 0.90), Color(0.28, 0.19, 0.14))
@@ -637,7 +639,7 @@ func _build_stage_04() -> Vector3:
 
 	GrayboxStageFactory.add_solid_box(self, "SpiceLaneMain", Vector3(441.5, 1.4, 0.0), Vector3(57.0, 3.0, 3.2), Color(0.24, 0.19, 0.16), "s04_halwai_marble_slab.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(416.0, 3.1, 0.0))
-	GrayboxStageFactory.add_crawlspace(self, "GlassCandyJarsCover", 430.0, 2.9, 3.6, 0.72, 1.5, Color(0.45, 0.56, 0.52), "s04_glass_candy_jars.glb")
+	GrayboxStageFactory.add_crawlspace(self, "GlassCandyJarsCover", 430.0, 2.9, 3.6, 0.54, 1.65, Color(0.45, 0.56, 0.52), "s04_glass_candy_jars.glb")
 	GrayboxStageFactory.add_decor_box(self, "S04_SpiceCatShelf", Vector3(436.0, 5.08, -0.10), Vector3(17.2, 0.24, 1.15), Color(0.30, 0.20, 0.14))
 	var cat := AlleyCat.new()
 	cat.name = "AlleyCat_04"
@@ -647,7 +649,7 @@ func _build_stage_04() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_02", Vector3(440.0, 6.2, -2.1), Color(1.0, 0.64, 0.24), 2.8, 13.0)
 	GrayboxStageFactory.add_ground_mist_band(self, "S04_SpiceMist", Vector3(440.0, 3.15, -0.3), Vector2(44.0, 4.6), 0.15, Color(0.74, 0.56, 0.36, 1.0))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S04_SpiceYard", "Halwai Courtyard", Vector3(438.0, 4.1, 0.0), Vector3(38.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(422.0, 3.15, 0.0), "Pick Up Spice Jar", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(422.0, 3.08, 0.0), "Spice Jar", "kulhad")
 	GrayboxStageFactory.add_decor_box(self, "S04_SignBeam", Vector3(372.0, 5.88, -2.15), Vector3(1.8, 0.22, 0.95), Color(0.28, 0.19, 0.14))
 	_spawn_ambient_crow("S04_SpiceCrow", Vector3(372.0, 5.99, -2.05))
 	_spawn_ambient_pigeons("S04_SpicePigeons", Vector3(420.0, 2.90, -1.20), 4, 0.0, 1.6)
@@ -662,7 +664,7 @@ func _build_stage_05() -> Vector3:
 	GrayboxStageFactory.add_backdrop_walls(self, 464.0, 594.0, 0.0, Color(0.28, 0.18, 0.22))
 	GrayboxStageFactory.add_solid_box(self, "TailorGullyFloor", Vector3(530.0, -1.5, 0.0), Vector3(124.0, 3.0, 3.4), Color(0.14, 0.17, 0.22), "wet_cob.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_05A", 5, Vector3(474.0, 0.2, 0.0))
-	GrayboxStageFactory.add_crawlspace(self, "HangingSariCover_01", 494.0, 0.0, 4.8, 0.74, 2.2, Color(0.44, 0.15, 0.18), "s05_hanging_sari_curtains.glb")
+	GrayboxStageFactory.add_crawlspace(self, "HangingSariCover_01", 494.0, 0.0, 4.8, 0.54, 2.35, Color(0.44, 0.15, 0.18), "s05_hanging_sari_curtains.glb")
 
 	# Roosting PigeonFlock acoustic alarm beam (mounts rigged pigeon_flock_front.glb cleanly on top of RafterBeam!)
 	var pigeons := PigeonFlock.new()
@@ -689,10 +691,11 @@ func _build_stage_05() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_02", Vector3(554.0, 4.2, -2.1), Color(1.0, 0.68, 0.28), 2.8, 13.0)
 	GrayboxStageFactory.add_ground_mist_band(self, "S05_ClothMist", Vector3(536.0, 0.22, -0.3), Vector2(56.0, 4.6), 0.15)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S05_TailorYard", "Tailor's Courtyard", Vector3(550.0, 1.2, 0.0), Vector3(42.0, 3.4, 3.8), -1.25, 1.20, 0.0)
+	GrayboxStageFactory.add_carryable_prop(self, "S05_CarryLota", Vector3(531.5, 0.16, -0.30), "Brass Lota", "lota")
 	GrayboxStageFactory.add_decor_box(self, "S05_TailorShelf", Vector3(506.0, 3.33, -2.20), Vector3(6.8, 0.24, 0.95), Color(0.26, 0.20, 0.22))
 	_spawn_ambient_cat("S05_TailorCat", Vector3(506.0, 3.45, -2.12), 2.6, 1.7)
 	_spawn_ambient_rats("S05_GullyRats", Vector3(534.0, 0.0, -1.15), 4)
-	GrayboxStageFactory.add_crawlspace(self, "IronPressingTable", 558.0, 0.0, 4.0, 0.74, 1.0, Color(0.32, 0.24, 0.18), "s05_iron_pressing_table.glb")
+	GrayboxStageFactory.add_crawlspace(self, "IronPressingTable", 558.0, 0.0, 4.0, 0.54, 1.15, Color(0.32, 0.24, 0.18), "s05_iron_pressing_table.glb")
 	GrayboxStageFactory.add_solid_box(self, "ClothBoltSteps", Vector3(578.0, 0.65, 0.0), Vector3(4.5, 1.3, 2.4), Color(0.38, 0.18, 0.22), "s05_stacked_cloth_bolts.glb")
 	GrayboxStageFactory.add_exit_portal(self, 5, Vector3(588.0, 1.6, 0.0))
 	return Vector3(472.0, 0.2, 0.0)
@@ -721,7 +724,7 @@ func _build_stage_06() -> Vector3:
 	_spawn_ambient_crow("S06_BalconyCrow", Vector3(692.0, 5.76, -1.95))
 	_spawn_ambient_pigeons("S06_RoofPigeons", Vector3(626.0, 3.60, -0.95), 4, 0.0, 1.8)
 	_spawn_ambient_bandar("S06_BalconyBandar", Vector3(698.0, 3.60, -1.05))
-	GrayboxStageFactory.add_crawlspace(self, "RainwaterTroughCover", 678.0, 3.6, 3.6, 0.72, 1.1, Color(0.32, 0.36, 0.40), "s06_rainwater_trough_cover.glb")
+	GrayboxStageFactory.add_crawlspace(self, "RainwaterTroughCover", 678.0, 3.6, 3.6, 0.54, 1.25, Color(0.32, 0.36, 0.40), "s06_rainwater_trough_cover.glb")
 	GrayboxStageFactory.add_exit_portal(self, 6, Vector3(706.0, 5.0, 0.0))
 	return Vector3(592.0, 0.2, 0.0)
 
@@ -743,8 +746,8 @@ func _build_stage_07() -> Vector3:
 	wind.add_child(wcol)
 	add_child(wind)
 
-	GrayboxStageFactory.add_crawlspace(self, "BlackSintexWaterTank", 734.0, 3.8, 4.2, 0.76, 2.6, Color(0.11, 0.13, 0.16), "s07_black_sintex_water_tank.glb")
-	GrayboxStageFactory.add_crawlspace(self, "BrickChimneyShelter", 760.0, 3.8, 3.4, 0.76, 2.2, Color(0.38, 0.22, 0.18), "s07_brick_chimney_stack.glb")
+	GrayboxStageFactory.add_crawlspace(self, "BlackSintexWaterTank", 734.0, 3.8, 4.2, 0.56, 2.6, Color(0.11, 0.13, 0.16), "s07_black_sintex_water_tank.glb")
+	GrayboxStageFactory.add_crawlspace(self, "BrickChimneyShelter", 760.0, 3.8, 3.4, 0.56, 2.2, Color(0.38, 0.22, 0.18), "s07_brick_chimney_stack.glb")
 	GrayboxStageFactory.add_climbable(self, "ClotheslineSpan", Vector3(780.0, 4.6, 0.0), Vector3(9.0, 1.2, 1.2), "Cross Clothesline", "s07_swaying_clothesline_span.glb")
 	GrayboxStageFactory.add_checkpoint(self, "CP_07B", 7, Vector3(788.0, 4.0, 0.0))
 
@@ -752,12 +755,12 @@ func _build_stage_07() -> Vector3:
 	bandar.name = "RooftopBandar_07"
 	bandar.position = Vector3(804.0, 3.8, 0.0)
 	add_child(bandar)
-	_spawn_ambient_bandar("AmbientBandar_TankWatch", Vector3(734.2, 7.16, -0.35))
+	_spawn_ambient_bandar("AmbientBandar_TankWatch", Vector3(734.2, 6.96, -0.35))
 	_spawn_ambient_cat("AmbientCat_Parapet", Vector3(750.0, 3.80, -1.25), 5.0, 1.8)
-	_spawn_ambient_crow("AmbientCrow_Chimney", Vector3(760.2, 6.76, -0.55))
+	_spawn_ambient_crow("AmbientCrow_Chimney", Vector3(760.2, 6.56, -0.55))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S07_Terrace", "Rooftop Terrace", Vector3(804.0, 5.0, 0.0), Vector3(32.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S07_RooftopMist", Vector3(772.0, 4.1, -0.3), Vector2(64.0, 4.8), 0.22)
-	GrayboxStageFactory.add_crawlspace(self, "BambooCharpaiCover", 814.0, 3.8, 3.6, 0.74, 0.55, Color(0.42, 0.32, 0.22), "s07_bamboo_charpai_bed.glb")
+	GrayboxStageFactory.add_ground_mist_band(self, "S07_RooftopMist", Vector3(772.0, 4.1, -0.3), Vector2(64.0, 4.8), 0.16)
+	GrayboxStageFactory.add_crawlspace(self, "BambooCharpaiCover", 814.0, 3.8, 3.6, 0.54, 0.72, Color(0.42, 0.32, 0.22), "s07_bamboo_charpai_bed.glb")
 	GrayboxStageFactory.add_exit_portal(self, 7, Vector3(828.0, 5.2, 0.0))
 	return Vector3(712.0, 4.0, 0.0)
 
@@ -820,8 +823,8 @@ func _build_stage_09() -> Vector3:
 	GrayboxStageFactory.add_backdrop_walls(self, 944.0, 1074.0, 0.0, Color(0.32, 0.30, 0.26))
 	GrayboxStageFactory.add_solid_box(self, "RaddiFloor", Vector3(1010.0, -1.5, 0.0), Vector3(124.0, 3.0, 3.4), Color(0.18, 0.19, 0.22), "wet_cob.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_09A", 9, Vector3(954.0, 0.2, 0.0))
-	GrayboxStageFactory.add_crawlspace(self, "PalletHollow_01", 974.0, 0.0, 3.8, 0.72, 1.2, Color(0.38, 0.29, 0.20), "s09_wooden_pallet_hollow.glb")
-	GrayboxStageFactory.add_crawlspace(self, "HandcartThela", 996.0, 0.0, 4.4, 0.74, 1.4, Color(0.34, 0.24, 0.18), "s09_handcart_thela.glb")
+	GrayboxStageFactory.add_crawlspace(self, "PalletHollow_01", 974.0, 0.0, 3.8, 0.54, 1.35, Color(0.38, 0.29, 0.20), "s09_wooden_pallet_hollow.glb")
+	GrayboxStageFactory.add_crawlspace(self, "HandcartThela", 996.0, 0.0, 4.4, 0.55, 1.55, Color(0.34, 0.24, 0.18), "s09_handcart_thela.glb")
 	GrayboxStageFactory.add_checkpoint(self, "CP_09B", 9, Vector3(1008.0, 0.2, 0.0))
 
 	var decoy := AudioDecoyProp.new()
@@ -838,34 +841,34 @@ func _build_stage_09() -> Vector3:
 	var sweeper := GIANT_SCENE.instantiate() as GiantBrain
 	sweeper.name = "GiantSweeper_09"
 	sweeper.glb_model_path = ENEMY_GIANT_SWEEPER
-	sweeper.giant_height = 8.4
+	sweeper.giant_height = 9.6
 	sweeper.position = Vector3(1030.0, 0.0, -4.5)
 	sweeper.sweep_span_x = 22.0
 	add_child(sweeper)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_01", Vector3(984.0, 4.4, -2.1), Color(1.0, 0.70, 0.30), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_02", Vector3(1036.0, 4.6, -2.1), Color(1.0, 0.66, 0.26), 2.8, 13.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S09_PressMist", Vector3(1018.0, 0.22, -0.3), Vector2(56.0, 4.8), 0.26)
+	GrayboxStageFactory.add_ground_mist_band(self, "S09_PressMist", Vector3(1018.0, 0.22, -0.3), Vector2(56.0, 4.8), 0.16)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S09_RaddiYard", "Raddi Press Yard", Vector3(1022.0, 1.2, 0.0), Vector3(34.0, 3.4, 3.6), -1.20, 1.20, 0.0)
-	GrayboxStageFactory.add_carryable_prop(self, "S09_CarryLota", Vector3(1012.0, 0.20, 0.0), "Pick Up Brass Lota", "lota")
+	GrayboxStageFactory.add_carryable_prop(self, "S09_CarryLota", Vector3(1012.0, 0.16, 0.0), "Brass Lota", "lota")
 	_spawn_ambient_rats("S09_PaperRats", Vector3(982.0, 0.0, -1.15), 4)
 	_spawn_ambient_pigeons("S09_PressPigeons", Vector3(1054.0, 0.0, -1.30), 4, 0.0, 1.8)
 	GrayboxStageFactory.add_decor_box(self, "S09_PressShelf", Vector3(968.0, 3.28, -2.20), Vector3(6.4, 0.24, 0.95), Color(0.30, 0.26, 0.22))
 	_spawn_ambient_cat("S09_PressCat", Vector3(968.0, 3.40, -2.12), 2.5, 1.7)
-	GrayboxStageFactory.add_crawlspace(self, "PalletHollow_02", 1044.0, 0.0, 3.8, 0.72, 1.2, Color(0.38, 0.29, 0.20), "s09_wooden_pallet_hollow.glb")
+	GrayboxStageFactory.add_crawlspace(self, "PalletHollow_02", 1044.0, 0.0, 3.8, 0.54, 1.35, Color(0.38, 0.29, 0.20), "s09_wooden_pallet_hollow.glb")
 	GrayboxStageFactory.add_exit_portal(self, 9, Vector3(1068.0, 1.5, 0.0))
-	return Vector3(952.0, 0.2, 0.0)
+	return Vector3(952.0, 0.16, 0.0)
 
 func _build_stage_10() -> Vector3:
 	# Stage 10: The Haveli Courtyard & Escape (X = 1070 -> 1200, GiantColossus + DogStalker chase + tin barrier + Haveli drainpipe climb)
 	GrayboxStageFactory.add_backdrop_walls(self, 1064.0, 1204.0, 0.0, Color(0.34, 0.22, 0.19))
 	GrayboxStageFactory.add_solid_box(self, "CourtyardFlagstones", Vector3(1135.0, -1.5, 0.0), Vector3(134.0, 3.0, 3.8), Color(0.14, 0.17, 0.22), "s10_flooded_courtyard_flagstones.glb", true)
 	GrayboxStageFactory.add_checkpoint(self, "CP_10A", 10, Vector3(1074.0, 0.2, 0.0))
-	GrayboxStageFactory.add_crawlspace(self, "OverturnedMetalTub", 1094.0, 0.0, 3.6, 0.72, 1.2, Color(0.34, 0.38, 0.42), "s10_overturned_metal_tub.glb")
+	GrayboxStageFactory.add_crawlspace(self, "OverturnedMetalTub", 1094.0, 0.0, 3.6, 0.54, 1.35, Color(0.34, 0.38, 0.42), "s10_overturned_metal_tub.glb")
 
 	var colossus := GIANT_SCENE.instantiate() as GiantBrain
 	colossus.name = "GiantColossus_10"
 	colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
-	colossus.giant_height = 9.2
+	colossus.giant_height = 10.6
 	colossus.position = Vector3(1112.0, 0.0, -6.5)
 	colossus.sweep_span_x = 24.0
 	add_child(colossus)
@@ -883,17 +886,18 @@ func _build_stage_10() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "HaveliLantern_02", Vector3(1148.0, 4.6, -2.1), Color(1.0, 0.68, 0.28), 3.0, 14.0)
 	GrayboxStageFactory.add_ground_mist_band(self, "S10_HaveliMist", Vector3(1134.0, 0.24, -0.3), Vector2(76.0, 5.2), 0.16)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S10_HaveliCourtyard", "Haveli Courtyard", Vector3(1102.0, 1.2, 0.0), Vector3(50.0, 3.6, 4.0), -1.40, 1.35, 0.0)
+	GrayboxStageFactory.add_carryable_prop(self, "S10_CarryLota", Vector3(1086.0, 0.16, -0.35), "Brass Lota", "lota")
 	_spawn_ambient_pigeons("S10_CourtyardPigeons", Vector3(1084.0, 0.0, -1.45), 4, 0.0, 2.0)
 	GrayboxStageFactory.add_decor_box(self, "S10_CrowBracket", Vector3(1156.0, 4.38, -2.20), Vector3(1.6, 0.22, 0.95), Color(0.28, 0.20, 0.18))
 	_spawn_ambient_crow("S10_HaveliCrow", Vector3(1156.0, 4.49, -2.02))
 	# Sprint-jump hurdle + Tin sheet chase crawl barrier + Haveli iron grate escape + Final Drainpipe Climb
 	GrayboxStageFactory.add_solid_box(self, "KulhadShardBarrier", Vector3(1148.0, 0.35, 0.0), Vector3(1.6, 0.7, 2.4), Color(0.58, 0.30, 0.20), "s10_kulhad_shard_barrier.glb")
-	GrayboxStageFactory.add_crawlspace(self, "TinSheetBarrier", 1164.0, 0.0, 4.4, 0.72, 1.6, Color(0.35, 0.39, 0.42), "s10_tin_sheet_barrier.glb")
-	GrayboxStageFactory.add_crawlspace(self, "HaveliIronGrateEscape", 1184.0, 0.0, 2.4, 0.70, 3.6, Color(0.20, 0.22, 0.25), "s10_haveli_iron_grate_escape.glb")
-	_spawn_ambient_bandar("S10_HaveliBandar", Vector3(1184.0, 4.30, -0.45))
+	GrayboxStageFactory.add_crawlspace(self, "TinSheetBarrier", 1164.0, 0.0, 4.4, 0.54, 1.75, Color(0.35, 0.39, 0.42), "s10_tin_sheet_barrier.glb")
+	GrayboxStageFactory.add_crawlspace(self, "HaveliIronGrateEscape", 1184.0, 0.0, 2.4, 0.54, 3.6, Color(0.20, 0.22, 0.25), "s10_haveli_iron_grate_escape.glb")
+	_spawn_ambient_bandar("S10_HaveliBandar", Vector3(1184.0, 4.14, -0.45))
 	GrayboxStageFactory.add_climbable(self, "HaveliDrainpipe", Vector3(1194.0, 3.5, 0.0), Vector3(1.2, 7.2, 1.4), "Climb Drainpipe", "s10_haveli_drainpipe.glb")
 	GrayboxStageFactory.add_exit_portal(self, 10, Vector3(1196.0, 6.2, 0.0))
-	return Vector3(1072.0, 0.2, 0.0)
+	return Vector3(1072.0, 0.16, 0.0)
 
 # =============================================================================
 # AMBIENT OLD DELHI WILDLIFE SPAWN HELPERS

@@ -4,12 +4,12 @@ extends Node3D
 ## micro-trauma shake, tension FOV tighten, and cinematic slow-mo death push-in.
 
 @export var target_path: NodePath
-@export var base_offset: Vector3 = Vector3(0.8, 1.85, 7.8)
-@export var base_fov: float = 40.0
-@export var pitch_degrees: float = -6.0
-@export var lead_ahead_x: float = 1.6
-@export var follow_speed: float = 4.2
-@export var min_floor_y: float = -0.4
+@export var base_offset: Vector3 = Vector3(0.95, 1.52, 8.6)
+@export var base_fov: float = 36.0
+@export var pitch_degrees: float = -7.5
+@export var lead_ahead_x: float = 1.45
+@export var follow_speed: float = 3.8
+@export var min_floor_y: float = -0.35
 
 var _target: Node3D
 var _camera: Camera3D

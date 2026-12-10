@@ -33,8 +33,11 @@ func _physics_process(delta: float) -> void:
 	if _cooldown > 0.0:
 		_cooldown = maxf(0.0, _cooldown - delta)
 
+func is_wall_switch() -> bool:
+	return not toggle_light_path.is_empty() or not toggle_light_paths.is_empty()
+
 func get_interact_label() -> String:
-	if not toggle_light_path.is_empty() or not toggle_light_paths.is_empty():
+	if is_wall_switch():
 		if _activated and not inspected_label.is_empty():
 			return inspected_label
 		return "Cut Power" if not _activated else "Restore Power"
@@ -59,6 +62,8 @@ func interact_hold(_player: Node, _delta: float) -> void:
 	if not whisper_text.is_empty():
 		GullyEventBus.story_whisper_requested.emit(whisper_text, whisper_duration)
 
+	_spawn_interact_burst()
+
 	var toggled_any := false
 	if not toggle_light_path.is_empty():
 		var target := get_node_or_null(toggle_light_path)
@@ -74,8 +79,45 @@ func interact_hold(_player: Node, _delta: float) -> void:
 	if not toggled_any and one_shot_pulse_light and _accent_light != null:
 		var base_energy := _accent_light.light_energy
 		var tw := create_tween()
-		tw.tween_property(_accent_light, "light_energy", base_energy + 2.2, 0.25)
+		tw.tween_property(_accent_light, "light_energy", base_energy + 2.4, 0.24)
 		tw.tween_property(_accent_light, "light_energy", maxf(base_energy, 0.55), 1.4)
+
+func _spawn_interact_burst() -> void:
+	var burst := GPUParticles3D.new()
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	burst.one_shot = true
+	burst.explosiveness = 0.92
+	burst.amount = 16
+	burst.lifetime = 0.55
+	burst.position = Vector3(0.0, 0.45 if is_wall_switch() else 0.16, 0.18)
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 0.7, 0.6).normalized()
+	pm.spread = 68.0
+	pm.initial_velocity_min = 1.1 if is_wall_switch() else 0.45
+	pm.initial_velocity_max = 3.2 if is_wall_switch() else 1.25
+	pm.gravity = Vector3(0.0, -7.5 if is_wall_switch() else 0.35, 0.0)
+	pm.scale_min = 0.65
+	pm.scale_max = 1.25
+	pm.color = highlight_color
+	burst.process_material = pm
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.04, 0.04)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sh := ShaderMaterial.new()
+		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sh.set_shader_parameter("tint_color", Vector3(highlight_color.r, highlight_color.g, highlight_color.b))
+		sh.set_shader_parameter("opacity", 0.92)
+		sh.set_shader_parameter("softness", 2.1)
+		sh.set_shader_parameter("hot_core", 0.80)
+		qm.material = sh
+	burst.draw_pass_1 = qm
+	add_child(burst)
+	burst.emitting = true
+	get_tree().create_timer(0.85).timeout.connect(func() -> void:
+		if is_instance_valid(burst):
+			burst.queue_free()
+	)
 
 func _on_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player") and body.has_method("register_interactable"):

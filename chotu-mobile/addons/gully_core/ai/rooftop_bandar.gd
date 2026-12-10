@@ -32,7 +32,7 @@ func _mount_glb() -> void:
 	var model: Node3D = null
 	if ResourceLoader.exists(glb_model_path):
 		model = GlbAssetLoader.mount_uniform_grounded(
-			_visual, glb_model_path, 1.08, 90.0, Vector3.ZERO,
+			_visual, glb_model_path, 1.42, 90.0, Vector3.ZERO,
 			{"name": "BandarGlb", "roughness": 0.65, "enable_rim": true}
 		)
 	if model:
@@ -65,10 +65,10 @@ func _setup_bandar_vfx() -> void:
 		return
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "BandarEyeGlow"
-	_eye_light.position = Vector3(0.28, 0.82, 0.0)
+	_eye_light.position = Vector3(0.38, 1.08, 0.0)
 	_eye_light.light_color = Color(0.95, 0.62, 0.26)
 	_eye_light.light_energy = 0.15
-	_eye_light.omni_range = 1.3
+	_eye_light.omni_range = 1.4
 	_visual.add_child(_eye_light)
 
 	_impact_vfx = GPUParticles3D.new()
@@ -164,8 +164,8 @@ func _spawn_thrown_debris(target_world: Vector3) -> void:
 	debris.material_override = mat
 	debris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child(debris)
-	var start_pos := global_position + Vector3(0.0, 0.85, 0.0)
-	var mid_pos := start_pos.lerp(target_world, 0.5) + Vector3(0.0, 1.35, 0.0)
+	var start_pos := global_position + Vector3(0.0, 1.12, 0.0)
+	var mid_pos := start_pos.lerp(target_world, 0.5) + Vector3(0.0, 1.45, 0.0)
 	debris.global_position = start_pos
 
 	var tw := create_tween()

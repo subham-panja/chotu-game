@@ -38,7 +38,7 @@ func _mount_glb() -> void:
 	var model: Node3D = null
 	if ResourceLoader.exists(glb_model_path):
 		model = GlbAssetLoader.mount_uniform_grounded(
-			_visual, glb_model_path, 0.78, 90.0, Vector3.ZERO,
+			_visual, glb_model_path, 1.08, 90.0, Vector3.ZERO,
 			{"name": "AlleyCatGlb", "roughness": 0.58, "enable_rim": true}
 		)
 	if model:
@@ -73,10 +73,10 @@ func _setup_cat_vfx() -> void:
 		return
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "CatEyeGlint"
-	_eye_light.position = Vector3(0.42, 0.44, 0.0)
+	_eye_light.position = Vector3(0.58, 0.62, 0.0)
 	_eye_light.light_color = Color(0.84, 0.92, 0.44)
 	_eye_light.light_energy = 0.18
-	_eye_light.omni_range = 1.35
+	_eye_light.omni_range = 1.45
 	_visual.add_child(_eye_light)
 
 	_pounce_dust = GPUParticles3D.new()

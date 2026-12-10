@@ -10,7 +10,7 @@ extends Node3D
 @export var exposure_kill_sec: float = 0.70
 @export var stomp_interval_sec: float = 3.6
 @export var glb_model_path: String = "res://assets/enemies/giant_colossus_front.glb"
-@export var giant_height: float = 8.2
+@export var giant_height: float = 9.4
 
 var _time: float = 0.0
 var _stomp_timer: float = 0.0
@@ -171,9 +171,9 @@ func _physics_process(delta: float) -> void:
 			_beam_cone_mat.set_shader_parameter("intensity", 0.22)
 
 func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
-	if tag == &"decoy_clang":
+	if tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick":
 		_distract_x = world_pos.x
-		_distract_timer = 4.5
+		_distract_timer = 5.2
 
 func reset_to_anchor() -> void:
 	_caught_timer = 0.0

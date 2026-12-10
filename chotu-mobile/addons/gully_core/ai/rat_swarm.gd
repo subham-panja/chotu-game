@@ -15,6 +15,7 @@ var _hiss_cooldown: float = 0.0
 var _scurry_time: float = 0.0
 var _was_flushed: bool = false
 var _scatter_blend: float = 0.0
+var _decoy_scatter_timer: float = 0.0
 var _rats: Array[Dictionary] = []
 var _eye_glints_vfx: GPUParticles3D
 var _flush_splash_vfx: GPUParticles3D
@@ -29,6 +30,7 @@ func _ready() -> void:
 		monitoring = false
 	else:
 		body_entered.connect(_on_body_entered)
+	GullyEventBus.noise_emitted.connect(_on_noise_emitted)
 	_build_scurry_visuals()
 
 func _build_scurry_visuals() -> void:
@@ -55,7 +57,7 @@ func _build_scurry_visuals() -> void:
 		var base_z := sin(phase * 1.9) * 0.42
 		var speed := 2.9 + fmod(float(i) * 0.67, 1.9)
 		var amp := 0.36 + fmod(float(i) * 0.29, 0.30)
-		var unit_height := 0.28 + fmod(float(i) * 0.05, 0.09)
+		var unit_height := 0.42 + fmod(float(i) * 0.055, 0.12)
 		var ap: AnimationPlayer = null
 		var anim_map: Dictionary = {}
 
@@ -227,18 +229,21 @@ func _physics_process(delta: float) -> void:
 			rat.rotation.y = lerp_angle(rat.rotation.y, desired_yaw, clampf(delta * 10.0, 0.0, 1.0))
 		return
 
+	_decoy_scatter_timer = maxf(0.0, _decoy_scatter_timer - delta)
+	var effectively_cleared := is_flushed or (_decoy_scatter_timer > 0.0)
 	var target_y := _origin_y + (flushed_y_offset if is_flushed else 0.0)
 	global_position.y = lerpf(global_position.y, target_y, clampf(delta * 8.0, 0.0, 1.0))
-	monitoring = not is_flushed
+	monitoring = not effectively_cleared
 	if _eye_glints_vfx:
-		_eye_glints_vfx.emitting = not is_flushed
+		_eye_glints_vfx.emitting = not effectively_cleared
 
-	var flush_changed := (is_flushed != _was_flushed)
-	_was_flushed = is_flushed
-	if flush_changed and is_flushed and _flush_splash_vfx:
+	var flush_changed := (effectively_cleared != _was_flushed)
+	_was_flushed = effectively_cleared
+	if flush_changed and effectively_cleared and _flush_splash_vfx:
 		_flush_splash_vfx.restart()
 		_flush_splash_vfx.emitting = true
 
+	var decoy_retreat_z := -1.85 if (_decoy_scatter_timer > 0.0 and not is_flushed) else 0.0
 	for info in _rats:
 		var rat := info["node"] as Node3D
 		if rat == null:
@@ -248,8 +253,8 @@ func _physics_process(delta: float) -> void:
 		var vx := cos(t)
 		var vz := -sin(t * 0.7) * 0.14
 		rat.position.x = float(info["base_x"]) + dx
-		rat.position.y = absf(sin(t * 2.4)) * (0.16 if is_flushed else 0.03)
-		rat.position.z = float(info["base_z"]) + cos(t * 0.7) * 0.14
+		rat.position.y = absf(sin(t * 2.4)) * (0.16 if effectively_cleared else 0.03)
+		rat.position.z = lerpf(rat.position.z, float(info["base_z"]) + cos(t * 0.7) * 0.14 + decoy_retreat_z, clampf(delta * 7.5, 0.0, 1.0))
 		var desired_yaw := atan2(-vz, vx)
 		rat.rotation.y = lerp_angle(rat.rotation.y, desired_yaw, clampf(delta * 12.0, 0.0, 1.0))
 
@@ -257,10 +262,10 @@ func _physics_process(delta: float) -> void:
 			var ap := info["ap"] as AnimationPlayer
 			var anims: Dictionary = info["anims"]
 			if ap:
-				var clip := "jump" if (is_flushed and anims.has("jump")) else ("run" if anims.has("run") else "walk")
+				var clip := "jump" if (effectively_cleared and anims.has("jump")) else ("run" if anims.has("run") else "walk")
 				if anims.has(clip):
 					ap.play(String(anims[clip]), 0.12)
-					ap.speed_scale = 1.65 if is_flushed else 1.25
+					ap.speed_scale = 1.65 if effectively_cleared else 1.25
 
 	if player == null:
 		return
@@ -273,14 +278,24 @@ func _physics_process(delta: float) -> void:
 func set_flushed(flushed: bool) -> void:
 	is_flushed = flushed
 
+func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
+	if tag == &"decoy_shatter" or tag == &"decoy_brick" or tag == &"decoy_clang":
+		if global_position.distance_to(world_pos) <= 5.5:
+			_decoy_scatter_timer = 3.4
+			if _flush_splash_vfx:
+				_flush_splash_vfx.restart()
+				_flush_splash_vfx.emitting = true
+			GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 14.0)
+
 func reset_to_anchor() -> void:
 	is_flushed = false
 	_scatter_blend = 0.0
+	_decoy_scatter_timer = 0.0
 	global_position.y = _origin_y
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _on_body_entered(body: Node3D) -> void:
-	if not ambient_scurry_only and not is_flushed and body.is_in_group("player"):
+	if not ambient_scurry_only and not is_flushed and _decoy_scatter_timer <= 0.0 and body.is_in_group("player"):
 		GullyEventBus.player_died.emit(&"rat_swarm", global_position)
 
 func _find_anim(root: Node) -> AnimationPlayer:

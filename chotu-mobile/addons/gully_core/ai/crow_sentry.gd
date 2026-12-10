@@ -47,7 +47,7 @@ func _mount_glb() -> void:
 		mount.name = "ModelMount"
 		_visual_root.add_child(mount)
 	var model := GlbAssetLoader.mount_uniform_grounded(
-		mount, glb_model_path, 0.72, 0.0, Vector3.ZERO,
+		mount, glb_model_path, 0.94, 0.0, Vector3.ZERO,
 		{"name": "CrowGlb", "roughness": 0.42, "metallic": 0.15, "enable_rim": true}
 	)
 	if model:

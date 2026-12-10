@@ -68,11 +68,18 @@ func _init() -> void:
 		ChotuProceduralAnimator.ActionPose.FEAR_FLEE: &"fear_flee",
 		ChotuProceduralAnimator.ActionPose.LAND_HEAVY: &"land_heavy",
 		ChotuProceduralAnimator.ActionPose.RAIN_SHIVER: &"rain_shiver",
+		ChotuProceduralAnimator.ActionPose.THROW_WINDUP: &"throw_windup",
+		ChotuProceduralAnimator.ActionPose.THROW_RELEASE: &"throw_release",
+		ChotuProceduralAnimator.ActionPose.INSPECT_KNEEL: &"inspect_kneel",
+		ChotuProceduralAnimator.ActionPose.LEVER_PULL: &"lever_pull",
 	}
 	for pose_enum in expected_poses:
 		var got_name := ChotuProceduralAnimator.get_pose_name(pose_enum)
 		if got_name != expected_poses[pose_enum]:
 			failures.append("Unexpected pose name for enum %d: got '%s', expected '%s'" % [pose_enum, String(got_name), String(expected_poses[pose_enum])])
+
+	if not InputMap.has_action("throw_item"):
+		failures.append("Missing required input action: throw_item")
 
 	# 4. Verify Chotu + all 10 rigged animal/enemy GLBs exist
 	var required_glbs: Array[String] = [
@@ -102,7 +109,7 @@ func _init() -> void:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			failures.append("Missing audio bus: " + bus_name)
 
-	# 6. Verify Entity Prefabs have ModelMount hooks (directly or under VisualRoot)
+	# 6. Verify Entity Prefabs have ModelMount hooks & Little Nightmares Chotu scale
 	var prefabs := [
 		"res://game/entities/chotu.tscn",
 		"res://game/entities/dog_stalker.tscn",
@@ -119,10 +126,13 @@ func _init() -> void:
 		var has_mount := (inst.get_node_or_null("ModelMount") != null) or (inst.get_node_or_null("VisualRoot/ModelMount") != null)
 		if not has_mount:
 			failures.append("Entity prefab missing ModelMount hook: " + p_path)
+		if p_path.ends_with("chotu.tscn"):
+			if inst.get("model_target_height") != null and float(inst.get("model_target_height")) > 0.72:
+				failures.append("Chotu model_target_height too large for Little Nightmares scale: %.2f" % float(inst.get("model_target_height")))
 		inst.free()
 
 	if failures.is_empty():
-		print("[CHOTU TEST PASS] All 17 scenes, 11 shaders, 8 new Chotu poses, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
+		print("[CHOTU TEST PASS] All 17 scenes, 11 shaders, 12 Chotu action poses, throw_item action, Little Nightmares scale, 11 character/animal GLBs, 8 audio buses, and 5 GLB ModelMount prefabs validated.")
 		quit(0)
 	else:
 		for f in failures:

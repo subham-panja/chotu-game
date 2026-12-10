@@ -75,7 +75,8 @@ func _mount_glb_if_present() -> void:
 		mount.name = "ModelMount"
 		_visual_root.add_child(mount)
 	# dog_stalker_front.glb faces +Z; +90 deg Y makes it face +X matching VisualRoot convention
-	_mounted_model = GlbAssetLoader.mount_uniform_grounded(mount, glb_model_path, 1.12, 90.0, Vector3.ZERO, {
+	# Scaled to 1.58m tall (~2.4x tiny Chotu's height) for true Little Nightmares dread!
+	_mounted_model = GlbAssetLoader.mount_uniform_grounded(mount, glb_model_path, 1.58, 90.0, Vector3.ZERO, {
 		"name": "DogGlbModel",
 		"roughness": 0.68,
 		"enable_rim": true,
@@ -108,10 +109,10 @@ func _setup_eye_readability() -> void:
 		return
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "DogEyeGlow"
-	_eye_light.position = Vector3(0.75, 0.78, 0.0)
+	_eye_light.position = Vector3(1.06, 1.10, 0.0)
 	_eye_light.light_color = Color(1.0, 0.52, 0.14)
 	_eye_light.light_energy = 0.0
-	_eye_light.omni_range = 2.6
+	_eye_light.omni_range = 2.8
 	_visual_root.add_child(_eye_light)
 
 func _setup_dog_vfx() -> void:
@@ -121,7 +122,7 @@ func _setup_dog_vfx() -> void:
 	# 1. Cold monsoon breath vapor from dog snout
 	_breath_vfx = GPUParticles3D.new()
 	_breath_vfx.name = "VFX_DogBreathVapor"
-	_breath_vfx.position = Vector3(0.84, 0.66, 0.0)
+	_breath_vfx.position = Vector3(1.18, 0.94, 0.0)
 	_breath_vfx.amount = 10
 	_breath_vfx.lifetime = 0.85
 	_breath_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -421,12 +422,26 @@ func _enter_alerted(tpos: Vector3) -> void:
 		_wet_shake_vfx.restart()
 		_wet_shake_vfx.emitting = true
 
-func _on_noise_emitted(world_pos: Vector3, intensity: float, radius: float, _tag: StringName) -> void:
+func _on_noise_emitted(world_pos: Vector3, intensity: float, radius: float, tag: StringName) -> void:
 	if ambient_only:
 		return
 	var eff := GullyChaosDirector.get_effective_noise(intensity)
 	var dist := global_position.distance_to(world_pos)
 	if dist > maxf(hearing_radius, radius):
+		return
+	# Thrown kulhads, brass lotas, or bricks strongly lure the hound away from Chotu to investigate!
+	var is_decoy := (tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick")
+	if is_decoy:
+		var was_sleeping := (state == DogState.SLEEPING)
+		state = DogState.CURIOUS
+		_target_pos = world_pos
+		_state_timer = 5.5
+		_lost_sight_timer = 0.0
+		_face_target(world_pos)
+		GullyAudioManager.play_sfx("sfx_dog_stalker_growl_alert_oneshot", global_position, true, 18.0)
+		if was_sleeping and _wet_shake_vfx:
+			_wet_shake_vfx.restart()
+			_wet_shake_vfx.emitting = true
 		return
 	if state == DogState.SLEEPING and eff > 0.55 and dist <= 14.0:
 		_enter_alerted(world_pos)

@@ -4,8 +4,8 @@
 [ext_resource type="Shader" path="res://game/assets/vfx/chotu_moonlight_rim.gdshader" id="2_rim_shader"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_chotu"]
-radius = 0.22
-height = 1.0
+radius = 0.145
+height = 0.64
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_coat"]
 shader = ExtResource("2_rim_shader")
@@ -16,8 +16,8 @@ shader_parameter/rim_intensity = 0.48
 shader_parameter/lightning_boost = 0.0
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-radius = 0.2
-height = 0.72
+radius = 0.13
+height = 0.48
 
 [node name="Chotu" type="CharacterBody3D"]
 collision_layer = 2
@@ -25,7 +25,7 @@ collision_mask = 9
 script = ExtResource("1_chotu_script")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0)
 shape = SubResource("CapsuleShape3D_chotu")
 
 [node name="VisualRoot" type="Node3D" parent="."]
@@ -33,7 +33,7 @@ shape = SubResource("CapsuleShape3D_chotu")
 [node name="GrayboxVisuals" type="Node3D" parent="VisualRoot"]
 
 [node name="RaincoatBody" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.31, 0)
 material_override = SubResource("ShaderMaterial_coat")
 mesh = SubResource("CapsuleMesh_body")
 

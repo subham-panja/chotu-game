@@ -36,6 +36,10 @@ enum ActionPose {
 	FEAR_FLEE,
 	LAND_HEAVY,
 	RAIN_SHIVER,
+	THROW_WINDUP,
+	THROW_RELEASE,
+	INSPECT_KNEEL,
+	LEVER_PULL,
 }
 
 var _skeleton: Skeleton3D = null
@@ -132,6 +136,10 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.FEAR_FLEE: return &"fear_flee"
 		ActionPose.LAND_HEAVY: return &"land_heavy"
 		ActionPose.RAIN_SHIVER: return &"rain_shiver"
+		ActionPose.THROW_WINDUP: return &"throw_windup"
+		ActionPose.THROW_RELEASE: return &"throw_release"
+		ActionPose.INSPECT_KNEEL: return &"inspect_kneel"
+		ActionPose.LEVER_PULL: return &"lever_pull"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
@@ -199,6 +207,14 @@ func _process(delta: float) -> void:
 			_pose_land_heavy(w, _action_progress)
 		ActionPose.RAIN_SHIVER:
 			_pose_rain_shiver(w)
+		ActionPose.THROW_WINDUP:
+			_pose_throw_windup(w, _action_progress)
+		ActionPose.THROW_RELEASE:
+			_pose_throw_release(w, _action_progress)
+		ActionPose.INSPECT_KNEEL:
+			_pose_inspect_kneel(w, _action_progress)
+		ActionPose.LEVER_PULL:
+			_pose_lever_pull(w, _action_progress)
 
 # =============================================================================
 # PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
@@ -496,6 +512,60 @@ func _pose_rain_shiver(w: float) -> void:
 	_aim_bone_to_dir("LeftArm", Vector3(0.14, -0.78 - shiver, 0.60).normalized(), w * 0.72)
 	_aim_bone_to_dir("LeftForeArm", Vector3(-0.56, 0.22, 0.80).normalized(), w * 0.72)
 	_apply_finger_curl(0.52 * w)
+
+func _pose_throw_windup(w: float, t: float) -> void:
+	# Dramatic Little Nightmares windup: coils torso back, right arm cocks behind shoulder, left aims forward
+	var p := sin(clampf(t, 0.0, 1.0) * PI * 0.5)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.14 * p, w)
+	_rotate_bone_armature("Spine1", Vector3.UP, -0.42 * p, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, -0.28 * p, w)
+	_rotate_bone_armature("Head", Vector3.UP, 0.54 * p, w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.46, 0.54, -0.70).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.22, 0.88, -0.42).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.28, 0.14, 0.94).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.10, 0.24, 0.96).normalized(), w)
+	_apply_finger_curl(0.85 * w)
+
+func _pose_throw_release(w: float, t: float) -> void:
+	# Whipping follow-through: chest lunges forward, right arm snaps forward-up releasing decoy!
+	var p := clampf(t, 0.0, 1.0)
+	var snap := sin(p * PI * 0.5)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.10, 0.30, snap), w)
+	_rotate_bone_armature("Spine1", Vector3.UP, lerpf(-0.32, 0.36, snap), w)
+	_rotate_bone_armature("Spine2", Vector3.UP, lerpf(-0.20, 0.24, snap), w)
+	_rotate_bone_armature("Head", Vector3.UP, lerpf(0.38, -0.24, snap), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.14, lerpf(0.55, 0.22, snap), lerpf(-0.35, 0.96, snap)).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.06, lerpf(0.75, 0.08, snap), lerpf(0.20, 0.98, snap)).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.32, -0.42, -0.84).normalized(), w * snap)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.18, -0.28, -0.94).normalized(), w * snap)
+	_apply_finger_curl(lerpf(0.82, 0.05, snap) * w)
+
+func _pose_inspect_kneel(w: float, t: float) -> void:
+	# Curious child kneeling to inspect a clay diya / clue on wet cobbles
+	var kneel := sin(clampf(t, 0.0, 1.0) * PI)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.34 * kneel, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.26 * kneel, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.14 * kneel, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.10, -0.52, 0.84).normalized(), w * kneel)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.05, -0.78, -0.62).normalized(), w * kneel)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, -0.66, 0.74).normalized(), w * kneel)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.82, -0.56).normalized(), w * kneel)
+	_aim_bone_to_dir("RightArm", Vector3(-0.10, -0.56, 0.82).normalized(), w * kneel)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.08, -0.48, 0.87).normalized(), w * kneel)
+	_aim_bone_to_dir("LeftArm", Vector3(0.18, -0.72, 0.66).normalized(), w * kneel)
+	_apply_finger_curl(0.28 * kneel * w)
+
+func _pose_lever_pull(w: float, t: float) -> void:
+	# Reaches high up onto wall switch / electric meter / decoy & yanks downward cleanly
+	var p := clampf(t, 0.0, 1.0)
+	var yank := sin(p * PI)
+	var arm_y := lerpf(0.76, -0.24, p)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.10, 0.22, p), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.24, 0.06, p), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.14, arm_y, 0.84).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.06, arm_y + 0.14, 0.88).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.22, -0.35 + yank * 0.25, 0.78).normalized(), w * 0.75)
+	_apply_finger_curl(0.84 * w)
 
 # =============================================================================
 # LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS

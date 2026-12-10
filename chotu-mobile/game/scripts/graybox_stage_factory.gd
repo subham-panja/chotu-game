@@ -108,6 +108,37 @@ static func add_warm_lantern(
 		hood.material_override = hmat
 		holder.add_child(hood)
 
+		# Physical wrought-iron wall mounting arm + wall plate so lanterns never float in midair
+		if not spark_mode and pos.z <= -0.6:
+			var wall_dist := clampf(absf(-2.65 - pos.z), 0.35, 1.85)
+			var arm := MeshInstance3D.new()
+			arm.name = "WallBracketArm"
+			var am := BoxMesh.new()
+			am.size = Vector3(0.05, 0.05, wall_dist)
+			arm.mesh = am
+			arm.position = Vector3(0.0, 0.16, -wall_dist * 0.5)
+			arm.material_override = hmat
+			holder.add_child(arm)
+
+			var plate := MeshInstance3D.new()
+			plate.name = "WallBracketPlate"
+			var plm := BoxMesh.new()
+			plm.size = Vector3(0.18, 0.36, 0.06)
+			plate.mesh = plm
+			plate.position = Vector3(0.0, 0.10, -wall_dist)
+			plate.material_override = hmat
+			holder.add_child(plate)
+
+			var brace := MeshInstance3D.new()
+			brace.name = "WallBracketBrace"
+			var brm := BoxMesh.new()
+			brm.size = Vector3(0.035, 0.035, wall_dist * 0.85)
+			brace.mesh = brm
+			brace.position = Vector3(0.0, 0.01, -wall_dist * 0.56)
+			brace.rotation_degrees = Vector3(24.0, 0.0, 0.0)
+			brace.material_override = hmat
+			holder.add_child(brace)
+
 		if not spark_mode and ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
 			var cone_mesh := MeshInstance3D.new()
 			cone_mesh.name = "VolumetricLanternCone"
@@ -352,37 +383,70 @@ static func add_alley_atmosphere_dressing(
 	fg_mat.albedo_color = Color(0.05, 0.06, 0.09)
 	fg_mat.roughness = 0.85
 
-	# Overhead crossing cable spans
-	var span := maxf(end_x - start_x, 10.0)
-	var wire_count := 3
-	for w in range(wire_count):
-		var wy := base_y + 4.35 + float(w) * 0.42
-		var wz := -1.85 + float(w) * 1.45
-		var wire := MeshInstance3D.new()
-		wire.name = "OverheadCable_%d" % w
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.018
-		cm.bottom_radius = 0.018
-		cm.height = span
-		wire.mesh = cm
-		wire.position = Vector3((start_x + end_x) * 0.5, wy, wz)
-		wire.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-		wire.material_override = wire_mat
-		holder.add_child(wire)
+	# Sagging Old Delhi overhead power cables divided into natural catenary pole-to-pole spans
+	var span_len := 18.0
+	var sx := start_x
+	var span_idx := 0
+	while sx < end_x:
+		var ex := minf(sx + span_len, end_x)
+		var seg_span := maxf(ex - sx, 4.0)
+		var segs := 6
+		for w in range(3):
+			var base_wy := base_y + 4.45 + float(w) * 0.40
+			var wz := -2.05 + float(w) * 1.48
+			var sag := 0.38 + float(w) * 0.10
+			for s in range(segs):
+				var t0 := float(s) / float(segs)
+				var t1 := float(s + 1) / float(segs)
+				var x0 := lerpf(sx, ex, t0)
+				var x1 := lerpf(sx, ex, t1)
+				var y0 := base_wy - 4.0 * sag * t0 * (1.0 - t0)
+				var y1 := base_wy - 4.0 * sag * t1 * (1.0 - t1)
+				var p0 := Vector3(x0, y0, wz)
+				var p1 := Vector3(x1, y1, wz)
+				var seg_vec := p1 - p0
+				var seg_len := seg_vec.length()
+				if seg_len < 0.05:
+					continue
+				var wire := MeshInstance3D.new()
+				wire.name = "Cable_%d_%d_%d" % [span_idx, w, s]
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.016
+				cm.bottom_radius = 0.016
+				cm.height = seg_len + 0.02
+				wire.mesh = cm
+				wire.position = (p0 + p1) * 0.5
+				wire.rotation_degrees = Vector3(0.0, 0.0, rad_to_deg(atan2(seg_vec.y, seg_vec.x)) - 90.0)
+				wire.material_override = wire_mat
+				wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(wire)
+		sx += span_len
+		span_idx += 1
 
-	# Periodic subtle dark foreground masonry/arch framing posts at Z = +2.95 (never blocking Chotu)
-	var px := start_x + 18.0
+	# Grounded dark foreground architectural doorway jambs + overhead crossbeam silhouettes at Z = +3.35
+	var px := start_x + 20.0
 	var pidx := 0
-	while px < end_x - 10.0:
+	while px < end_x - 12.0:
 		var post := MeshInstance3D.new()
-		post.name = "FgParallaxPost_%02d" % pidx
+		post.name = "FgArchJamb_%02d" % pidx
 		var pbm := BoxMesh.new()
-		pbm.size = Vector3(0.42, 7.6, 0.42)
+		pbm.size = Vector3(0.36, 7.2, 0.38)
 		post.mesh = pbm
-		post.position = Vector3(px, base_y + 3.4, 2.95)
+		post.position = Vector3(px, base_y + 3.4, 3.35)
 		post.material_override = fg_mat
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(post)
-		px += 26.0
+
+		var eave := MeshInstance3D.new()
+		eave.name = "FgArchEave_%02d" % pidx
+		var ebm := BoxMesh.new()
+		ebm.size = Vector3(1.15, 0.24, 0.52)
+		eave.mesh = ebm
+		eave.position = Vector3(px, base_y + 5.15, 3.25)
+		eave.material_override = fg_mat
+		eave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(eave)
+		px += 28.0
 		pidx += 1
 
 static func add_haveli_beacon_landmark(
@@ -454,18 +518,12 @@ static func add_glb_prop(
 	yaw_deg: float = 0.0,
 	opts: Dictionary = {}
 ) -> Node3D:
+	var wants_solid := opts.has("solid_size") or bool(opts.get("auto_solid", false))
 	var root_node: Node3D
-	if opts.has("solid_size"):
+	if wants_solid:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
 		body.collision_mask = 2
-		var col := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		var sz := opts["solid_size"] as Vector3
-		shape.size = sz
-		col.shape = shape
-		col.position = opts.get("solid_offset", Vector3(0.0, sz.y * 0.5, 0.0)) as Vector3
-		body.add_child(col)
 		root_node = body
 	else:
 		root_node = Node3D.new()
@@ -496,6 +554,30 @@ static func add_glb_prop(
 		fallback.material_override = mat
 		root_node.add_child(fallback)
 
+	if wants_solid:
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		if opts.has("solid_size"):
+			var sz := opts["solid_size"] as Vector3
+			shape.size = sz
+			col.position = opts.get("solid_offset", Vector3(0.0, sz.y * 0.5, 0.0)) as Vector3
+		elif model != null:
+			var aabb := GlbAssetLoader.compute_local_aabb(mount)
+			var margin_xz := float(opts.get("solid_margin_xz", 0.88))
+			var sz := Vector3(
+				maxf(aabb.size.x * margin_xz, 0.26),
+				maxf(aabb.size.y * 0.94, 0.26),
+				maxf(aabb.size.z * margin_xz, 0.26)
+			)
+			shape.size = sz
+			col.position = aabb.get_center()
+		else:
+			var fsz := opts.get("box_size", Vector3(target_height, target_height, target_height)) as Vector3
+			shape.size = fsz
+			col.position = Vector3(0.0, fsz.y * 0.5, 0.0)
+		col.shape = shape
+		root_node.add_child(col)
+
 	parent.add_child(root_node)
 	return root_node
 
@@ -512,43 +594,14 @@ static func add_glb_crawlspace(
 	entry_sfx: String = "",
 	opts: Dictionary = {}
 ) -> Node3D:
-	# Upper solid obstacle blocking standing capsule (1.0u) while admitting crouch (0.55u)
-	var roof := StaticBody3D.new()
-	roof.name = node_name + "_Roof"
-	roof.collision_layer = 1
-	roof.collision_mask = 2
-	roof.position = Vector3(center_x, floor_y + clearance_y + roof_h * 0.5, 0.0)
-
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(width_x, roof_h, 2.2)
-	col.shape = shape
-	roof.add_child(col)
-	parent.add_child(roof)
-
-	# Visual GLB holder: keeps natural uniform proportions and true crawl clearance
+	# Mount visual GLB FIRST so we measure its real AABB and build exact, zero-invisible-wall colliders!
 	var visual := Node3D.new()
 	visual.name = node_name + "_Visual"
 	var ground_at_floor := bool(opts.get("ground_at_floor", false))
 	var lift_y := float(opts.get("visual_y_offset", 0.0))
 	var visual_y := (floor_y + lift_y) if ground_at_floor else (floor_y + clearance_y + lift_y)
-	visual.position = Vector3(center_x, visual_y, float(opts.get("visual_z", -0.18)))
-
-	# Optional stacked brick/stone jack-piers supporting elevated crawlspace roofs cleanly from floor_y
-	if bool(opts.get("add_support_piers", false)):
-		var pier_h := maxf(visual_y - floor_y + 0.08, 0.25)
-		var pier_mat := StandardMaterial3D.new()
-		pier_mat.albedo_color = Color(0.24, 0.16, 0.14)
-		pier_mat.roughness = 0.88
-		for sx in [-1.0, 1.0]:
-			var pier := MeshInstance3D.new()
-			pier.name = "SupportPier_%s" % ("L" if sx < 0.0 else "R")
-			var pm := BoxMesh.new()
-			pm.size = Vector3(0.42, pier_h, 0.58)
-			pier.mesh = pm
-			pier.position = Vector3(sx * (width_x * 0.44), -pier_h * 0.5 + 0.04, -0.58)
-			pier.material_override = pier_mat
-			visual.add_child(pier)
+	var visual_z := float(opts.get("visual_z", -0.18))
+	visual.position = Vector3(center_x, visual_y, visual_z)
 
 	var mount := Node3D.new()
 	mount.name = "ModelMount"
@@ -570,29 +623,105 @@ static func add_glb_crawlspace(
 			var target_h := float(opts.get("target_height", roof_h + (clearance_y if ground_at_floor else 0.1)))
 			mounted = GlbAssetLoader.mount_uniform_grounded(mount, glb_path, target_h, yaw_deg, Vector3.ZERO, opts)
 
-	if mounted == null:
+	var real_w := width_x
+	var real_roof_h := roof_h
+	var real_z_depth := 1.95
+	var center_offset_x := 0.0
+	if mounted != null:
+		var measured := GlbAssetLoader.compute_local_aabb(mount)
+		if measured.size.x > 0.25:
+			real_w = clampf(measured.size.x * 0.94, 0.85, maxf(width_x, measured.size.x))
+			center_offset_x = measured.get_center().x
+		if measured.size.y > 0.25:
+			var top_world := visual_y + measured.end.y
+			real_roof_h = maxf(top_world - (floor_y + clearance_y), 0.55)
+		if measured.size.z > 0.25:
+			real_z_depth = clampf(measured.size.z * 0.96, 1.35, 2.45)
+	else:
 		var fallback := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(width_x, roof_h, 2.2)
+		bm.size = Vector3(width_x, roof_h, 2.0)
 		fallback.mesh = bm
 		fallback.position = Vector3(0.0, roof_h * 0.5, 0.0)
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = opts.get("fallback_color", Color(0.22, 0.30, 0.32)) as Color
 		fallback.material_override = mat
 		visual.add_child(fallback)
+
+	# Brick/stone jack-piers supporting elevated crawlspace roofs cleanly at the exact edges of the measured mesh
+	if bool(opts.get("add_support_piers", false)):
+		var pier_h := maxf(visual_y - floor_y + 0.08, 0.25)
+		var pier_mat := StandardMaterial3D.new()
+		pier_mat.albedo_color = Color(0.24, 0.16, 0.14)
+		pier_mat.roughness = 0.88
+		for sx in [-1.0, 1.0]:
+			var pier := MeshInstance3D.new()
+			pier.name = "SupportPier_%s" % ("L" if sx < 0.0 else "R")
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.38, pier_h, 0.54)
+			pier.mesh = pm
+			pier.position = Vector3(center_offset_x + sx * (real_w * 0.44), -pier_h * 0.5 + 0.04, -0.58)
+			pier.material_override = pier_mat
+			visual.add_child(pier)
 	parent.add_child(visual)
+
+	# Upper solid obstacle blocking standing capsule (0.64m) while cleanly admitting crouch (0.38m)
+	var roof := StaticBody3D.new()
+	roof.name = node_name + "_Roof"
+	roof.collision_layer = 1
+	roof.collision_mask = 2
+	roof.position = Vector3(center_x + center_offset_x, floor_y + clearance_y + real_roof_h * 0.5, 0.0)
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(real_w, real_roof_h, real_z_depth)
+	col.shape = shape
+	roof.add_child(col)
+	parent.add_child(roof)
 
 	var zone := CrawlspaceZone.new()
 	zone.name = node_name + "_Zone"
 	zone.entry_sfx_id = entry_sfx
-	zone.position = Vector3(center_x, floor_y + clearance_y * 0.5, 0.0)
+	zone.position = Vector3(center_x + center_offset_x, floor_y + clearance_y * 0.5, 0.0)
 	var zcol := CollisionShape3D.new()
 	var zbox := BoxShape3D.new()
-	zbox.size = Vector3(width_x, clearance_y, 2.0)
+	zbox.size = Vector3(real_w, clearance_y, real_z_depth)
 	zcol.shape = zbox
 	zone.add_child(zcol)
 	parent.add_child(zone)
 	return visual
+
+static func add_smooth_step_ramp(
+	parent: Node3D,
+	node_name: String,
+	start_x: float,
+	end_x: float,
+	start_y: float,
+	end_y: float,
+	depth_z: float = 3.2
+) -> StaticBody3D:
+	## Smooth collision-only wedge ramp beneath stone stairs so tiny Chotu walks up cleanly without snagging.
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = 1
+	body.collision_mask = 2
+	var hz := depth_z * 0.5
+	var base_y := minf(start_y, end_y) - 0.4
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = PackedVector3Array([
+		Vector3(start_x, base_y, -hz),
+		Vector3(start_x, base_y, hz),
+		Vector3(end_x, base_y, -hz),
+		Vector3(end_x, base_y, hz),
+		Vector3(start_x, start_y, -hz),
+		Vector3(start_x, start_y, hz),
+		Vector3(end_x, end_y, -hz),
+		Vector3(end_x, end_y, hz),
+	])
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	parent.add_child(body)
+	return body
 
 static func add_glb_push_crate(
 	parent: Node3D,
@@ -1154,60 +1283,82 @@ static func add_carryable_prop(
 	parent: Node3D,
 	node_name: String,
 	pos: Vector3,
-	label: String = "Pick Up Clay Kulhad",
+	label: String = "Clay Kulhad",
 	prop_kind: String = "kulhad",
 	glb_path: String = ""
 ) -> CarryableProp:
 	var item := CarryableProp.new()
 	item.name = node_name
 	item.prop_label = label
+	item.prop_kind = prop_kind
 	item.position = pos
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.32, 0.30, 0.32)
+	box.size = Vector3(0.30, 0.28, 0.30)
 	col.shape = box
 	item.add_child(col)
+
+	var visual_root := Node3D.new()
+	visual_root.name = "IntactVisual"
+	item.add_child(visual_root)
 
 	var mounted: Node3D = null
 	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 		mounted = GlbAssetLoader.mount_uniform_grounded(
-			item, glb_path, 0.34, 0.0, Vector3(0.0, -0.15, 0.0),
-			{"name": "CarryGlb", "roughness": 0.72, "enable_rim": true}
+			visual_root, glb_path, 0.34, 0.0, Vector3(0.0, -0.14, 0.0),
+			{"name": "CarryGlb", "roughness": 0.68, "enable_rim": true}
 		)
 
 	if mounted == null:
 		var mesh := MeshInstance3D.new()
 		mesh.name = "CarryMesh"
 		var mat := StandardMaterial3D.new()
-		mat.roughness = 0.65
+		mat.roughness = 0.62
+		mat.rim_enabled = true
+		mat.rim = 0.45
+		mat.rim_tint = 0.72
 		if prop_kind == "brick":
 			var bm := BoxMesh.new()
-			bm.size = Vector3(0.30, 0.14, 0.18)
+			bm.size = Vector3(0.32, 0.15, 0.19)
 			mesh.mesh = bm
-			mat.albedo_color = Color(0.64, 0.28, 0.19)
+			mat.albedo_color = Color(0.68, 0.30, 0.20)
 			item.drop_sfx_id = "sfx_s1_shutter_creak_oneshot"
-		elif prop_kind == "lota":
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.09
-			cm.bottom_radius = 0.14
-			cm.height = 0.26
-			mesh.mesh = cm
-			mat.albedo_color = Color(0.84, 0.64, 0.26)
-			mat.metallic = 0.72
-			mat.roughness = 0.32
-			item.drop_sfx_id = "sfx_s2_kulhad_clink_oneshot"
 			item.drop_noise_intensity = 0.90
 			item.drop_noise_radius = 22.0
+		elif prop_kind == "lota":
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.095
+			cm.bottom_radius = 0.145
+			cm.height = 0.28
+			mesh.mesh = cm
+			mat.albedo_color = Color(0.88, 0.68, 0.28)
+			mat.metallic = 0.78
+			mat.roughness = 0.28
+			item.drop_sfx_id = "sfx_s2_kulhad_clink_oneshot"
+			item.drop_noise_intensity = 0.96
+			item.drop_noise_radius = 26.0
 		else:
 			var km := CylinderMesh.new()
-			km.top_radius = 0.12
-			km.bottom_radius = 0.08
-			km.height = 0.24
+			km.top_radius = 0.13
+			km.bottom_radius = 0.085
+			km.height = 0.26
 			mesh.mesh = km
-			mat.albedo_color = Color(0.72, 0.38, 0.22)
+			mat.albedo_color = Color(0.76, 0.40, 0.23)
+			item.drop_sfx_id = "sfx_s2_kulhad_clink_oneshot"
+			item.drop_noise_intensity = 0.92
+			item.drop_noise_radius = 24.0
 		mesh.material_override = mat
-		item.add_child(mesh)
+		visual_root.add_child(mesh)
+
+	# Subtle warm glint so throwable decoys read naturally in monsoon shadow
+	var glint := OmniLight3D.new()
+	glint.name = "CarryGlint"
+	glint.position = Vector3(0.0, 0.20, 0.16)
+	glint.light_color = Color(1.0, 0.76, 0.40) if prop_kind != "brick" else Color(0.95, 0.56, 0.36)
+	glint.light_energy = 0.36
+	glint.omni_range = 1.6
+	visual_root.add_child(glint)
 
 	parent.add_child(item)
 	return item
