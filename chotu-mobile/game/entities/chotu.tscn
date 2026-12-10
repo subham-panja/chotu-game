@@ -1,0 +1,41 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://addons/gully_core/actors/chotu_controller_25d.gd" id="1_chotu_script"]
+[ext_resource type="Shader" path="res://game/assets/vfx/chotu_moonlight_rim.gdshader" id="2_rim_shader"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_chotu"]
+radius = 0.22
+height = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_coat"]
+shader = ExtResource("2_rim_shader")
+shader_parameter/albedo_color = Color(0.76, 0.52, 0.2, 1)
+shader_parameter/rim_color = Color(0.45, 0.65, 0.95, 1)
+shader_parameter/rim_power = 3.2
+shader_parameter/rim_intensity = 0.48
+shader_parameter/lightning_boost = 0.0
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+radius = 0.2
+height = 0.72
+
+[node name="Chotu" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 9
+script = ExtResource("1_chotu_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("CapsuleShape3D_chotu")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="GrayboxVisuals" type="Node3D" parent="VisualRoot"]
+
+[node name="RaincoatBody" type="MeshInstance3D" parent="VisualRoot/GrayboxVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+material_override = SubResource("ShaderMaterial_coat")
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="ModelMount" type="Node3D" parent="VisualRoot"]
+metadata/glb_slot = "res://game/assets/models/act1/characters/chotu.glb"

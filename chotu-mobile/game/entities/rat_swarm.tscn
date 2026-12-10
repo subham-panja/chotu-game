@@ -1,0 +1,34 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://addons/gully_core/ai/rat_swarm.gd" id="1_rat"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_swarm"]
+size = Vector3(3.2, 0.55, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rat"]
+albedo_color = Color(0.18, 0.14, 0.13, 1)
+emission_enabled = true
+emission = Color(0.75, 0.14, 0.08, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="BoxMesh" id="BoxMesh_swarm"]
+size = Vector3(3.0, 0.35, 1.1)
+
+[node name="RatSwarm" type="Area3D"]
+collision_layer = 4
+collision_mask = 2
+script = ExtResource("1_rat")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0)
+shape = SubResource("BoxShape3D_swarm")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="GrayboxVisuals" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+material_override = SubResource("StandardMaterial3D_rat")
+mesh = SubResource("BoxMesh_swarm")
+
+[node name="ModelMount" type="Node3D" parent="VisualRoot"]
+metadata/glb_slot = "res://game/assets/models/act1/ai/rat_single.glb"

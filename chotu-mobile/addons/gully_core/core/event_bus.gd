@@ -1,0 +1,21 @@
+extends Node
+## Typed signal broker (GullyEventBus Autoload) decoupling player, AI, camera, audio, and UI.
+
+signal noise_emitted(world_pos: Vector3, intensity: float, radius: float, source_tag: StringName)
+signal exposure_changed(exposure: float, in_crawlspace: bool)
+signal tension_changed(tension: float, tier: int)
+signal lightning_flashed(duration: float, intensity: float)
+signal thunder_rolled(mask_duration: float, damping_factor: float)
+signal checkpoint_activated(checkpoint_id: String, world_pos: Vector3, stage_id: int)
+signal player_died(cause: StringName, killer_pos: Vector3)
+signal player_respawned(world_pos: Vector3)
+signal camera_trauma_requested(amount: float, source_pos: Vector3)
+signal camera_zone_entered(zone_config: Dictionary)
+signal camera_zone_exited(zone_id: String)
+signal interaction_hint_changed(visible: bool, label: String, world_pos: Vector3)
+signal stage_transition_requested(target_stage_id: int)
+signal stage_completed(stage_id: int)
+signal crow_alarm_triggered(world_pos: Vector3)
+signal story_clue_discovered(clue_id: String)
+signal pause_toggled(is_paused: bool)
+signal settings_changed(settings: Dictionary)
