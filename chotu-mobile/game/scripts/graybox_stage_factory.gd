@@ -307,16 +307,16 @@ static func add_tiled_lakhori_walls(
 	holder.name = "LakhoriWallBackdrop"
 	parent.add_child(holder)
 
-	# Continuous solid masonry rear boundary so Chotu, enemies & thrown decoys collide cleanly with brick walls
+	# Continuous solid masonry rear boundary flush with the brick wall face (Z = wall_z + 0.80 = -2.35)
 	var wall_span := maxf(end_x - start_x, 2.0)
 	var wall_body := StaticBody3D.new()
 	wall_body.name = "LakhoriRearWallCollider"
 	wall_body.collision_layer = 1
 	wall_body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
-	wall_body.position = Vector3((start_x + end_x) * 0.5, base_y + 6.5, wall_z + 0.45)
+	wall_body.position = Vector3((start_x + end_x) * 0.5, base_y + 6.5, wall_z + 0.40)
 	var wcol := CollisionShape3D.new()
 	var wbox := BoxShape3D.new()
-	wbox.size = Vector3(wall_span, 15.0, 0.90)
+	wbox.size = Vector3(wall_span, 15.0, 0.80)
 	wcol.shape = wbox
 	wall_body.add_child(wcol)
 	holder.add_child(wall_body)
@@ -654,7 +654,8 @@ static func add_glb_crawlspace(
 	if mounted != null:
 		var measured := GlbAssetLoader.compute_local_aabb(mount)
 		if measured.size.x > 0.25:
-			real_w = clampf(measured.size.x * 0.94, 0.85, maxf(width_x, measured.size.x))
+			# Never let the roof collider protrude wider than the visible cover mesh!
+			real_w = clampf(minf(width_x, measured.size.x * 0.90), 0.85, width_x)
 			center_offset_x = measured.get_center().x
 		if measured.size.y > 0.25:
 			var top_world := visual_y + measured.end.y
@@ -672,7 +673,7 @@ static func add_glb_crawlspace(
 		fallback.material_override = mat
 		visual.add_child(fallback)
 
-	# Brick/stone jack-piers supporting elevated crawlspace roofs cleanly at the exact edges of the measured mesh
+	# Brick/stone jack-piers supporting elevated crawlspace roofs cleanly behind the track
 	if bool(opts.get("add_support_piers", false)):
 		var pier_h := maxf(visual_y - floor_y + 0.08, 0.25)
 		var pier_mat := StandardMaterial3D.new()
@@ -684,7 +685,7 @@ static func add_glb_crawlspace(
 			var pm := BoxMesh.new()
 			pm.size = Vector3(0.38, pier_h, 0.54)
 			pier.mesh = pm
-			pier.position = Vector3(center_offset_x + sx * (real_w * 0.44), -pier_h * 0.5 + 0.04, -0.84)
+			pier.position = Vector3(center_offset_x + sx * (real_w * 0.44), -pier_h * 0.5 + 0.04, -0.92)
 			pier.material_override = pier_mat
 			visual.add_child(pier)
 	parent.add_child(visual)

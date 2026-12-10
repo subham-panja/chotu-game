@@ -43,9 +43,21 @@ enum ActionPose {
 	EDGE_BALANCE,
 	COVER_HUDDLE,
 	AIR_FALL_FLAIL,
+	JUMP_RISE,
+	LAND_SOFT,
+	CROUCH_IDLE,
+	KNOCK_CHECK,
 }
 
+class _ProceduralSkeletonModifier extends SkeletonModifier3D:
+	var owner_anim: ChotuProceduralAnimator = null
+
+	func _process_modification() -> void:
+		if owner_anim != null and is_instance_valid(owner_anim):
+			owner_anim.apply_skeleton_modification()
+
 var _skeleton: Skeleton3D = null
+var _modifier: _ProceduralSkeletonModifier = null
 var _bones: Dictionary = {}
 var _rest_dirs: Dictionary = {}
 var _left_fingers: Array[int] = []
@@ -65,6 +77,9 @@ func _ready() -> void:
 	process_priority = 100
 
 func bind_skeleton(root: Node) -> bool:
+	if _modifier != null and is_instance_valid(_modifier):
+		_modifier.queue_free()
+		_modifier = null
 	_skeleton = _find_skeleton(root)
 	_bones.clear()
 	_rest_dirs.clear()
@@ -102,6 +117,15 @@ func bind_skeleton(root: Node) -> bool:
 			_left_fingers.append(i)
 		elif bn.begins_with("RightHand") and bn != "RightHand":
 			_right_fingers.append(i)
+
+	# Attach SkeletonModifier3D directly onto Skeleton3D so procedural poses ALWAYS execute
+	# strictly AFTER AnimationPlayer evaluation and BEFORE GPU mesh skinning in Godot 4.7+!
+	_modifier = _ProceduralSkeletonModifier.new()
+	_modifier.name = "ChotuProceduralModifier"
+	_modifier.owner_anim = self
+	_modifier.active = true
+	_modifier.influence = 1.0
+	_skeleton.add_child(_modifier)
 	return true
 
 func set_pose_state(pose: ActionPose, progress: float = 0.0, turn_look: float = 0.0, threat_look: float = 0.0) -> void:
@@ -148,6 +172,10 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.EDGE_BALANCE: return &"edge_balance"
 		ActionPose.COVER_HUDDLE: return &"cover_huddle"
 		ActionPose.AIR_FALL_FLAIL: return &"air_fall_flail"
+		ActionPose.JUMP_RISE: return &"jump_rise"
+		ActionPose.LAND_SOFT: return &"land_soft"
+		ActionPose.CROUCH_IDLE: return &"crouch_idle"
+		ActionPose.KNOCK_CHECK: return &"knock_check"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
@@ -157,18 +185,31 @@ func _process(delta: float) -> void:
 	_life_time += delta
 
 	var target_w := 0.0 if current_pose == ActionPose.NONE else 1.0
-	var blend_rate := 16.0 if (current_pose == ActionPose.FEAR_FLINCH or current_pose == ActionPose.AIR_FALL_FLAIL) else (11.5 if target_w > _pose_weight else 8.5)
+	var fast_blend := (
+		current_pose == ActionPose.FEAR_FLINCH
+		or current_pose == ActionPose.AIR_FALL_FLAIL
+		or current_pose == ActionPose.LEVER_PULL
+		or current_pose == ActionPose.KNOCK_CHECK
+		or current_pose == ActionPose.LAND_SOFT
+		or current_pose == ActionPose.JUMP_RISE
+	)
+	var blend_rate := 18.0 if fast_blend else (12.5 if target_w > _pose_weight else 9.0)
 	_pose_weight = lerpf(_pose_weight, target_w, clampf(delta * blend_rate, 0.0, 1.0))
 
-	# Always-on micro-life layer: subtle ribcage breathing + organic dynamic gaze toward turns, clues & predators
-	var idle_breath := sin(_life_time * 2.35) * 0.022
-	_rotate_bone_armature("Spine", Vector3.RIGHT, idle_breath * 0.55, 0.55)
-	_rotate_bone_armature("Spine1", Vector3.RIGHT, idle_breath, 0.60)
 	var desired_head_yaw := clampf(_turn_look_yaw + _threat_look_yaw * 0.62, -0.78, 0.78)
-	_smooth_head_yaw = lerpf(_smooth_head_yaw, desired_head_yaw, clampf(delta * 6.5, 0.0, 1.0))
+	_smooth_head_yaw = lerpf(_smooth_head_yaw, desired_head_yaw, clampf(delta * 7.2, 0.0, 1.0))
+
+func apply_skeleton_modification() -> void:
+	if _skeleton == null or not is_instance_valid(_skeleton):
+		return
+
+	# Always-on micro-life layer: subtle ribcage breathing + organic dynamic gaze toward turns, clues & predators
+	var idle_breath := sin(_life_time * 2.35) * 0.026
+	_rotate_bone_armature("Spine", Vector3.RIGHT, idle_breath * 0.55, 0.55)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, idle_breath, 0.62)
 	if absf(_smooth_head_yaw) > 0.01:
-		_rotate_bone_armature("Neck", Vector3.UP, _smooth_head_yaw * 0.42, 0.72)
-		_rotate_bone_armature("Head", Vector3.UP, _smooth_head_yaw * 0.58, 0.78)
+		_rotate_bone_armature("Neck", Vector3.UP, _smooth_head_yaw * 0.42, 0.75)
+		_rotate_bone_armature("Head", Vector3.UP, _smooth_head_yaw * 0.58, 0.80)
 
 	if _pose_weight <= 0.005:
 		return
@@ -235,6 +276,14 @@ func _process(delta: float) -> void:
 			_pose_cover_huddle(w, _action_progress)
 		ActionPose.AIR_FALL_FLAIL:
 			_pose_air_fall_flail(w, _action_progress)
+		ActionPose.JUMP_RISE:
+			_pose_jump_rise(w)
+		ActionPose.LAND_SOFT:
+			_pose_land_soft(w, _action_progress)
+		ActionPose.CROUCH_IDLE:
+			_pose_crouch_idle(w)
+		ActionPose.KNOCK_CHECK:
+			_pose_knock_check(w, _action_progress)
 
 # =============================================================================
 # PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
@@ -576,16 +625,52 @@ func _pose_inspect_kneel(w: float, t: float) -> void:
 	_apply_finger_curl(0.28 * kneel * w)
 
 func _pose_lever_pull(w: float, t: float) -> void:
-	# Reaches high up onto wall switch / electric meter / decoy & yanks downward cleanly
+	# Dramatic 3-beat full-body electric meter / wall-switch pull:
+	# Beat 1 (0.00..0.38): Reach BOTH hands high up to grip the overhead breaker handle, stretching upward
+	# Beat 2 (0.38..0.68): Throw body weight downward into a deep squat yanking the lever down!
+	# Beat 3 (0.68..1.00): Startled spark recoil & shield face, then recover cleanly
 	var p := clampf(t, 0.0, 1.0)
-	var yank := sin(p * PI)
-	var arm_y := lerpf(0.76, -0.24, p)
-	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.10, 0.22, p), w)
-	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.24, 0.06, p), w)
-	_aim_bone_to_dir("RightArm", Vector3(-0.14, arm_y, 0.84).normalized(), w)
-	_aim_bone_to_dir("RightForeArm", Vector3(0.06, arm_y + 0.14, 0.88).normalized(), w)
-	_aim_bone_to_dir("LeftArm", Vector3(0.22, -0.35 + yank * 0.25, 0.78).normalized(), w * 0.75)
-	_apply_finger_curl(0.84 * w)
+	if p < 0.38:
+		var u := sin((p / 0.38) * PI * 0.5)
+		_rotate_bone_armature("Spine", Vector3.RIGHT, -0.18 * u, w)
+		_rotate_bone_armature("Spine1", Vector3.RIGHT, -0.12 * u, w)
+		_rotate_bone_armature("Head", Vector3.RIGHT, -0.40 * u, w)
+		_aim_bone_to_dir("RightArm", Vector3(-0.14, lerpf(-0.1, 0.90, u), lerpf(0.70, 0.42, u)).normalized(), w)
+		_aim_bone_to_dir("RightForeArm", Vector3(0.06, lerpf(0.15, 0.92, u), lerpf(0.85, 0.38, u)).normalized(), w)
+		_aim_bone_to_dir("LeftArm", Vector3(0.16, lerpf(-0.1, 0.86, u), lerpf(0.70, 0.48, u)).normalized(), w)
+		_aim_bone_to_dir("LeftForeArm", Vector3(-0.08, lerpf(0.15, 0.88, u), lerpf(0.85, 0.44, u)).normalized(), w)
+		_apply_finger_curl(lerpf(0.25, 0.92, u) * w)
+	elif p < 0.68:
+		var u := (p - 0.38) / 0.30
+		var slam := u * u * (3.0 - 2.0 * u)
+		var arm_y := lerpf(0.90, -0.58, slam)
+		var fore_y := lerpf(0.92, -0.46, slam)
+		var arm_z := lerpf(0.42, 0.80, slam)
+		_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.18, 0.38, slam), w)
+		_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(-0.12, 0.28, slam), w)
+		_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.40, 0.14, slam), w)
+		# Deep knee bend putting whole tiny body weight into the breaker switch!
+		_aim_bone_to_dir("LeftUpLeg", Vector3(0.09, -0.60, 0.78).normalized(), w * slam * 0.85)
+		_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.80, -0.58).normalized(), w * slam * 0.85)
+		_aim_bone_to_dir("RightUpLeg", Vector3(-0.09, -0.60, 0.78).normalized(), w * slam * 0.85)
+		_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.80, -0.58).normalized(), w * slam * 0.85)
+		_aim_bone_to_dir("RightArm", Vector3(-0.15, arm_y, arm_z).normalized(), w)
+		_aim_bone_to_dir("RightForeArm", Vector3(0.08, fore_y, 0.88).normalized(), w)
+		_aim_bone_to_dir("LeftArm", Vector3(0.15, arm_y + 0.04, arm_z).normalized(), w)
+		_aim_bone_to_dir("LeftForeArm", Vector3(-0.08, fore_y + 0.04, 0.88).normalized(), w)
+		_apply_finger_curl(0.92 * w)
+	else:
+		var u := (p - 0.68) / 0.32
+		var recoil := sin(u * PI)
+		_rotate_bone_armature("Spine", Vector3.RIGHT, -0.18 * recoil, w)
+		_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.14 * recoil, w)
+		_rotate_bone_armature("Head", Vector3.RIGHT, 0.22 * recoil, w)
+		_rotate_bone_armature("Head", Vector3.UP, -0.26 * recoil, w)
+		_aim_bone_to_dir("RightArm", Vector3(-0.26, 0.12 * recoil - 0.35 * (1.0 - recoil), 0.84).normalized(), w * (1.0 - u * 0.55))
+		_aim_bone_to_dir("RightForeArm", Vector3(0.46, 0.58, 0.66).normalized(), w * recoil)
+		_aim_bone_to_dir("LeftArm", Vector3(0.28, 0.18 * recoil - 0.40 * (1.0 - recoil), 0.80).normalized(), w * (1.0 - u * 0.55))
+		_aim_bone_to_dir("LeftForeArm", Vector3(-0.48, 0.62, 0.62).normalized(), w * recoil)
+		_apply_finger_curl(lerpf(0.60, 0.12, u) * w)
 
 func _pose_edge_balance(w: float) -> void:
 	# Iconic Little Nightmares ledge teeter: leans back from the abyss, arms windmilling nervously, peering down!
@@ -637,6 +722,67 @@ func _pose_air_fall_flail(w: float, intensity: float) -> void:
 	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, -0.68, 0.42 - kick * 0.48).normalized(), w)
 	_aim_bone_to_dir("RightLeg", Vector3(-0.05, -0.82, -0.45 + kick * 0.34).normalized(), w)
 	_apply_finger_curl(0.12 * w)
+
+func _pose_jump_rise(w: float) -> void:
+	# Crisp Little Nightmares leap takeoff: eager upward arm reach and tucked trailing knees!
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.14, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.10, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.16, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.34, 0.64, 0.68).normalized(), w * 0.85)
+	_aim_bone_to_dir("RightArm", Vector3(-0.34, 0.72, 0.60).normalized(), w * 0.85)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.16, 0.80, 0.56).normalized(), w * 0.80)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.16, 0.84, 0.52).normalized(), w * 0.80)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.42, 0.90).normalized(), w * 0.82)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.68, -0.72).normalized(), w * 0.82)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.86, -0.44).normalized(), w * 0.68)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.74, -0.66).normalized(), w * 0.68)
+	_apply_finger_curl(0.24 * w)
+
+func _pose_land_soft(w: float, t: float) -> void:
+	# Responsive cushioned shock absorb on every normal jump landing
+	var absorb := sin(clampf(t, 0.0, 1.0) * PI)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.24 * absorb, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.18 * absorb, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.14 * absorb, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.68, 0.72).normalized(), w * absorb * 0.72)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.82, -0.56).normalized(), w * absorb * 0.72)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.08, -0.68, 0.72).normalized(), w * absorb * 0.72)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.82, -0.56).normalized(), w * absorb * 0.72)
+	_aim_bone_to_dir("LeftArm", Vector3(0.36, -0.58, 0.72).normalized(), w * absorb * 0.78)
+	_aim_bone_to_dir("RightArm", Vector3(-0.36, -0.58, 0.72).normalized(), w * absorb * 0.78)
+
+func _pose_crouch_idle(w: float) -> void:
+	# Alert low stealth crouch with steady breathing and watchful head scan (replaces static frozen walk frame)
+	var breath := sin(_phase_time * 3.0) * 0.035
+	var scan := sin(_phase_time * 1.15) * 0.16 + _threat_look_yaw * 0.45
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.30 + breath, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.24 + breath * 0.6, w)
+	_rotate_bone_armature("Neck", Vector3.UP, scan * 0.40, w)
+	_rotate_bone_armature("Head", Vector3.UP, scan * 0.55, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.26, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.10, -0.56, 0.82).normalized(), w * 0.85)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.78, -0.62).normalized(), w * 0.85)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, -0.62, 0.78).normalized(), w * 0.85)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.80, -0.58).normalized(), w * 0.85)
+	_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.72 + breath, 0.65).normalized(), w * 0.88)
+	_aim_bone_to_dir("RightArm", Vector3(-0.24, -0.66 - breath, 0.71).normalized(), w * 0.88)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.14, -0.58, 0.80).normalized(), w * 0.85)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.18, -0.34, 0.92).normalized(), w * 0.85)
+	_apply_finger_curl(0.36 * w)
+
+func _pose_knock_check(w: float, t: float) -> void:
+	# Reaches up to double-knock / rattle a locked shuttered stall or stalled auto-rickshaw!
+	var p := clampf(t, 0.0, 1.0)
+	var envelope := sin(p * PI)
+	var knock_pulse := pow(absf(sin(p * PI * 3.0)), 1.5)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.14 * envelope + knock_pulse * 0.06, w)
+	_rotate_bone_armature("Spine1", Vector3.UP, -0.14 * envelope, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.16 * envelope, w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.12, 0.28 + knock_pulse * 0.12, 0.94).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.08, 0.56 - knock_pulse * 0.24, 0.80 + knock_pulse * 0.18).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.22, -0.10, 0.96).normalized(), w * 0.80)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.08, 0.12, 0.98).normalized(), w * 0.80)
+	_apply_finger_curl(0.86 * w)
 
 # =============================================================================
 # LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS

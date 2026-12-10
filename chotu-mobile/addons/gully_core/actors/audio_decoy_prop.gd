@@ -18,6 +18,9 @@ func _ready() -> void:
 func get_interact_label() -> String:
 	return "" if _used else "Push Decoy"
 
+func can_interact() -> bool:
+	return not _used
+
 func is_wall_switch() -> bool:
 	return true
 

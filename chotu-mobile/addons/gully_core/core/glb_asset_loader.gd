@@ -110,18 +110,44 @@ static func _collect_mesh_colliders_recursive(
 		if mi.mesh != null:
 			var aabb := mi.mesh.get_aabb()
 			if aabb.size.length_squared() > 0.0001:
+				var col := CollisionShape3D.new()
+				col.name = "MeshCol_" + mi.name
 				var shape: Shape3D = null
-				if mode == "trimesh":
-					shape = mi.mesh.create_trimesh_shape()
+				if mode == "box":
+					var ta := _transform_aabb(aabb, cur_xform)
+					var box := BoxShape3D.new()
+					box.size = Vector3(maxf(ta.size.x * 0.90, 0.24), maxf(ta.size.y * 0.95, 0.24), maxf(ta.size.z * 0.90, 0.24))
+					shape = box
+					col.position = ta.get_center()
+				elif mode == "trimesh":
+					var faces := mi.mesh.get_faces()
+					if faces.size() >= 3:
+						var baked := PackedVector3Array()
+						baked.resize(faces.size())
+						for i in range(faces.size()):
+							baked[i] = cur_xform * faces[i]
+						var tri := ConcavePolygonShape3D.new()
+						tri.set_faces(baked)
+						shape = tri
 				else:
-					shape = mi.mesh.create_convex_shape(true, true)
+					# Bake scale & rotation straight into the convex hull points so CollisionShape3D stays strict unit-scale for Jolt!
+					var raw_convex := mi.mesh.create_convex_shape(true, true)
+					if raw_convex is ConvexPolygonShape3D:
+						var pts: PackedVector3Array = (raw_convex as ConvexPolygonShape3D).points
+						if pts.size() >= 4:
+							var baked_pts := PackedVector3Array()
+							baked_pts.resize(pts.size())
+							for i in range(pts.size()):
+								baked_pts[i] = cur_xform * pts[i]
+							var baked_hull := ConvexPolygonShape3D.new()
+							baked_hull.points = baked_pts
+							shape = baked_hull
 				if shape != null:
-					var col := CollisionShape3D.new()
-					col.name = "MeshCol_" + mi.name
 					col.shape = shape
-					col.transform = cur_xform
 					target_body.add_child(col)
 					created += 1
+				else:
+					col.queue_free()
 
 	for child in node.get_children():
 		created += _collect_mesh_colliders_recursive(target_body, child, cur_xform, false, mode)

@@ -7,9 +7,9 @@ extends CharacterBody3D
 enum DogState { SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING }
 
 @export var hearing_radius: float = 14.0
-@export var vision_range: float = 9.5
-@export var walk_speed: float = 2.4
-@export var chase_speed: float = 7.2
+@export var vision_range: float = 8.4
+@export var walk_speed: float = 2.2
+@export var chase_speed: float = 4.55
 @export var patrol_min_x: float = 140.0
 @export var patrol_max_x: float = 205.0
 @export var patrol_min_z: float = -1.6
@@ -23,11 +23,13 @@ var _anchor_pos: Vector3
 var _target_pos: Vector3 = Vector3.ZERO
 var _state_timer: float = 0.0
 var _lost_sight_timer: float = 0.0
+var _decoy_focus_timer: float = 0.0
 var _step_acc: float = 0.0
 var _motion_time: float = 0.0
 var _facing_dir: Vector3 = Vector3(-1.0, 0.0, 0.0)
 var _target_yaw: float = PI
 var _ambient_dir: float = 1.0
+var _yard_light: Light3D = null
 var _anim_player: AnimationPlayer
 var _anim_lookup: Dictionary = {}
 var _current_clip: String = ""
@@ -40,6 +42,9 @@ var _body_col: CollisionShape3D
 var _breath_vfx: GPUParticles3D
 var _wet_shake_vfx: GPUParticles3D
 var _paw_splash_vfx: GPUParticles3D
+
+func set_yard_floodlight(light_node: Light3D) -> void:
+	_yard_light = light_node
 
 func _ready() -> void:
 	if not ambient_only:
@@ -229,6 +234,7 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 
+	_decoy_focus_timer = maxf(0.0, _decoy_focus_timer - delta)
 	var dist := global_position.distance_to(player.global_position)
 	var pressure := clampf(1.0 - (dist / 18.0), 0.0, 1.0)
 	if state == DogState.SLEEPING:
@@ -244,7 +250,17 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 			_play_anim("idle", 0.25, 0.45)
-			if dist < 1.55:
+			var is_dark := _is_yard_dark()
+			var wake_dist := 1.45 if is_dark else 1.85
+			var in_cover := false
+			if player is ChotuController25D:
+				var ch := player as ChotuController25D
+				in_cover = ch.is_in_crawlspace
+				if ch.is_crouching:
+					wake_dist = 0.85
+				elif ch.is_sprinting:
+					wake_dist = 3.25
+			if not in_cover and dist < wake_dist:
 				_enter_alerted(player.global_position)
 		DogState.CURIOUS:
 			_move_toward_pos(_target_pos, walk_speed, delta)
@@ -255,7 +271,7 @@ func _physics_process(delta: float) -> void:
 				_play_anim("idle", 0.18, 0.9)
 			if can_see:
 				_enter_alerted(player.global_position)
-			elif _horiz_dist(global_position, _target_pos) < 0.8:
+			elif _horiz_dist(global_position, _target_pos) < 0.95:
 				_state_timer -= delta
 				velocity.x = 0.0
 				velocity.z = 0.0
@@ -266,19 +282,19 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 			_face_target(player.global_position)
-			_play_anim("attack", 0.10, 0.75)
+			_play_anim("attack", 0.10, 0.72)
 			_state_timer -= delta
 			if _state_timer <= 0.0:
 				state = DogState.HUNTING if can_see else DogState.STALKING
 		DogState.STALKING:
-			_move_toward_pos(_target_pos, walk_speed * 1.45, delta)
+			_move_toward_pos(_target_pos, walk_speed * 1.35, delta)
 			_play_anim("sneak", 0.14, 1.15)
 			if can_see:
 				state = DogState.HUNTING
 				GullyAudioManager.play_sfx("sfx_dog_stalker_bark_aggro_oneshot", global_position, true, 20.0)
 			elif _horiz_dist(global_position, _target_pos) < 1.0:
 				_lost_sight_timer += delta
-				if _lost_sight_timer >= 4.0:
+				if _lost_sight_timer >= 3.2:
 					state = DogState.RECOVERING
 		DogState.HUNTING:
 			if can_see:
@@ -288,17 +304,19 @@ func _physics_process(delta: float) -> void:
 				_lost_sight_timer += delta
 			_move_toward_pos(_target_pos, chase_speed, delta)
 			var hspd_hunt := Vector2(velocity.x, velocity.z).length()
-			var run_rate := clampf(hspd_hunt / 5.2, 0.95, 1.55)
+			var run_rate := clampf(hspd_hunt / 4.2, 0.95, 1.45)
 			_play_anim("run", 0.08, run_rate)
-			if _lost_sight_timer >= 5.0:
+			if _lost_sight_timer >= 2.8:
 				state = DogState.RECOVERING
 		DogState.RECOVERING:
 			_move_toward_pos(_anchor_pos, walk_speed, delta)
 			_play_anim("walk", 0.16, 0.95)
-			if _horiz_dist(global_position, _anchor_pos) < 0.6:
+			if _horiz_dist(global_position, _anchor_pos) < 0.65:
 				state = DogState.SLEEPING if start_sleeping else DogState.STALKING
 				velocity.x = 0.0
 				velocity.z = 0.0
+				if start_sleeping:
+					_face_dir(Vector3(-1.0, 0.0, 0.0))
 
 	move_and_slide()
 	_update_visual_posture(delta)
@@ -383,15 +401,61 @@ func _update_visual_posture(delta: float) -> void:
 	if _breath_vfx:
 		_breath_vfx.emitting = (state != DogState.SLEEPING) or (sin(_motion_time * 1.4) > 0.35)
 
+func _is_yard_dark() -> bool:
+	return _yard_light != null and is_instance_valid(_yard_light) and not _yard_light.visible
+
 func _can_see_player(player: Node3D, dist: float) -> bool:
-	if dist > vision_range:
+	var is_dark := _is_yard_dark()
+	var eff_range := vision_range * (0.50 if is_dark else 1.0)
+	if dist > eff_range:
 		return false
+
+	var crouching := false
+	var sprinting := false
 	if player is ChotuController25D:
 		var chotu := player as ChotuController25D
 		if chotu.is_in_crawlspace:
 			return false
-		if chotu.is_crouching and dist > 4.2 and GullyChaosDirector.lightning_timer <= 0.0:
+		crouching = chotu.is_crouching
+		sprinting = chotu.is_sprinting
+
+	# Real directional vision cone: hound cannot spot Chotu behind its back unless he walks right into its flanks!
+	var to_p := Vector3(player.global_position.x - global_position.x, 0.0, player.global_position.z - global_position.z)
+	var cos_ang := 1.0
+	if to_p.length_squared() > 0.001:
+		cos_ang = _facing_dir.normalized().dot(to_p.normalized())
+
+	# While lured by a thrown decoy, stay focused on the decoy unless Chotu steps right in front of its nose or sprints nearby
+	if _decoy_focus_timer > 0.0:
+		if sprinting and dist < 3.0:
+			_decoy_focus_timer = 0.0
+		elif cos_ang > 0.35 and dist < 2.1:
+			_decoy_focus_timer = 0.0
+		else:
 			return false
+
+	if cos_ang < 0.10:
+		# Behind the dog's line of sight — crouching stealth passes safely behind its back!
+		if crouching or dist > 1.25:
+			return false
+	else:
+		# Forward vision cone: darkness from cutting the meter box power halves crouch detection range!
+		if crouching and GullyChaosDirector.lightning_timer <= 0.0:
+			var crouch_sight := 1.95 if is_dark else 3.25
+			if dist > crouch_sight:
+				return false
+
+	# Solid world line-of-sight check so the hound never sees through crates or walls
+	var world := get_world_3d()
+	if dist > 1.6 and world != null and world.direct_space_state != null:
+		var eye_pos := global_position + Vector3(0.0, 0.82, 0.0)
+		var target_eye := player.global_position + Vector3(0.0, 0.36, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(eye_pos, target_eye, 1 << 0)
+		q.exclude = [get_rid()]
+		var hit := world.direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			return false
+
 	return true
 
 func _move_toward_pos(tpos: Vector3, spd: float, _delta: float) -> void:
@@ -423,7 +487,7 @@ func _enter_alerted(tpos: Vector3) -> void:
 	var was_sleeping := (state == DogState.SLEEPING)
 	state = DogState.ALERTED
 	_target_pos = tpos
-	_state_timer = 0.6
+	_state_timer = 0.72
 	_lost_sight_timer = 0.0
 	GullyAudioManager.play_sfx("sfx_dog_stalker_growl_alert_oneshot", global_position, true, 20.0)
 	GullyEventBus.camera_trauma_requested.emit(0.14, global_position)
@@ -444,7 +508,8 @@ func _on_noise_emitted(world_pos: Vector3, intensity: float, radius: float, tag:
 		var was_sleeping := (state == DogState.SLEEPING)
 		state = DogState.CURIOUS
 		_target_pos = world_pos
-		_state_timer = 5.5
+		_state_timer = 6.2
+		_decoy_focus_timer = 6.5
 		_lost_sight_timer = 0.0
 		_face_target(world_pos)
 		GullyAudioManager.play_sfx("sfx_dog_stalker_growl_alert_oneshot", global_position, true, 18.0)
@@ -452,9 +517,9 @@ func _on_noise_emitted(world_pos: Vector3, intensity: float, radius: float, tag:
 			_wet_shake_vfx.restart()
 			_wet_shake_vfx.emitting = true
 		return
-	if state == DogState.SLEEPING and eff > 0.55 and dist <= 14.0:
+	if state == DogState.SLEEPING and eff > 0.62 and dist <= 12.5:
 		_enter_alerted(world_pos)
-	elif state != DogState.HUNTING and eff > 0.35:
+	elif state != DogState.HUNTING and _decoy_focus_timer <= 0.0 and eff > 0.42:
 		state = DogState.CURIOUS
 		_target_pos = world_pos
 		_state_timer = 3.5
@@ -470,7 +535,7 @@ func _on_kill_entered(body: Node3D) -> void:
 		return
 	if body is ChotuController25D and (body as ChotuController25D).is_in_crawlspace:
 		return
-	if state != DogState.SLEEPING:
+	if state != DogState.SLEEPING and _decoy_focus_timer <= 0.0:
 		_play_anim("attack", 0.05, 1.5, true)
 		GullyEventBus.player_died.emit(&"dog_bite", global_position)
 
@@ -480,7 +545,9 @@ func reset_to_anchor() -> void:
 	velocity = Vector3.ZERO
 	state = DogState.SLEEPING if start_sleeping else DogState.STALKING
 	_lost_sight_timer = 0.0
+	_decoy_focus_timer = 0.0
 	_current_clip = ""
+	_face_dir(Vector3(-1.0, 0.0, 0.0))
 	_play_anim("idle", 0.08, 0.5, true)
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 

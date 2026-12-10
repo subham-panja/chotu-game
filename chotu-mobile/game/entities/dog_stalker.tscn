@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://addons/gully_core/ai/dog_stalker.gd" id="1_dog_script"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dog_body"]
-size = Vector3(2.35, 1.50, 0.92)
+size = Vector3(1.45, 1.15, 0.68)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dog_kill"]
-size = Vector3(2.55, 1.45, 1.25)
+size = Vector3(1.48, 1.05, 0.78)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dog"]
 albedo_color = Color(0.22, 0.16, 0.12, 1)
@@ -37,11 +37,11 @@ size = Vector3(0.08, 0.07, 0.28)
 
 [node name="DogStalker" type="CharacterBody3D"]
 collision_layer = 4
-collision_mask = 1
+collision_mask = 9
 script = ExtResource("1_dog_script")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
 shape = SubResource("BoxShape3D_dog_body")
 
 [node name="VisualRoot" type="Node3D" parent="."]
@@ -96,5 +96,5 @@ collision_layer = 4
 collision_mask = 2
 
 [node name="KillShape" type="CollisionShape3D" parent="KillZone"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.18, 0.54, 0)
 shape = SubResource("BoxShape3D_dog_kill")

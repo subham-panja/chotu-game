@@ -196,18 +196,18 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 
-	# Looming jute grain sacks stacked flush against the wet Lakhori brick wall (auto_solid AABB colliders!)
+	# Looming jute grain sacks tucked cleanly against the wet Lakhori brick wall (never protruding into walkable track!)
 	GrayboxStageFactory.add_glb_prop(
-		self, "JuteSacks_Spawn", Vector3(-0.35, 0.0, -1.96), S01_SACKS, 1.56, 14.0,
-		{"roughness": 0.86, "auto_solid": true}
+		self, "JuteSacks_Spawn", Vector3(-0.35, 0.0, -2.18), S01_SACKS, 1.52, 14.0,
+		{"roughness": 0.86, "solid_size": Vector3(1.45, 1.45, 1.15)}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "JuteSacks_Gutter", Vector3(21.4, 0.0, -2.00), S01_SACKS, 1.48, -24.0,
-		{"roughness": 0.86, "auto_solid": true}
+		self, "JuteSacks_Gutter", Vector3(21.4, 0.0, -2.20), S01_SACKS, 1.46, -24.0,
+		{"roughness": 0.86, "solid_size": Vector3(1.40, 1.40, 1.15)}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "JuteSacks_StallFlank", Vector3(48.8, 0.0, -1.96), S01_SACKS, 1.58, 12.0,
-		{"roughness": 0.86, "auto_solid": true}
+		self, "JuteSacks_StallFlank", Vector3(48.8, 0.0, -2.18), S01_SACKS, 1.54, 12.0,
+		{"roughness": 0.86, "solid_size": Vector3(1.45, 1.48, 1.15)}
 	)
 
 	# WalkFloor_01A (-3.5..14.5) + GutterGap_01 (14.5..16.7) + WalkFloor_01B (16.7..111.5)
@@ -272,10 +272,10 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 
-	# Monumental Shuttered Paan Stall flush against rear brick wall with real AABB collision
+	# Monumental Shuttered Paan Stall flush against rear brick wall with clean wall-aligned collider (never blocks lane!)
 	GrayboxStageFactory.add_glb_prop(
-		self, "ShutteredPaanStall_Solid", Vector3(43.2, 0.0, -1.94), S01_PAAN, 4.10, 0.0,
-		{"roughness": 0.66, "auto_solid": true}
+		self, "ShutteredPaanStall_Solid", Vector3(43.2, 0.0, -2.30), S01_PAAN, 4.10, 0.0,
+		{"roughness": 0.66, "solid_size": Vector3(3.40, 4.05, 1.35)}
 	)
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
@@ -309,7 +309,7 @@ func _build_stage_01() -> Vector3:
 	# Contextual 4-Way Courtyard around the Diya & Shuttered Paan Stall (W/S unlocks full 3D walk & turning!)
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_S01_PaanCourtyard", "Paan Courtyard",
-		Vector3(44.5, 1.2, 0.0), Vector3(18.0, 3.4, 3.8), -1.15, 1.20, 0.0
+		Vector3(44.5, 1.2, 0.0), Vector3(18.0, 3.4, 4.0), -1.45, 1.25, 0.0
 	)
 	# Purposeful throwable decoys: Kulhad by spawn sacks (practice throw) + Lakhori Brick right before the huge Rat Swarm!
 	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryKulhad", Vector3(5.6, 0.16, -0.30), "Clay Kulhad", "kulhad")
@@ -432,12 +432,12 @@ func _build_stage_02() -> Vector3:
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_02A", 2, Vector3(118.0, 0.2, 0.0))
 
-	# Interactive Sparking Delhi Electric Meter Box bolted flush onto rear brick wall (s02_delhi_electric_meter_box_34.glb)
+	# Interactive Sparking Delhi Electric Meter Box bolted flush onto rear brick wall (reachable in 4D Yard!)
 	var meter_box := GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"ElectricMeterBox_02",
-		Vector3(127.0, 0.72, -2.42),
-		"Pull Fuse Lever",
+		Vector3(127.0, 0.72, -2.18),
+		"Cut Power",
 		"Fuse snapped! The harsh yard floodlight dies — shadows cover your approach.",
 		S02_METER,
 		2.05,
@@ -449,22 +449,22 @@ func _build_stage_02() -> Vector3:
 			"highlight_energy": 1.2,
 			"roughness": 0.52,
 			"metallic": 0.4,
-			"trigger_size": Vector3(2.4, 2.2, 3.2),
-			"trigger_offset": Vector3(0.0, 0.35, 1.95),
+			"trigger_size": Vector3(2.2, 2.2, 2.2),
+			"trigger_offset": Vector3(0.0, 0.35, 1.05),
 		}
 	)
 	meter_box.toggle_light_paths.append(meter_box.get_path_to(yard_flood))
-	GrayboxStageFactory.add_warm_lantern(self, "MeterSparkLight", Vector3(127.0, 1.82, -1.96), Color(0.52, 0.84, 1.0), 1.4, 5.2, true, false)
-	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.78, -1.98))
+	GrayboxStageFactory.add_warm_lantern(self, "MeterSparkLight", Vector3(127.0, 1.82, -1.78), Color(0.52, 0.84, 1.0), 1.4, 5.2, true, false)
+	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.78, -1.80))
 
-	# Contextual 4-Way Yard around Meter Box, Tin Cans & Dog Awning (full W/A/S/D maneuvering!)
+	# Wide Contextual 4-Way Yard covering Meter Box (X=127), Tin Cans (138), Dog Awning (154) & Veg Crate (165)!
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_S02_RickshawYard", "Rickshaw Yard",
-		Vector3(142.0, 1.2, 0.0), Vector3(38.0, 3.6, 3.9), -1.20, 1.30, 0.0
+		Vector3(148.0, 1.2, 0.0), Vector3(54.0, 3.6, 4.4), -1.75, 1.38, 0.0
 	)
 	# Purposeful throwables placed right in cover pockets before the giant Dog Stalker
 	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryKulhad", Vector3(123.6, 0.16, -0.32), "Clay Kulhad", "kulhad")
-	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryLota", Vector3(145.6, 0.16, -0.45), "Brass Lota", "lota")
+	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryLota", Vector3(145.6, 0.16, 0.45), "Brass Lota", "lota")
 	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardA", Vector3(135.0, 0.22, -0.35), Vector2(36.0, 4.8), 0.16)
 	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardB", Vector3(186.0, 0.22, -0.35), Vector2(38.0, 4.8), 0.15)
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S02_DogAwningRunoff", Vector3(154.0, 3.38, -0.58), 4.4)
@@ -493,15 +493,20 @@ func _build_stage_02() -> Vector3:
 	add_child(cans)
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_02B", 143.0, 0.0, 2.6)
 
-	# Looming Scrap Tire Stacks flush against rear brick wall with real AABB collision
-	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_01", Vector3(147.8, 0.0, -2.02), S02_TIRES, 1.82, 22.0, {"roughness": 0.82, "auto_solid": true})
-	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_02", Vector3(171.4, 0.0, -2.00), S02_TIRES, 1.72, -38.0, {"roughness": 0.82, "auto_solid": true})
-	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_03", Vector3(186.2, 0.0, -1.98), S02_TIRES, 1.66, 58.0, {"roughness": 0.82, "auto_solid": true})
+	# Looming Scrap Tire Stacks tucked cleanly against rear brick wall (front face stops at Z=-1.60!)
+	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_01", Vector3(147.8, 0.0, -2.22), S02_TIRES, 1.78, 22.0, {"roughness": 0.82, "solid_size": Vector3(1.45, 1.72, 1.20)})
+	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_02", Vector3(171.4, 0.0, -2.22), S02_TIRES, 1.70, -38.0, {"roughness": 0.82, "solid_size": Vector3(1.40, 1.65, 1.20)})
+	GrayboxStageFactory.add_glb_prop(self, "ScrapTires_03", Vector3(186.2, 0.0, -2.22), S02_TIRES, 1.64, 58.0, {"roughness": 0.82, "solid_size": Vector3(1.40, 1.60, 1.20)})
 
-	# Beat 2B: Corrugated Dog Awning flush against wall + Roosting Pigeons + Giant DogStalker_02
+	# Beat 2B: Open-Underside Corrugated Dog Awning (roof-only collider so it NEVER blocks the yard!) + Giant DogStalker_02 tucked under it
 	GrayboxStageFactory.add_glb_prop(
-		self, "DogShelterAwning", Vector3(154.0, 0.0, -1.96), S02_AWNING, 3.55, 0.0,
-		{"roughness": 0.56, "metallic": 0.38, "auto_solid": true}
+		self, "DogShelterAwning", Vector3(154.0, 0.0, -2.18), S02_AWNING, 3.55, 0.0,
+		{
+			"roughness": 0.56,
+			"metallic": 0.38,
+			"solid_size": Vector3(3.15, 0.85, 1.55),
+			"solid_offset": Vector3(0.0, 3.05, 0.0),
+		}
 	)
 	var yard_pigeons := PigeonFlock.new()
 	yard_pigeons.name = "YardPigeons_Awning"
@@ -522,14 +527,16 @@ func _build_stage_02() -> Vector3:
 		self, "CamZone_02_DogYard", Vector3(158.0, 1.8, 0.0), Vector3(26.0, 5.0, 3.5),
 		Vector3(1.8, 1.95, 10.4), 40.0, -8.0
 	)
+	# Dog sleeps tucked under its corrugated shelter at Z = -0.92, leaving a clear stealth curb along Z = +1.15..+1.35!
 	var dog := DOG_SCENE.instantiate() as DogStalker
 	dog.name = "DogStalker_02"
-	dog.position = Vector3(154.0, 0.0, 0.0)
-	dog.patrol_min_x = 128.0
-	dog.patrol_max_x = 205.0
-	dog.patrol_min_z = -1.20
-	dog.patrol_max_z = 1.25
+	dog.position = Vector3(154.0, 0.0, -0.92)
+	dog.patrol_min_x = 130.0
+	dog.patrol_max_x = 198.0
+	dog.patrol_min_z = -1.35
+	dog.patrol_max_z = 1.28
 	add_child(dog)
+	dog.set_yard_floodlight(yard_flood)
 
 	# Grounded Old Delhi wildlife on sandstone ledges & tucked by tires
 	GrayboxStageFactory.add_decor_box(self, "YardWallLedge_02", Vector3(132.5, 2.78, -2.25), Vector3(5.2, 0.24, 0.95), Color(0.26, 0.21, 0.19))
@@ -581,7 +588,7 @@ func _build_stage_02() -> Vector3:
 	)
 	GrayboxStageFactory.add_glb_push_crate(self, "RaddiCrate_02", Vector3(204.0, 0.56, 0.0), 197.0, 217.5, S02_RADDI)
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(212.0, 1.3, 0.0), Vector3(209.5, 1.45, -0.5), true)
-	GrayboxStageFactory.add_glb_prop(self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -2.02), S01_PAAN, 4.0, 0.0, {"roughness": 0.68, "auto_solid": true})
+	GrayboxStageFactory.add_glb_prop(self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -2.32), S01_PAAN, 4.0, 0.0, {"roughness": 0.68, "solid_size": Vector3(3.30, 4.0, 1.35)})
 
 	# Retaining Wall Ledge Ascent (s02_retaining_wall_ledge_34.glb) -> Exit Portal
 	GrayboxStageFactory.add_glb_prop(
@@ -628,33 +635,33 @@ func _build_stage_03() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_03", Vector3(308.0, 6.6, -2.08), Color(1.0, 0.64, 0.24), 3.0, 14.0)
 	GrayboxStageFactory.add_warm_lantern(self, "ChaiLantern_Exit", Vector3(340.0, 6.8, -2.08), Color(1.0, 0.72, 0.30), 3.0, 14.0)
 
-	# Row of towering glass Parle biscuit jars lining the rear counter wall (Little Nightmares scale!)
+	# Row of towering glass Parle biscuit jars lining the rear counter wall (clean box collider behind walkway!)
 	GrayboxStageFactory.add_glb_prop(
-		self, "ParleBiscuitJars_A", Vector3(240.5, 2.90, -1.96), S03_BISCUIT_JARS, 1.95, 0.0,
-		{"roughness": 0.24, "metallic": 0.10, "auto_solid": true, "enable_rim": true}
+		self, "ParleBiscuitJars_A", Vector3(240.5, 2.90, -2.18), S03_BISCUIT_JARS, 1.95, 0.0,
+		{"roughness": 0.24, "metallic": 0.10, "solid_size": Vector3(2.2, 1.95, 1.15), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "ParleBiscuitJars_B", Vector3(305.5, 2.90, -1.96), S03_BISCUIT_JARS, 2.05, 8.0,
-		{"roughness": 0.24, "metallic": 0.10, "auto_solid": true, "enable_rim": true}
+		self, "ParleBiscuitJars_B", Vector3(305.5, 2.90, -2.18), S03_BISCUIT_JARS, 2.05, 8.0,
+		{"roughness": 0.24, "metallic": 0.10, "solid_size": Vector3(2.2, 2.05, 1.15), "enable_rim": true}
 	)
 
 	# Glowing Charcoal Angithi Braziers with live rising embers, warm firelight & heat-haze distortion
 	GrayboxStageFactory.add_glb_prop(
-		self, "CharcoalAngithi_01", Vector3(249.0, 2.90, -1.86), S03_ANGITHI, 1.65, 18.0,
-		{"roughness": 0.78, "auto_solid": true, "keep_emissive": true, "emissive_energy": 1.6}
+		self, "CharcoalAngithi_01", Vector3(249.0, 2.90, -2.12), S03_ANGITHI, 1.65, 18.0,
+		{"roughness": 0.78, "solid_size": Vector3(1.45, 1.65, 1.20), "keep_emissive": true, "emissive_energy": 1.6}
 	)
-	GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_AngithiEmbers_01", Vector3(249.0, 3.85, -1.78))
+	GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_AngithiEmbers_01", Vector3(249.0, 3.85, -1.96))
 
 	GrayboxStageFactory.add_glb_prop(
-		self, "CharcoalAngithi_02", Vector3(326.5, 2.90, -1.86), S03_ANGITHI, 1.72, -14.0,
-		{"roughness": 0.78, "auto_solid": true, "keep_emissive": true, "emissive_energy": 1.6}
+		self, "CharcoalAngithi_02", Vector3(326.5, 2.90, -2.12), S03_ANGITHI, 1.72, -14.0,
+		{"roughness": 0.78, "solid_size": Vector3(1.50, 1.72, 1.20), "keep_emissive": true, "emissive_energy": 1.6}
 	)
-	GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_AngithiEmbers_02", Vector3(326.5, 3.92, -1.78))
+	GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_AngithiEmbers_02", Vector3(326.5, 3.92, -1.96))
 
 	# Towering Brass Samovar Boilers steaming continuously along the rear deck + Red Steam Valve & rhythmic jet
 	GrayboxStageFactory.add_glb_prop(
-		self, "BrassSamovar_01", Vector3(256.2, 2.90, -1.92), S03_SAMOVAR, 3.45, 0.0,
-		{"roughness": 0.30, "metallic": 0.72, "auto_solid": true, "enable_rim": true}
+		self, "BrassSamovar_01", Vector3(256.2, 2.90, -2.16), S03_SAMOVAR, 3.45, 0.0,
+		{"roughness": 0.30, "metallic": 0.72, "solid_size": Vector3(1.85, 3.45, 1.25), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_SamovarSteam_01", Vector3(256.2, 5.95, -1.75), 0.75, Color(0.95, 0.91, 0.84))
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false, S03_STEAM_VALVE)
@@ -700,8 +707,8 @@ func _build_stage_03() -> Vector3:
 
 	# Second Brass Samovar + Tilted Metal Tea Tray smooth ramp + Pushable Giant Aluminum Chai Kettle!
 	GrayboxStageFactory.add_glb_prop(
-		self, "BrassSamovar_02", Vector3(336.0, 2.90, -1.92), S03_SAMOVAR, 3.60, -12.0,
-		{"roughness": 0.30, "metallic": 0.72, "auto_solid": true, "enable_rim": true}
+		self, "BrassSamovar_02", Vector3(336.0, 2.90, -2.16), S03_SAMOVAR, 3.60, -12.0,
+		{"roughness": 0.30, "metallic": 0.72, "solid_size": Vector3(1.85, 3.60, 1.25), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_SamovarSteam_02", Vector3(336.0, 6.10, -1.75), 0.78, Color(0.95, 0.91, 0.84))
 
@@ -761,14 +768,14 @@ func _build_stage_04() -> Vector3:
 
 	# Open Turmeric Sacks & Steaming Copper Milk Cauldron on entry marble slab
 	GrayboxStageFactory.add_glb_prop(
-		self, "OpenTurmericSack_Entry", Vector3(360.5, 2.90, -1.94), S04_TURMERIC_SACK, 1.65, 18.0,
-		{"roughness": 0.86, "auto_solid": true, "enable_rim": true}
+		self, "OpenTurmericSack_Entry", Vector3(360.5, 2.90, -2.16), S04_TURMERIC_SACK, 1.65, 18.0,
+		{"roughness": 0.86, "solid_size": Vector3(1.45, 1.65, 1.20), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_spice_dust_vfx(self, "VFX_TurmericDust_Entry", Vector3(364.0, 4.2, -0.8), 16.0, Color(0.98, 0.72, 0.18))
 
 	GrayboxStageFactory.add_glb_prop(
-		self, "CopperMilkCauldron_Entry", Vector3(379.5, 2.90, -1.84), S04_CAULDRON, 2.25, -14.0,
-		{"roughness": 0.30, "metallic": 0.76, "auto_solid": true, "enable_rim": true}
+		self, "CopperMilkCauldron_Entry", Vector3(379.5, 2.90, -2.14), S04_CAULDRON, 2.25, -14.0,
+		{"roughness": 0.30, "metallic": 0.76, "solid_size": Vector3(1.80, 2.25, 1.25), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_01", Vector3(379.5, 4.75, -1.75), 0.92, Color(0.98, 0.95, 0.88))
 
@@ -832,22 +839,22 @@ func _build_stage_04() -> Vector3:
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(416.0, 3.10, 0.0))
 
-	# Wall-flush towering Wooden Spice Shelf Units (Little Nightmares vertical architecture!)
+	# Wall-flush towering Wooden Spice Shelf Units (clean wall-side colliders behind Z=-1.60!)
 	GrayboxStageFactory.add_glb_prop(
-		self, "SpiceShelfUnit_A", Vector3(424.5, 2.90, -2.14), S04_SPICE_SHELF, 4.25, 0.0,
-		{"roughness": 0.72, "auto_solid": true, "enable_rim": true}
+		self, "SpiceShelfUnit_A", Vector3(424.5, 2.90, -2.32), S04_SPICE_SHELF, 4.25, 0.0,
+		{"roughness": 0.72, "solid_size": Vector3(3.40, 4.25, 1.30), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "SpiceShelfUnit_B", Vector3(436.0, 2.90, -2.14), S04_SPICE_SHELF, 4.25, 0.0,
-		{"roughness": 0.72, "auto_solid": true, "enable_rim": true}
+		self, "SpiceShelfUnit_B", Vector3(436.0, 2.90, -2.32), S04_SPICE_SHELF, 4.25, 0.0,
+		{"roughness": 0.72, "solid_size": Vector3(3.40, 4.25, 1.30), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "SpiceShelfUnit_C", Vector3(447.5, 2.90, -2.14), S04_SPICE_SHELF, 4.25, 0.0,
-		{"roughness": 0.72, "auto_solid": true, "enable_rim": true}
+		self, "SpiceShelfUnit_C", Vector3(447.5, 2.90, -2.32), S04_SPICE_SHELF, 4.25, 0.0,
+		{"roughness": 0.72, "solid_size": Vector3(3.40, 4.25, 1.30), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "OpenTurmericSack_Lane", Vector3(419.0, 2.90, -1.94), S04_TURMERIC_SACK, 1.55, -24.0,
-		{"roughness": 0.86, "auto_solid": true}
+		self, "OpenTurmericSack_Lane", Vector3(419.0, 2.90, -2.18), S04_TURMERIC_SACK, 1.55, -24.0,
+		{"roughness": 0.86, "solid_size": Vector3(1.40, 1.55, 1.15)}
 	)
 	GrayboxStageFactory.add_spice_dust_vfx(self, "VFX_TurmericDust_Lane", Vector3(438.0, 4.3, -0.6), 34.0, Color(0.96, 0.62, 0.18))
 
@@ -893,8 +900,8 @@ func _build_stage_04() -> Vector3:
 		}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "CopperMilkCauldron_Exit", Vector3(461.5, 2.90, -1.86), S04_CAULDRON, 2.35, 22.0,
-		{"roughness": 0.30, "metallic": 0.76, "auto_solid": true, "enable_rim": true}
+		self, "CopperMilkCauldron_Exit", Vector3(461.5, 2.90, -2.16), S04_CAULDRON, 2.35, 22.0,
+		{"roughness": 0.30, "metallic": 0.76, "solid_size": Vector3(1.80, 2.35, 1.25), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_02", Vector3(461.5, 4.82, -1.78), 0.90, Color(0.98, 0.95, 0.88))
 

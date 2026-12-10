@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://addons/gully_core/ai/rat_swarm.gd" id="1_rat"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_swarm"]
-size = Vector3(3.4, 0.65, 1.55)
+size = Vector3(2.9, 0.42, 1.35)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rat"]
 albedo_color = Color(0.18, 0.14, 0.13, 1)
