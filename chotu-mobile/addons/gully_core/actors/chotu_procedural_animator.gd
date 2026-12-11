@@ -55,6 +55,11 @@ enum ActionPose {
 	WALL_BRACE,
 	GIANT_AWE_LOOK,
 	HOOD_WIND_SHIELD,
+	THROW_CHARGE,
+	STAIR_CLIMB,
+	LEDGE_CLIMB_DOWN,
+	HIDE_SPOT_CROUCH,
+	DEATH_COLLAPSE,
 }
 
 class _ProceduralSkeletonModifier extends SkeletonModifier3D:
@@ -192,13 +197,21 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.WALL_BRACE: return &"wall_brace"
 		ActionPose.GIANT_AWE_LOOK: return &"giant_awe_look"
 		ActionPose.HOOD_WIND_SHIELD: return &"hood_wind_shield"
+		ActionPose.THROW_CHARGE: return &"throw_charge"
+		ActionPose.STAIR_CLIMB: return &"stair_climb"
+		ActionPose.LEDGE_CLIMB_DOWN: return &"ledge_climb_down"
+		ActionPose.HIDE_SPOT_CROUCH: return &"hide_spot_crouch"
+		ActionPose.DEATH_COLLAPSE: return &"death_collapse"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
 	if _skeleton == null or not is_instance_valid(_skeleton):
 		return
-	_phase_time += delta
-	_life_time += delta
+	var eff_dt := delta
+	if current_pose == ActionPose.DEATH_COLLAPSE and Engine.time_scale > 0.01:
+		eff_dt = delta / Engine.time_scale
+	_phase_time += eff_dt
+	_life_time += eff_dt
 
 	var target_w := 0.0 if current_pose == ActionPose.NONE else 1.0
 	var fast_blend := (
@@ -212,12 +225,15 @@ func _process(delta: float) -> void:
 		or current_pose == ActionPose.VALVE_CLIMB_UP
 		or current_pose == ActionPose.VALVE_HANG_TURN
 		or current_pose == ActionPose.VALVE_DROP_DOWN
+		or current_pose == ActionPose.STAIR_CLIMB
+		or current_pose == ActionPose.LEDGE_CLIMB_DOWN
+		or current_pose == ActionPose.DEATH_COLLAPSE
 	)
 	var blend_rate := 18.0 if fast_blend else (12.5 if target_w > _pose_weight else 9.0)
-	_pose_weight = lerpf(_pose_weight, target_w, clampf(delta * blend_rate, 0.0, 1.0))
+	_pose_weight = lerpf(_pose_weight, target_w, clampf(eff_dt * blend_rate, 0.0, 1.0))
 
 	var desired_head_yaw := clampf(_turn_look_yaw + _threat_look_yaw * 0.62, -0.78, 0.78)
-	_smooth_head_yaw = lerpf(_smooth_head_yaw, desired_head_yaw, clampf(delta * 7.2, 0.0, 1.0))
+	_smooth_head_yaw = lerpf(_smooth_head_yaw, desired_head_yaw, clampf(eff_dt * 7.2, 0.0, 1.0))
 
 func apply_skeleton_modification() -> void:
 	if _skeleton == null or not is_instance_valid(_skeleton):
@@ -320,6 +336,16 @@ func apply_skeleton_modification() -> void:
 			_pose_giant_awe_look(w)
 		ActionPose.HOOD_WIND_SHIELD:
 			_pose_hood_wind_shield(w)
+		ActionPose.THROW_CHARGE:
+			_pose_throw_charge(w, _action_progress)
+		ActionPose.STAIR_CLIMB:
+			_pose_stair_climb(w, _action_progress)
+		ActionPose.LEDGE_CLIMB_DOWN:
+			_pose_ledge_climb_down(w, _action_progress)
+		ActionPose.HIDE_SPOT_CROUCH:
+			_pose_hide_spot_crouch(w, _action_progress)
+		ActionPose.DEATH_COLLAPSE:
+			_pose_death_collapse(w, _action_progress)
 
 # =============================================================================
 # PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
@@ -938,6 +964,112 @@ func _pose_hood_wind_shield(w: float) -> void:
 	_aim_bone_to_dir("RightForeArm", Vector3(0.62, 0.72, 0.30).normalized(), w)
 	_aim_bone_to_dir("LeftArm", Vector3(0.28, -0.52, 0.80).normalized(), w * 0.75)
 	_apply_finger_curl(0.72 * w)
+
+func _pose_throw_charge(w: float, power: float) -> void:
+	# Progressive aiming wind-up: coils deeper as throw power builds from 0% -> 100%, with subtle arm strain near full charge
+	var p := clampf(power, 0.0, 1.0)
+	var strain := sin(_phase_time * 28.0) * 0.018 * p
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.06, -0.22, p) + strain, w)
+	_rotate_bone_armature("Spine1", Vector3.UP, lerpf(-0.18, -0.52, p), w)
+	_rotate_bone_armature("Spine2", Vector3.UP, lerpf(-0.12, -0.34, p), w)
+	_rotate_bone_armature("Head", Vector3.UP, lerpf(0.24, 0.66, p), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.34 - p * 0.22, lerpf(0.18, 0.64, p) + strain, lerpf(0.25, -0.76, p)).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.18, lerpf(0.55, 0.92, p), lerpf(0.45, -0.36, p)).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.26, lerpf(0.06, 0.24, p), 0.94).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.08, lerpf(0.16, 0.34, p), 0.96).normalized(), w)
+	_apply_finger_curl(lerpf(0.70, 0.96, p) * w)
+
+func _pose_stair_climb(w: float, t: float) -> void:
+	# Scrambling up oversized Old Delhi stone stairs: hands reach onto upper riser, high knee hike & push up!
+	var p := clampf(t, 0.0, 1.0)
+	var climb_arc := sin(p * PI)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.34 * climb_arc + 0.14, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.22 * climb_arc, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.28 * climb_arc, w)
+	# Hands plant on the tall stone riser ahead to pull tiny body upward
+	_aim_bone_to_dir("LeftArm", Vector3(0.18, lerpf(0.42, -0.18, p), 0.86).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.18, lerpf(0.54, -0.12, p), 0.84).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.10, lerpf(0.20, -0.52, p), 0.88).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.10, lerpf(0.32, -0.45, p), 0.86).normalized(), w)
+	# High knee step onto the next stair tread
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.10, lerpf(-0.15, 0.32, climb_arc), 0.94).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.86, -0.48).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.08, -0.78, lerpf(0.30, -0.35, p)).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.82, -0.56).normalized(), w)
+	_apply_finger_curl(0.75 * w)
+
+func _pose_ledge_climb_down(w: float, t: float) -> void:
+	# Careful hand-over-hand lowering down a tall stone ledge instead of blindly jumping!
+	var p := clampf(t, 0.0, 1.0)
+	var reach_up := smoothstep(0.12, 0.78, p)
+	var foot_reach := sin(p * PI * 2.0) * 0.12
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.36, -0.08, reach_up), w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(0.24, -0.06, reach_up), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(0.28, -0.26, reach_up), w)
+	# Hands stay firmly gripping the wet stone edge above as body lowers down
+	_aim_bone_to_dir("LeftArm", Vector3(0.18, lerpf(-0.22, 0.92, reach_up), lerpf(0.88, 0.34, reach_up)).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.18, lerpf(-0.22, 0.92, reach_up), lerpf(0.88, 0.34, reach_up)).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.06, lerpf(-0.48, 0.88, reach_up), lerpf(0.84, 0.42, reach_up)).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.06, lerpf(-0.48, 0.88, reach_up), lerpf(0.84, 0.42, reach_up)).normalized(), w)
+	# Legs carefully feeling downward toward the cobbles below
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.06, -0.92, 0.18 + foot_reach).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.04, -0.94, -0.24).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.06, -0.92, 0.18 - foot_reach).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.04, -0.94, -0.24).normalized(), w)
+	_apply_finger_curl(0.92 * w)
+
+func _pose_hide_spot_crouch(w: float, tension: float) -> void:
+	# Tightly tucked inside a shadowed hiding alcove: knees pulled up, hood down, shivering quietly while peeking out!
+	var t := clampf(tension, 0.0, 1.0)
+	var breath := sin(_phase_time * lerpf(3.4, 9.2, t)) * lerpf(0.025, 0.058, t)
+	var shiver := sin(_phase_time * 26.0) * 0.020 * maxf(t, 0.25)
+	var peek := _threat_look_yaw * 0.60 + sin(_phase_time * 1.3) * 0.12
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.34 + breath, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.28 + shiver, w)
+	_rotate_bone_armature("Neck", Vector3.UP, peek * 0.45, w)
+	_rotate_bone_armature("Head", Vector3.UP, peek * 0.55, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.24, w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.14, -0.42, 0.88).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.06, -0.74, -0.66).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.14, -0.42, 0.88).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.06, -0.74, -0.66).normalized(), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.68 + shiver, 0.68).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.24, -0.68 - shiver, 0.68).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.58, 0.26, 0.76).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.58, 0.26, 0.76).normalized(), w)
+	_apply_finger_curl(0.84 * w)
+
+func _pose_death_collapse(w: float, t: float) -> void:
+	# Dramatic AAA 3-beat skeletal horror collapse (recoil -> knees buckle -> limp crumple on wet cobbles)
+	var p := clampf(t, 0.0, 1.0)
+	var recoil := smoothstep(0.0, 0.24, p) * (1.0 - smoothstep(0.24, 0.55, p))
+	var buckle := smoothstep(0.16, 0.68, p)
+	var limp := smoothstep(0.58, 1.0, p)
+
+	# Spine arches back in shock, then crumples forward & sideways limply
+	var spine_pitch := -0.34 * recoil + 0.52 * buckle + 0.22 * limp
+	var spine_roll := 0.26 * buckle + 0.34 * limp
+	_rotate_bone_armature("Spine", Vector3.RIGHT, spine_pitch, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.32 * buckle, w)
+	_rotate_bone_armature("Spine2", Vector3.FORWARD, spine_roll, w)
+	_rotate_bone_armature("Neck", Vector3.RIGHT, -0.32 * recoil + 0.42 * limp, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.26 * recoil + 0.48 * limp, w)
+	_rotate_bone_armature("Head", Vector3.UP, 0.38 * limp, w)
+
+	# Knees give out completely under weight
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.16, lerpf(-0.88, -0.26, buckle), lerpf(0.18, 0.94, buckle)).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.08, -0.72, -0.68).normalized(), w * buckle)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.22, lerpf(-0.88, -0.38, buckle), lerpf(0.14, 0.88, buckle)).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.10, -0.76, -0.64).normalized(), w * buckle)
+
+	# Arms fling upward in startled defense then fall limply across the cobblestones
+	var arm_y := lerpf(0.44, -0.78, smoothstep(0.22, 0.92, p))
+	var arm_z := lerpf(0.76, 0.34, limp)
+	_aim_bone_to_dir("LeftArm", Vector3(0.52 + 0.22 * limp, arm_y, arm_z).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.48 - 0.18 * limp, arm_y - 0.10, arm_z + 0.12).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.22, lerpf(0.66, -0.82, smoothstep(0.26, 0.96, p)), 0.48).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.24, lerpf(0.62, -0.86, smoothstep(0.26, 0.96, p)), 0.44).normalized(), w)
+	_apply_finger_curl(lerpf(0.75, 0.08, limp) * w)
 
 # =============================================================================
 # LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS

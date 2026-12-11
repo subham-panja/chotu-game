@@ -8,39 +8,53 @@ extends CharacterBody3D
 ##   ledge_hang, ledge_pull_up, ledge_settle_down, climb_hold, climb_up, climb_down, valve_turn.
 ## - Complete pooled Chotu VFXRig + live wet-cobble water ripple broadcaster.
 
-const WALK_SPEED := 2.85
-const CROUCH_SPEED := 1.45
-const SPRINT_SPEED := 5.15
-const GRAB_MOVE_SPEED := 1.42
-const HOLD_WALK_SPEED := 2.15
-const CLIMB_SPEED := 2.45
+# Haunted stealth-horror movement speeds (calibrated 1:1 with Mixamo stride so feet NEVER glide!)
+const WALK_SPEED := 1.65
+const CROUCH_SPEED := 0.92
+const SPRINT_SPEED := 2.85
+const GRAB_MOVE_SPEED := 0.98
+const HOLD_WALK_SPEED := 1.32
+const HEAVY_HOLD_WALK_SPEED := 0.96
+const CLIMB_SPEED := 1.85
+
+# Exact stride speed references matching chotu_front.glb walk/sprint/crouch_walk root travel
+const ANIM_WALK_STRIDE_SPEED := 1.72
+const ANIM_SPRINT_STRIDE_SPEED := 2.95
+const ANIM_CROUCH_STRIDE_SPEED := 1.02
 
 const GRAVITY := 24.0
-const JUMP_VELOCITY := 8.15 # Crisp Little Nightmares hop for a tiny 0.66m raincoat child
+const JUMP_VELOCITY := 7.85 # Crisp Little Nightmares hop for a tiny 0.66m raincoat child
 const JUMP_RELEASE_MULT := 0.55
 const COYOTE_TIME := 0.13
 const JUMP_BUFFER_TIME := 0.15
 
-const LEDGE_HANG_SEC := 0.15
-const LEDGE_PULL_UP_SEC := 0.26
-const LEDGE_SETTLE_SEC := 0.15
-const PICKUP_DOWN_SEC := 0.22
-const LIFT_UP_SEC := 0.24
-const PUT_DOWN_SEC := 0.24
-const THROW_WINDUP_SEC := 0.16
+const LEDGE_HANG_SEC := 0.16
+const LEDGE_PULL_UP_SEC := 0.28
+const LEDGE_SETTLE_SEC := 0.16
+const LEDGE_CLIMB_DOWN_TURN_SEC := 0.22
+const LEDGE_CLIMB_DOWN_DESCEND_SEC := 0.62
+const STAIR_CLIMB_SEC := 0.30
+const PICKUP_DOWN_SEC := 0.26
+const LIFT_UP_SEC := 0.28
+const PUT_DOWN_SEC := 0.26
+const THROW_CHARGE_MAX_SEC := 1.05
+const THROW_WINDUP_SEC := 0.12
 const THROW_RELEASE_SEC := 0.24
-const THROW_SPEED_HORIZ := 7.4
-const THROW_SPEED_UP := 4.35
+const THROW_SPEED_HORIZ_MIN := 3.2
+const THROW_SPEED_HORIZ_MAX := 11.4
+const THROW_SPEED_UP_MIN := 2.6
+const THROW_SPEED_UP_MAX := 5.5
 const INSPECT_ANIM_SEC := 0.85
 const LEVER_ANIM_SEC := 0.95
 const KNOCK_ANIM_SEC := 0.78
 const FEAR_FLINCH_SEC := 0.48
-const LAND_HEAVY_SEC := 0.30
+const LAND_HEAVY_SEC := 0.32
 const LAND_SOFT_SEC := 0.22
 const VALVE_CLIMB_UP_SEC := 0.42
 const VALVE_DROP_DOWN_SEC := 0.26
 const SKID_STOP_SEC := 0.26
 const TIRED_PANT_SEC := 1.25
+const IDLE_FEAR_DELAY_SEC := 2.8
 
 const STAND_HEIGHT := 0.64
 const CROUCH_HEIGHT := 0.38
@@ -48,8 +62,8 @@ const CAPSULE_RADIUS := 0.145
 
 const DEFAULT_CHARACTER_GLB := "res://assets/characters/chotu_front.glb"
 
-enum LedgePhase { NONE, HANG, PULL_UP, SETTLE_DOWN }
-enum CarryPhase { NONE, PICKUP_DOWN, LIFT_UP, HOLDING, PUT_DOWN, THROW_WINDUP, THROW_RELEASE }
+enum LedgePhase { NONE, HANG, PULL_UP, SETTLE_DOWN, CLIMB_DOWN_TURN, CLIMB_DOWN_DESCEND }
+enum CarryPhase { NONE, PICKUP_DOWN, LIFT_UP, HOLDING, PUT_DOWN, THROW_CHARGE, THROW_WINDUP, THROW_RELEASE }
 enum ValvePhase { NONE, CLIMB_UP, CRANKING, DROP_DOWN }
 
 @export var character_glb_path: String = DEFAULT_CHARACTER_GLB
@@ -69,6 +83,7 @@ var is_crouching: bool = false
 var is_sprinting: bool = false
 var is_in_puddle: bool = false
 var is_in_crawlspace: bool = false
+var is_hidden_in_spot: bool = false
 var is_climbing: bool = false
 var is_hoisting_ledge: bool = false
 var is_dead: bool = false
@@ -89,8 +104,12 @@ var _carried_prop: CarryableProp = null
 var _pending_carry_prop: CarryableProp = null
 var _carry_phase: CarryPhase = CarryPhase.NONE
 var _carry_timer: float = 0.0
+var _throw_charge: float = 0.0
 var _is_turning_valve: bool = false
 var _nearby_interactables: Array[Node] = []
+var _nearby_hiding_spots: Array[HidingSpot] = []
+var _active_hiding_spot: HidingSpot = null
+var _hide_hold_timer: float = 0.0
 var _active_cable: ClimbableCable = null
 var _external_wind_x: float = 0.0
 var _target_visual_yaw: float = 0.0
@@ -105,6 +124,7 @@ var _last_air_vy: float = 0.0
 var _air_fall_time: float = 0.0
 var _is_edge_teetering: bool = false
 var _death_tween: Tween = null
+var _death_collapse_progress: float = 0.0
 var _breath_timer: float = 0.0
 var _coat_shake_timer: float = 4.2
 var _current_tension: float = 0.0
@@ -114,6 +134,7 @@ var _flinch_cooldown: float = 0.0
 var _land_heavy_timer: float = 0.0
 var _land_soft_timer: float = 0.0
 var _idle_rain_timer: float = 0.0
+var _no_input_timer: float = 0.0
 var _action_anim_timer: float = 0.0
 var _action_anim_duration: float = 0.45
 var _action_anim_pose: ChotuProceduralAnimator.ActionPose = ChotuProceduralAnimator.ActionPose.NONE
@@ -123,6 +144,12 @@ var _interact_trigger_t: float = 0.48
 var _throw_released_prop: bool = false
 var _aim_dots: Array[MeshInstance3D] = []
 var _aim_arc_holder: Node3D = null
+
+# Tall stair climbing state
+var _is_stair_climbing: bool = false
+var _stair_timer: float = 0.0
+var _stair_start_pos: Vector3 = Vector3.ZERO
+var _stair_end_pos: Vector3 = Vector3.ZERO
 
 # Realistic high steam valve climb -> hang-and-crank -> drop-down state
 var _valve_phase: ValvePhase = ValvePhase.NONE
@@ -139,12 +166,15 @@ var _skid_stop_timer: float = 0.0
 var _tired_pant_timer: float = 0.0
 var _crouch_toggled_on: bool = false
 
-# 3-phase ledge grab/hang/pull-up/down state
+# 3-phase ledge grab/hang/pull-up + high-ledge slow climb-down state
 var _ledge_phase: LedgePhase = LedgePhase.NONE
 var _ledge_timer: float = 0.0
 var _ledge_start_pos: Vector3 = Vector3.ZERO
 var _ledge_hang_pos: Vector3 = Vector3.ZERO
 var _ledge_top_pos: Vector3 = Vector3.ZERO
+var _climb_down_edge_pos: Vector3 = Vector3.ZERO
+var _climb_down_land_pos: Vector3 = Vector3.ZERO
+var _climb_down_face_dir: Vector3 = Vector3.RIGHT
 
 var _collision_shape: CollisionShape3D
 var _capsule: CapsuleShape3D
@@ -154,13 +184,16 @@ var _model_mount: Node3D
 var _mounted_model: Node3D
 var _anim_player: AnimationPlayer
 var _proc_anim: ChotuProceduralAnimator
-var _rim_light: OmniLight3D
+var _contact_shadow: MeshInstance3D
 
 var _stand_ceiling_cast: ShapeCast3D
 var _ledge_chest_ray: RayCast3D
 var _ledge_head_ray: RayCast3D
 var _ledge_surface_ray: RayCast3D
 var _edge_drop_ray: RayCast3D
+var _climb_down_floor_ray: RayCast3D
+var _stair_shin_ray: RayCast3D
+var _stair_step_ray: RayCast3D
 
 # Pooled Chotu VFXRig particles (all zero-shadow for Forward Mobile)
 var _vfx_micro_splash: GPUParticles3D
@@ -203,7 +236,7 @@ func _ready() -> void:
 	_setup_raycasts()
 	_setup_vfx_rig()
 	_setup_throw_aim_arc()
-	_setup_readability_rim_light()
+	_setup_contact_shadow()
 	_auto_mount_character_glb()
 	_refresh_animation_player()
 
@@ -247,10 +280,30 @@ func _setup_raycasts() -> void:
 	add_child(_ledge_surface_ray)
 
 	_edge_drop_ray = RayCast3D.new()
-	_edge_drop_ray.position = Vector3(0.30, 0.24, 0.0)
-	_edge_drop_ray.target_position = Vector3(0.0, -1.15, 0.0)
+	_edge_drop_ray.position = Vector3(0.32, 0.24, 0.0)
+	_edge_drop_ray.target_position = Vector3(0.0, -1.05, 0.0)
 	_edge_drop_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_edge_drop_ray)
+
+	# Deep probe ahead of a high ledge to locate safe lower landing floor for careful hand-over-hand climb-down
+	_climb_down_floor_ray = RayCast3D.new()
+	_climb_down_floor_ray.position = Vector3(0.44, 0.22, 0.0)
+	_climb_down_floor_ray.target_position = Vector3(0.0, -4.2, 0.0)
+	_climb_down_floor_ray.collision_mask = (1 << 0) | (1 << 3)
+	add_child(_climb_down_floor_ray)
+
+	# Tall stair riser detector (shin level + top tread probe)
+	_stair_shin_ray = RayCast3D.new()
+	_stair_shin_ray.position = Vector3(0.0, 0.14, 0.0)
+	_stair_shin_ray.target_position = Vector3(0.36, 0.0, 0.0)
+	_stair_shin_ray.collision_mask = (1 << 0) | (1 << 3)
+	add_child(_stair_shin_ray)
+
+	_stair_step_ray = RayCast3D.new()
+	_stair_step_ray.position = Vector3(0.34, 0.62, 0.0)
+	_stair_step_ray.target_position = Vector3(0.0, -0.58, 0.0)
+	_stair_step_ray.collision_mask = (1 << 0) | (1 << 3)
+	add_child(_stair_step_ray)
 
 func _setup_vfx_rig() -> void:
 	var rig := Node3D.new()
@@ -389,36 +442,63 @@ func _setup_throw_aim_arc() -> void:
 		_aim_arc_holder.add_child(mi)
 		_aim_dots.append(mi)
 
+func _compute_throw_velocities(power: float) -> Vector2:
+	var p := clampf(power, 0.0, 1.0)
+	var mult := _carried_prop.get_throw_speed_multiplier() if (_carried_prop != null and is_instance_valid(_carried_prop)) else 1.0
+	var horiz := lerpf(THROW_SPEED_HORIZ_MIN, THROW_SPEED_HORIZ_MAX, p) * mult
+	var up := lerpf(THROW_SPEED_UP_MIN, THROW_SPEED_UP_MAX, p) * mult
+	return Vector2(horiz, up)
+
 func _update_throw_aim_arc() -> void:
 	if _aim_arc_holder == null:
 		return
-	var show_arc := _carried_prop != null and is_instance_valid(_carried_prop) and (_carry_phase == CarryPhase.HOLDING or _carry_phase == CarryPhase.THROW_WINDUP)
+	var show_arc := _carried_prop != null and is_instance_valid(_carried_prop) and (
+		_carry_phase == CarryPhase.HOLDING
+		or _carry_phase == CarryPhase.THROW_CHARGE
+		or _carry_phase == CarryPhase.THROW_WINDUP
+	)
 	_aim_arc_holder.visible = show_arc
 	if not show_arc:
 		return
 	var fwd := facing_dir.normalized()
 	if fwd.length_squared() < 0.01:
 		fwd = Vector3(float(facing_sign), 0.0, 0.0)
-	var origin := global_position + fwd * 0.42 + Vector3(0.0, 0.42, 0.0)
-	var v0 := fwd * THROW_SPEED_HORIZ + Vector3(0.0, THROW_SPEED_UP, 0.0)
+	var preview_power := _throw_charge if (_carry_phase == CarryPhase.THROW_CHARGE or _carry_phase == CarryPhase.THROW_WINDUP) else 0.25
+	var v_pair := _compute_throw_velocities(preview_power)
+	var origin := global_position + fwd * 0.42 + Vector3(0.0, 0.44, 0.0)
+	var v0 := fwd * v_pair.x + Vector3(0.0, v_pair.y, 0.0)
 	var g := ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) as float
+	var dot_col := Color(0.95, 0.78, 0.36).lerp(Color(1.0, 0.38, 0.18), preview_power)
 	for i in range(_aim_dots.size()):
-		var t := 0.07 * float(i + 1)
+		var t := (0.06 + preview_power * 0.025) * float(i + 1)
 		var p := origin + v0 * t + Vector3(0.0, -0.5 * g * t * t, 0.0)
 		if p.y < global_position.y + 0.03:
 			p.y = global_position.y + 0.03
 		_aim_dots[i].global_position = p
+		var dmat := _aim_dots[i].material_override as StandardMaterial3D
+		if dmat:
+			var frac := float(i) / maxf(float(_aim_dots.size() - 1), 1.0)
+			dmat.albedo_color = Color(dot_col.r, dot_col.g, dot_col.b, lerpf(0.82, 0.28, frac))
+			dmat.emission = dot_col
 
-func _setup_readability_rim_light() -> void:
-	_rim_light = OmniLight3D.new()
-	_rim_light.name = "ChotuReadabilityLight"
-	_rim_light.position = Vector3(0.0, 0.62, 0.85)
-	_rim_light.light_color = Color(0.62, 0.76, 0.96)
-	_rim_light.light_energy = 0.46
-	_rim_light.omni_range = 2.6
-	_rim_light.omni_attenuation = 1.6
-	_rim_light.shadow_enabled = false
-	add_child(_rim_light)
+func _setup_contact_shadow() -> void:
+	# Grounded soft dark contact shadow under Chotu's feet (NO default light on Chotu!)
+	_contact_shadow = MeshInstance3D.new()
+	_contact_shadow.name = "ChotuContactShadow"
+	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.22
+	cyl.bottom_radius = 0.24
+	cyl.height = 0.012
+	cyl.radial_segments = 16
+	_contact_shadow.mesh = cyl
+	_contact_shadow.position = Vector3(0.0, 0.014, 0.0)
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0.01, 0.015, 0.025, 0.56)
+	_contact_shadow.material_override = smat
+	add_child(_contact_shadow)
 
 func _auto_mount_character_glb() -> void:
 	if _model_mount == null:
@@ -603,6 +683,16 @@ func unregister_interactable(node: Node) -> void:
 	if _grabbed_prop == node:
 		_release_grab()
 
+func register_hiding_spot(spot: HidingSpot) -> void:
+	if not _nearby_hiding_spots.has(spot):
+		_nearby_hiding_spots.append(spot)
+
+func unregister_hiding_spot(spot: HidingSpot) -> void:
+	_nearby_hiding_spots.erase(spot)
+	if _active_hiding_spot == spot and not is_hidden_in_spot:
+		_active_hiding_spot = null
+		_hide_hold_timer = 0.0
+
 func _on_tension_changed(tension: float, _tier: int) -> void:
 	if tension - _prev_tension >= 0.25 and tension >= 0.45:
 		_trigger_fear_flinch()
@@ -618,7 +708,7 @@ func _on_trauma_flinch(amount: float, source_pos: Vector3) -> void:
 		_trigger_fear_flinch()
 
 func _trigger_fear_flinch() -> void:
-	if is_dead or _flinch_cooldown > 0.0 or _grabbed_prop != null or is_climbing or is_hoisting_ledge:
+	if is_dead or is_hidden_in_spot or _flinch_cooldown > 0.0 or _grabbed_prop != null or is_climbing or is_hoisting_ledge:
 		return
 	_flinch_timer = FEAR_FLINCH_SEC
 	_flinch_cooldown = 2.4
@@ -632,18 +722,25 @@ func _update_ledge_ray_directions() -> void:
 	_ledge_head_ray.target_position = dir * 0.48
 	_ledge_surface_ray.position = Vector3(dir.x * 0.42, 0.98, dir.z * 0.42)
 	if _edge_drop_ray:
-		_edge_drop_ray.position = Vector3(dir.x * 0.30, 0.24, dir.z * 0.30)
+		_edge_drop_ray.position = Vector3(dir.x * 0.32, 0.24, dir.z * 0.32)
+	if _climb_down_floor_ray:
+		_climb_down_floor_ray.position = Vector3(dir.x * 0.44, 0.22, dir.z * 0.44)
+	if _stair_shin_ray:
+		_stair_shin_ray.target_position = dir * 0.36
+	if _stair_step_ray:
+		_stair_step_ray.position = Vector3(dir.x * 0.34, 0.62, dir.z * 0.34)
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	if is_dead:
+		var unscaled_dt := delta / maxf(Engine.time_scale, 0.02)
+		_death_collapse_progress = clampf(_death_collapse_progress + unscaled_dt / 1.35, 0.0, 1.0)
+		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DEATH_COLLAPSE, _death_collapse_progress, 0.0, 0.0)
 		_update_throw_aim_arc()
 		return
 
-	# Lightning boost on Chotu readability rim light
-	if _rim_light:
-		var flash := clampf(GullyChaosDirector.lightning_timer * 2.0, 0.0, 1.0)
-		_rim_light.light_energy = 0.46 + flash * 0.85
+	if _contact_shadow:
+		_contact_shadow.visible = is_on_floor() and not is_climbing and not is_hoisting_ledge and not is_hidden_in_spot
 
 	# Cold breath vapor puffs in midnight monsoon air
 	_process_ambient_body_vfx(delta)
@@ -654,13 +751,30 @@ func _physics_process(delta: float) -> void:
 	if _visual_root:
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_visual_yaw, clampf(turn_lerp_speed * delta, 0.0, 1.0))
 
-	# 1. Multi-phase Ledge Grab -> Hang -> Pull Body Up -> Settle Down!
+	# 0. Hidden inside a HidingSpot alcove (Hold [H] / [E] to unhide!)
+	if is_hidden_in_spot:
+		_process_hidden_in_spot(delta)
+		return
+
+	# 1. Multi-phase Ledge Grab -> Hang -> Pull Body Up -> Settle Down / High-Ledge Climb Down!
 	if _ledge_phase != LedgePhase.NONE:
 		_process_ledge_hoist(delta)
 		return
 
-	# 2. Pick Up / Lift Up / Put Down / Throw Windup / Throw Release animation transitions!
-	if _carry_phase == CarryPhase.PICKUP_DOWN or _carry_phase == CarryPhase.LIFT_UP or _carry_phase == CarryPhase.PUT_DOWN or _carry_phase == CarryPhase.THROW_WINDUP or _carry_phase == CarryPhase.THROW_RELEASE:
+	# 1b. Tall stone stair climbing step-up animation!
+	if _is_stair_climbing:
+		_process_stair_climb(delta)
+		return
+
+	# 2. Pick Up / Lift Up / Put Down / Charge Throw / Throw Windup / Throw Release transitions!
+	if (
+		_carry_phase == CarryPhase.PICKUP_DOWN
+		or _carry_phase == CarryPhase.LIFT_UP
+		or _carry_phase == CarryPhase.PUT_DOWN
+		or _carry_phase == CarryPhase.THROW_CHARGE
+		or _carry_phase == CarryPhase.THROW_WINDUP
+		or _carry_phase == CarryPhase.THROW_RELEASE
+	):
 		_process_carry_transition(delta)
 		return
 
@@ -669,7 +783,7 @@ func _physics_process(delta: float) -> void:
 		_process_valve_climb(delta)
 		return
 
-	# 4. Full-body physical interaction lock (Meter Box breaker yank, Diya kneel, Stall/Rickshaw knock!)
+	# 4. Full-body physical interaction lock (Meter Box smash, Diya kneel, Stall/Rickshaw knock!)
 	if _active_interact_target != null:
 		_process_action_interaction(delta)
 		return
@@ -678,6 +792,22 @@ func _physics_process(delta: float) -> void:
 	var raw_input_z := Input.get_axis("move_in", "move_out")
 	# W/S only activates for ground walking inside contextual 4D DepthWalkZones (still active when climbing!)
 	var input_z := raw_input_z if (is_4d_movement_active and _grabbed_prop == null and not is_in_crawlspace) else 0.0
+
+	# Track completely idle no-button time so Chotu enters FEAR_IDLE automatically when player stops pressing buttons!
+	var any_player_input := (
+		absf(input_x) > 0.08
+		or absf(raw_input_z) > 0.08
+		or Input.is_action_pressed("jump")
+		or Input.is_action_pressed("crouch")
+		or Input.is_action_pressed("sprint")
+		or Input.is_action_pressed("interact")
+		or Input.is_action_pressed("throw_item")
+		or Input.is_action_pressed("hide_cover")
+	)
+	if any_player_input:
+		_no_input_timer = 0.0
+	else:
+		_no_input_timer += delta
 
 	# Normalize diagonal 4D vector so diagonal speed matches cardinal speed
 	var move_2d := Vector2(input_x, input_z)
@@ -703,6 +833,11 @@ func _physics_process(delta: float) -> void:
 			_target_visual_yaw = 0.0 if facing_sign > 0 else PI
 			_update_ledge_ray_directions()
 
+	# High-ledge careful climb-down: if standing near a high drop (> 0.95m), pressing Crouch or walking slowly toward edge grabs & climbs down!
+	if is_on_floor() and _carried_prop == null and _grabbed_prop == null and not is_in_crawlspace:
+		if _try_start_ledge_climb_down(input_x, move_2d.length()):
+			return
+
 	# Crouch & full-width ceiling check (supports both Hold & Toggle crouch from Controller Settings!)
 	var settings_mgr := get_node_or_null("/root/GameSettingsManager")
 	var use_toggle_crouch := settings_mgr != null and bool(settings_mgr.get("crouch_toggle"))
@@ -725,8 +860,10 @@ func _physics_process(delta: float) -> void:
 		_trigger_particle(_vfx_raincoat_shake)
 		GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 8.0)
 
-	# Interact / Grab Crate / Pick Up & Put Down Prop / Valve / Cable / Clue
+	# Interact / Hide Spot / Grab Crate / Pick Up & Put Down Prop / Valve / Cable / Clue
 	_handle_interactions()
+	if is_hidden_in_spot:
+		return
 
 	# Jump buffering & coyote time
 	if is_on_floor():
@@ -766,12 +903,12 @@ func _physics_process(delta: float) -> void:
 			_tired_pant_timer = 0.0
 	_was_sprinting_last_frame = is_sprinting
 
-	# Horizontal speed
+	# Horizontal speed (slower haunted pacing; extra heavy when carrying Heavy Breaker Block!)
 	var move_speed := WALK_SPEED
 	if _grabbed_prop != null:
 		move_speed = GRAB_MOVE_SPEED
 	elif _carried_prop != null:
-		move_speed = HOLD_WALK_SPEED
+		move_speed = HEAVY_HOLD_WALK_SPEED if _carried_prop.is_heavy_object() else HOLD_WALK_SPEED
 	elif is_crouching:
 		move_speed = CROUCH_SPEED
 	elif is_sprinting:
@@ -846,6 +983,12 @@ func _physics_process(delta: float) -> void:
 			var z_err := track_z_center - global_position.z
 			velocity.z = clampf(z_err * 8.0, -3.5, 3.5) if absf(z_err) > 0.015 else 0.0
 
+	# Tall stone stair climb check when moving or jumping toward a tall step riser (0.18m..0.54m)
+	if is_on_floor() and not is_crouching and _grabbed_prop == null and _carried_prop == null and move_2d.length() > 0.25:
+		if _try_start_stair_climb(_jump_buffer_timer > 0.0):
+			_jump_buffer_timer = 0.0
+			return
+
 	# Gravity & Jump execution
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -854,7 +997,7 @@ func _physics_process(delta: float) -> void:
 		if _carried_prop == null and _grabbed_prop == null:
 			_check_ledge_grab(move_2d.length())
 	elif _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not is_crouching and _grabbed_prop == null:
-		var jump_mult := 0.84 if _carried_prop != null else 1.0
+		var jump_mult := 0.72 if (_carried_prop != null and _carried_prop.is_heavy_object()) else (0.84 if _carried_prop != null else 1.0)
 		velocity.y = JUMP_VELOCITY * jump_mult
 		_coyote_timer = 0.0
 		_jump_buffer_timer = 0.0
@@ -864,7 +1007,7 @@ func _physics_process(delta: float) -> void:
 		GullyEventBus.noise_emitted.emit(global_position, 0.30, 8.0, &"jump")
 		GullyEventBus.foot_ripple_requested.emit(global_position, 0.55)
 		_trigger_particle(_vfx_micro_splash)
-		_play_anim("jump", 0.08, 1.65, true)
+		_play_anim("jump", 0.08, 1.45, true)
 
 	if not is_on_floor():
 		_last_air_vy = minf(_last_air_vy, velocity.y)
@@ -954,6 +1097,152 @@ func _process_climbing(delta: float, input_x: float, input_z: float) -> void:
 		velocity.y = minf(velocity.y, 0.0)
 		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 
+func _process_hidden_in_spot(delta: float) -> void:
+	velocity = Vector3.ZERO
+	if _active_hiding_spot == null or not is_instance_valid(_active_hiding_spot):
+		_exit_hiding_spot()
+		return
+	var anchor := _active_hiding_spot.get_hide_world_position()
+	global_position = global_position.lerp(anchor, clampf(delta * 10.0, 0.0, 1.0))
+	# Face out toward the alley slightly to peek at predators passing by
+	_target_visual_yaw = -PI * 0.5
+	_play_anim("idle", 0.14, 0.30)
+	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_SPOT_CROUCH, _current_tension, 0.0, _compute_threat_look_yaw())
+	_emit_exposure()
+
+	var hold_unhide := Input.is_action_pressed("hide_cover") or Input.is_action_pressed("interact")
+	var req_dur := maxf(_active_hiding_spot.hold_exit_duration, 0.20)
+	if hold_unhide:
+		_hide_hold_timer += delta
+		var pct := int(clampf((_hide_hold_timer / req_dur) * 100.0, 0.0, 100.0))
+		GullyEventBus.interaction_hint_changed.emit(true, "HOLD_HIDE:Unhide (%d%%)" % pct, global_position + Vector3(0.0, 0.85, 0.0))
+		if _hide_hold_timer >= req_dur:
+			_exit_hiding_spot()
+	else:
+		_hide_hold_timer = maxf(0.0, _hide_hold_timer - delta * 2.5)
+		GullyEventBus.interaction_hint_changed.emit(true, "HOLD_HIDE:Unhide", global_position + Vector3(0.0, 0.85, 0.0))
+	_update_secondary_motion(delta, 0.0, 0.0, 0.0)
+
+func _enter_hiding_spot(spot: HidingSpot) -> void:
+	if spot == null:
+		return
+	_release_grab()
+	_active_hiding_spot = spot
+	_active_hiding_spot.set_occupied(true)
+	is_hidden_in_spot = true
+	_hide_hold_timer = 0.0
+	is_crouching = true
+	_apply_crouch_capsule(true)
+	GullyAudioManager.play_sfx("sfx_chotu_hide_enter", global_position, true, 8.0)
+	GullyEventBus.hide_state_changed.emit(true, spot.spot_label)
+	_emit_exposure()
+
+func _exit_hiding_spot() -> void:
+	var exit_pos := global_position
+	if _active_hiding_spot != null and is_instance_valid(_active_hiding_spot):
+		exit_pos = _active_hiding_spot.get_exit_world_position()
+		_active_hiding_spot.set_occupied(false)
+	is_hidden_in_spot = false
+	_active_hiding_spot = null
+	_hide_hold_timer = 0.0
+	global_position = Vector3(exit_pos.x, global_position.y, track_z_center if not is_4d_movement_active else exit_pos.z)
+	is_crouching = false
+	_apply_crouch_capsule(false)
+	facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+	_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+	GullyAudioManager.play_sfx("sfx_chotu_hide_exit", global_position, true, 8.0)
+	GullyEventBus.hide_state_changed.emit(false, "")
+	GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+	_emit_exposure()
+
+func _try_start_stair_climb(jump_pressed: bool) -> bool:
+	if _stair_shin_ray == null or _stair_step_ray == null:
+		return false
+	_stair_shin_ray.force_raycast_update()
+	if not _stair_shin_ray.is_colliding():
+		return false
+	_stair_step_ray.force_raycast_update()
+	if not _stair_step_ray.is_colliding():
+		return false
+	if _stair_step_ray.get_collision_normal().y < 0.72:
+		return false
+	var step_top_y := _stair_step_ray.get_collision_point().y + 0.02
+	var step_dy := step_top_y - global_position.y
+	# Tall risers (0.18m..0.52m): small steps climb smoothly; very tall steps (> 0.34m) require jump or deliberate push!
+	if step_dy < 0.18 or step_dy > 0.54:
+		return false
+	if step_dy > 0.34 and not jump_pressed:
+		return false
+	var dir := facing_dir.normalized()
+	if dir.length_squared() < 0.01:
+		dir = Vector3(float(facing_sign), 0.0, 0.0)
+	var dest := Vector3(global_position.x + dir.x * 0.38, step_top_y, global_position.z + dir.z * 0.38)
+	if test_move(Transform3D(Basis.IDENTITY, dest), Vector3(0.0, 0.02, 0.0)):
+		return false
+	_is_stair_climbing = true
+	_stair_timer = 0.0
+	_stair_start_pos = global_position
+	_stair_end_pos = dest
+	velocity = Vector3.ZERO
+	GullyAudioManager.play_sfx("sfx_chotu_stair_climb_step", global_position, true, 8.0)
+	_trigger_particle(_vfx_ledge_dust)
+	return true
+
+func _process_stair_climb(delta: float) -> void:
+	_stair_timer += delta
+	velocity = Vector3.ZERO
+	var t := clampf(_stair_timer / STAIR_CLIMB_SEC, 0.0, 1.0)
+	var ease_t := t * t * (3.0 - 2.0 * t)
+	var arc_pos := _stair_start_pos.lerp(_stair_end_pos, ease_t)
+	arc_pos.y += sin(t * PI) * 0.12
+	global_position = arc_pos
+	_play_anim("idle", 0.08, 0.25)
+	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.STAIR_CLIMB, ease_t, 0.0, 0.0)
+	_update_secondary_motion(delta, 0.0, 0.0, 0.0)
+	if _stair_timer >= STAIR_CLIMB_SEC:
+		global_position = _stair_end_pos
+		_is_stair_climbing = false
+		_squash_y = 0.90
+		GullyEventBus.foot_ripple_requested.emit(global_position, 0.32)
+		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+
+func _try_start_ledge_climb_down(input_x: float, move_mag: float) -> bool:
+	if _edge_drop_ray == null or _climb_down_floor_ray == null:
+		return false
+	_edge_drop_ray.force_raycast_update()
+	if _edge_drop_ray.is_colliding():
+		return false
+	_climb_down_floor_ray.force_raycast_update()
+	if not _climb_down_floor_ray.is_colliding():
+		return false
+	if _climb_down_floor_ray.get_collision_normal().y < 0.72:
+		return false
+	var land_pt := _climb_down_floor_ray.get_collision_point()
+	var drop_h := global_position.y - land_pt.y
+	if drop_h < 0.90 or drop_h > 3.60:
+		return false
+	# Show contextual hint near high edge; grab & climb down slowly when pressing Crouch or walking slowly toward edge (not sprinting!)
+	var dir := facing_dir.normalized()
+	if dir.length_squared() < 0.01:
+		dir = Vector3(float(facing_sign), 0.0, 0.0)
+	var walking_off_edge := move_mag > 0.15 and not Input.is_action_pressed("sprint") and not Input.is_action_pressed("jump") and (input_x * float(facing_sign) > 0.10 or is_4d_movement_active)
+	var explicit_climb_down := Input.is_action_just_pressed("crouch")
+	if not walking_off_edge and not explicit_climb_down:
+		return false
+	is_hoisting_ledge = true
+	_ledge_phase = LedgePhase.CLIMB_DOWN_TURN
+	_ledge_timer = 0.0
+	_ledge_start_pos = global_position
+	_climb_down_face_dir = -dir
+	_climb_down_edge_pos = Vector3(global_position.x + dir.x * 0.34, global_position.y - 0.44, global_position.z + dir.z * 0.34)
+	_climb_down_land_pos = Vector3(land_pt.x, land_pt.y + 0.03, land_pt.z)
+	velocity = Vector3.ZERO
+	_target_visual_yaw = atan2(-_climb_down_face_dir.z, _climb_down_face_dir.x)
+	GullyAudioManager.play_sfx("sfx_chotu_ledge_climb_down", global_position, true, 9.0)
+	_trigger_particle(_vfx_ledge_dust)
+	return true
+
 func _process_ledge_hoist(delta: float) -> void:
 	_ledge_timer += delta
 	velocity = Vector3.ZERO
@@ -963,7 +1252,6 @@ func _process_ledge_hoist(delta: float) -> void:
 			global_position = _ledge_start_pos.lerp(_ledge_hang_pos, t)
 			_play_anim("idle", 0.08, 0.2)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.LEDGE_HANG, t, 0.0)
-			# Allow player to drop down cleanly if pressing crouch during hang!
 			if Input.is_action_pressed("crouch"):
 				_ledge_phase = LedgePhase.NONE
 				is_hoisting_ledge = false
@@ -995,6 +1283,33 @@ func _process_ledge_hoist(delta: float) -> void:
 				_ledge_phase = LedgePhase.NONE
 				is_hoisting_ledge = false
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+		LedgePhase.CLIMB_DOWN_TURN:
+			var t := clampf(_ledge_timer / LEDGE_CLIMB_DOWN_TURN_SEC, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			global_position = _ledge_start_pos.lerp(_climb_down_edge_pos, ease_t)
+			_play_anim("idle", 0.08, 0.2)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.LEDGE_CLIMB_DOWN, ease_t * 0.35, 0.0)
+			if _ledge_timer >= LEDGE_CLIMB_DOWN_TURN_SEC:
+				_ledge_phase = LedgePhase.CLIMB_DOWN_DESCEND
+				_ledge_timer = 0.0
+		LedgePhase.CLIMB_DOWN_DESCEND:
+			var t := clampf(_ledge_timer / LEDGE_CLIMB_DOWN_DESCEND_SEC, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			global_position = _climb_down_edge_pos.lerp(_climb_down_land_pos, ease_t)
+			_play_anim("idle", 0.08, 0.2)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.LEDGE_CLIMB_DOWN, 0.35 + ease_t * 0.65, 0.0)
+			if _ledge_timer >= LEDGE_CLIMB_DOWN_DESCEND_SEC:
+				global_position = _climb_down_land_pos
+				_ledge_phase = LedgePhase.NONE
+				is_hoisting_ledge = false
+				_squash_y = 0.86
+				_land_soft_timer = LAND_SOFT_SEC
+				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+				GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 9.0)
+				GullyEventBus.foot_ripple_requested.emit(global_position, 0.40)
+				_trigger_particle(_vfx_micro_splash)
+				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 	_update_secondary_motion(delta, 0.0, 0.0, 0.0)
 
 func _process_carry_transition(delta: float) -> void:
@@ -1004,7 +1319,7 @@ func _process_carry_transition(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
-	_play_anim("idle", 0.12, 0.4)
+	_play_anim("idle", 0.12, 0.35)
 
 	match _carry_phase:
 		CarryPhase.PICKUP_DOWN:
@@ -1016,7 +1331,8 @@ func _process_carry_transition(delta: float) -> void:
 					_pending_carry_prop = null
 					_carried_prop.begin_carry(self)
 					_trigger_particle(_vfx_grab_dust)
-					GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 8.0)
+					var sfx := "sfx_chotu_pickup_heavy_block" if _carried_prop.is_heavy_object() else "sfx_chotu_pickup_prop"
+					GullyAudioManager.play_sfx(sfx, global_position, true, 8.0)
 					_carry_phase = CarryPhase.LIFT_UP
 					_carry_timer = 0.0
 				else:
@@ -1049,14 +1365,44 @@ func _process_carry_transition(delta: float) -> void:
 			if _carry_timer >= PUT_DOWN_SEC:
 				_carry_phase = CarryPhase.NONE
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
-		CarryPhase.THROW_WINDUP:
-			var t := clampf(_carry_timer / THROW_WINDUP_SEC, 0.0, 1.0)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.THROW_WINDUP, t, 0.0)
+		CarryPhase.THROW_CHARGE:
+			# Hold [F] / RMB to build throw power from 0% -> 100%, release to launch along scaled arc!
+			var aim_x := Input.get_axis("move_left", "move_right")
+			if absf(aim_x) > 0.15:
+				facing_sign = 1 if aim_x > 0.0 else -1
+				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+			_throw_charge = clampf(_throw_charge + delta / THROW_CHARGE_MAX_SEC, 0.0, 1.0)
+			GullyEventBus.throw_charge_changed.emit(true, _throw_charge)
+			GullyEventBus.interaction_hint_changed.emit(true, "THROW_CHARGE:%d" % int(_throw_charge * 100.0), global_position + Vector3(0.0, 0.90, 0.0))
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.THROW_CHARGE, _throw_charge, 0.0)
 			if _carried_prop != null and is_instance_valid(_carried_prop):
 				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
 				var fwd := Vector3(cos(cur_yaw), 0.0, -sin(cur_yaw))
-				var wind_back := lerpf(_carried_prop.hold_offset_local.x, -0.14, t)
-				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.54, t)
+				var wind_back := lerpf(_carried_prop.hold_offset_local.x, -0.18, _throw_charge)
+				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.56, _throw_charge)
+				_carried_prop.global_position = global_position + fwd * wind_back + Vector3(0.0, wind_y, 0.0)
+			# Cancel charge if player taps E/Crouch
+			if Input.is_action_just_pressed("crouch"):
+				GullyEventBus.throw_charge_changed.emit(false, 0.0)
+				_throw_charge = 0.0
+				_carry_phase = CarryPhase.HOLDING
+				_carry_timer = 0.0
+				return
+			# Release throw_item -> launch!
+			if not Input.is_action_pressed("throw_item"):
+				GullyEventBus.throw_charge_changed.emit(false, 0.0)
+				_carry_phase = CarryPhase.THROW_WINDUP
+				_carry_timer = 0.0
+				_throw_released_prop = false
+		CarryPhase.THROW_WINDUP:
+			var t := clampf(_carry_timer / THROW_WINDUP_SEC, 0.0, 1.0)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.THROW_WINDUP, maxf(t, _throw_charge), 0.0)
+			if _carried_prop != null and is_instance_valid(_carried_prop):
+				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
+				var fwd := Vector3(cos(cur_yaw), 0.0, -sin(cur_yaw))
+				var wind_back := lerpf(_carried_prop.hold_offset_local.x, -0.16, maxf(t, _throw_charge))
+				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.56, maxf(t, _throw_charge))
 				_carried_prop.global_position = global_position + fwd * wind_back + Vector3(0.0, wind_y, 0.0)
 			if _carry_timer >= THROW_WINDUP_SEC:
 				_carry_phase = CarryPhase.THROW_RELEASE
@@ -1065,15 +1411,17 @@ func _process_carry_transition(delta: float) -> void:
 		CarryPhase.THROW_RELEASE:
 			var t := clampf(_carry_timer / THROW_RELEASE_SEC, 0.0, 1.0)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.THROW_RELEASE, t, 0.0)
-			if not _throw_released_prop and t >= 0.28 and _carried_prop != null and is_instance_valid(_carried_prop):
+			if not _throw_released_prop and t >= 0.25 and _carried_prop != null and is_instance_valid(_carried_prop):
 				_throw_released_prop = true
 				var fwd := facing_dir.normalized()
 				if fwd.length_squared() < 0.01:
 					fwd = Vector3(float(facing_sign), 0.0, 0.0)
-				var release_pos := _safe_forward_point(fwd, 0.42, 0.42)
-				var impulse := fwd * THROW_SPEED_HORIZ + Vector3(0.0, THROW_SPEED_UP, 0.0)
+				var v_pair := _compute_throw_velocities(_throw_charge)
+				var release_pos := _safe_forward_point(fwd, 0.42, 0.44)
+				var impulse := fwd * v_pair.x + Vector3(0.0, v_pair.y, 0.0)
 				_carried_prop.release_carry(release_pos, impulse)
 				_carried_prop = null
+				_throw_charge = 0.0
 				_squash_y = 1.12
 				_trigger_particle(_vfx_grab_dust)
 			if _carry_timer >= THROW_RELEASE_SEC:
@@ -1208,23 +1556,77 @@ func _safe_forward_point(fwd: Vector3, dist: float, y_offset: float) -> Vector3:
 			return origin + dir * minf(dist, safe_d)
 	return origin + dir * dist
 
+func _get_nearest_hiding_spot() -> HidingSpot:
+	var best: HidingSpot = null
+	var best_d := 999.0
+	for s in _nearby_hiding_spots:
+		if is_instance_valid(s) and not s.is_occupied:
+			var d := global_position.distance_to(s.global_position)
+			if d < best_d:
+				best_d = d
+				best = s
+	return best
+
 func _handle_interactions() -> void:
 	_is_turning_valve = false
+	var dt := get_physics_process_delta_time()
 
-	# Carrying a throwable decoy: [F] / RMB throws with full windup + shatter arc, [E] places gently
+	# Carrying a throwable / breaker prop:
+	# - Hold [F] / RMB to CHARGE throw power (0% -> 100%) and release to hurl far!
+	# - Press [E] near a BreakableMeterBox while carrying a heavy_block to smash it directly!
+	# - Press [E] elsewhere to place down gently.
 	if _carried_prop != null and is_instance_valid(_carried_prop):
-		GullyEventBus.interaction_hint_changed.emit(true, "HOLDING_DECOY", global_position + Vector3(0.0, 0.88, 0.0))
-		var wants_throw := Input.is_action_just_pressed("throw_item") or (Input.is_action_pressed("sprint") and Input.is_action_just_pressed("interact"))
-		if wants_throw:
-			_carry_phase = CarryPhase.THROW_WINDUP
+		var near_meter: Node = null
+		for item in _nearby_interactables:
+			if is_instance_valid(item) and item.has_method("try_smash_with_prop") and item.has_method("is_broken") and not bool(item.is_broken()):
+				near_meter = item
+				break
+		if near_meter != null and _carried_prop.is_heavy_object():
+			GullyEventBus.interaction_hint_changed.emit(true, "Smash Electric Meter", (near_meter as Node3D).global_position + Vector3(0.0, 0.72, 0.0))
+			if Input.is_action_just_pressed("interact"):
+				if bool(near_meter.try_smash_with_prop(_carried_prop)):
+					var drop_pos := (near_meter as Node3D).global_position + Vector3(0.0, 0.35, 0.35)
+					_carried_prop.release_carry(drop_pos, Vector3(0.0, 0.8, 1.2))
+					_carried_prop = null
+					_carry_phase = CarryPhase.NONE
+					_squash_y = 0.82
+					return
+		else:
+			GullyEventBus.interaction_hint_changed.emit(true, "HOLDING_DECOY", global_position + Vector3(0.0, 0.88, 0.0))
+
+		if Input.is_action_just_pressed("throw_item"):
+			_carry_phase = CarryPhase.THROW_CHARGE
 			_carry_timer = 0.0
+			_throw_charge = 0.12
 			_throw_released_prop = false
+			GullyAudioManager.play_sfx("sfx_chotu_throw_charge_strain", global_position, true, 8.0)
+			GullyEventBus.throw_charge_changed.emit(true, _throw_charge)
 		elif Input.is_action_just_pressed("interact"):
 			_carry_phase = CarryPhase.PUT_DOWN
 			_carry_timer = 0.0
 		return
 
+	# Check dedicated HidingSpot press-and-hold [H] (also works with [E] if no closer interactable)
+	var hide_spot := _get_nearest_hiding_spot()
 	var nearest := _get_nearest_interactable()
+	if hide_spot != null and _grabbed_prop == null:
+		var holding_hide := Input.is_action_pressed("hide_cover") or (nearest == null and Input.is_action_pressed("interact"))
+		var req_hold := maxf(hide_spot.hold_enter_duration, 0.25)
+		if holding_hide:
+			_hide_hold_timer += dt
+			var pct := int(clampf((_hide_hold_timer / req_hold) * 100.0, 0.0, 100.0))
+			GullyEventBus.interaction_hint_changed.emit(true, "HOLD_HIDE:Hide (%d%%)" % pct, hide_spot.global_position + Vector3(0.0, 0.92, 0.0))
+			if _hide_hold_timer >= req_hold:
+				_enter_hiding_spot(hide_spot)
+			return
+		else:
+			_hide_hold_timer = maxf(0.0, _hide_hold_timer - dt * 2.5)
+			if nearest == null:
+				GullyEventBus.interaction_hint_changed.emit(true, "HOLD_HIDE:Hide", hide_spot.global_position + Vector3(0.0, 0.92, 0.0))
+				return
+	else:
+		_hide_hold_timer = 0.0
+
 	if nearest:
 		var label := "Grab"
 		if nearest.has_method("get_interact_label"):
@@ -1548,14 +1950,15 @@ func _update_secondary_motion(delta: float, input_x: float, horiz_speed: float, 
 	_model_mount.rotation = Vector3(_bank_roll, 0.0, _lean_pitch)
 
 func _emit_exposure() -> void:
+	var hidden := is_in_crawlspace or is_hidden_in_spot
 	var exp_val := 0.75
-	if is_in_crawlspace:
+	if hidden:
 		exp_val = 0.0
 	elif is_crouching:
 		exp_val = 0.35
 	elif is_sprinting:
 		exp_val = 0.90
-	GullyEventBus.exposure_changed.emit(exp_val, is_in_crawlspace)
+	GullyEventBus.exposure_changed.emit(exp_val, hidden)
 
 func _compute_threat_look_yaw() -> float:
 	var enemies := get_tree().get_nodes_in_group("enemy")
@@ -1618,26 +2021,27 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		if _anim_player == null:
 			return
 		if _current_logical_anim != "jump":
-			_play_anim("jump", 0.08, 1.55, true)
+			_play_anim("jump", 0.08, 1.45, true)
 		elif velocity.y < -1.5:
-			_anim_player.speed_scale = 0.75
+			_anim_player.speed_scale = 0.72
 		return
 
-	var moving := horiz_speed > 0.18
+	var moving := horiz_speed > 0.14
 
-	# Crate Grabbing + Front Push / Front Pull / Back-Facing Drag!
+	# Crate Grabbing + Front Push / Front Pull / Back-Facing Drag (foot speed strictly synced to actual crate slide!)
 	if _grabbed_prop != null:
+		var drag_anim_spd := clampf(horiz_speed / ANIM_WALK_STRIDE_SPEED, 0.35, 1.05)
 		if _drag_from_back:
-			if absf(input_x) > 0.08:
-				_play_anim("walk", 0.12, 0.82)
+			if moving:
+				_play_anim("walk", 0.12, drag_anim_spd)
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DRAG_BACK_PULL, 0.0, 0.0)
 			else:
 				_play_anim("idle", 0.14, 0.65)
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DRAG_BACK_IDLE, 0.0, 0.0)
 		else:
 			var push_dot := input_x * float(_drag_crate_side)
-			if absf(input_x) > 0.08:
-				_play_anim("walk", 0.12, 0.78 if push_dot >= 0.0 else -0.72)
+			if moving:
+				_play_anim("walk", 0.12, drag_anim_spd if push_dot >= 0.0 else -drag_anim_spd)
 				if push_dot >= 0.0:
 					_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_PUSH_WALK, 0.0, 0.0)
 				else:
@@ -1647,19 +2051,17 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_IDLE, 0.0, 0.0)
 		return
 
-	# Carrying / Holding Prop Idle + Holding Walk!
+	# Carrying / Holding Prop Idle + Holding Walk (foot speed synced 1:1 with actual ground velocity!)
 	if _carried_prop != null:
 		if moving:
-			_play_anim("walk", 0.12, clampf(horiz_speed / HOLD_WALK_SPEED, 0.72, 1.15))
+			_play_anim("walk", 0.12, clampf(horiz_speed / ANIM_WALK_STRIDE_SPEED, 0.45, 1.05))
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_WALK, 0.0, turn_look, interest_look)
 		else:
-			_play_anim("idle", 0.16, 0.85)
+			_play_anim("idle", 0.16, 0.80)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look, interest_look)
 		return
 
-	# Expressive Little Nightmares procedural overlays:
-	# Kneel, Lever, Knock, Flinch, Skid Stop, Land, Flee, Cover Huddle, Wall Brace, Crouch Idle,
-	# Tired Pant, Edge Balance, Hood Wind Shield, Giant Awe Look, Fear, Rain Shiver!
+	# Expressive haunted horror procedural overlays (including automatic FEAR_IDLE when no button pressed!)
 	var overlay_pose := ChotuProceduralAnimator.ActionPose.NONE
 	var overlay_prog := 0.0
 	var giant_nearby := _is_giant_colossus_nearby()
@@ -1678,12 +2080,12 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	elif _land_soft_timer > 0.0:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.LAND_SOFT
 		overlay_prog = 1.0 - (_land_soft_timer / LAND_SOFT_SEC)
-	elif is_sprinting and _current_tension >= 0.45:
+	elif is_sprinting and _current_tension >= 0.40:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_FLEE
 	elif is_in_crawlspace and not moving:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.COVER_HUDDLE
 		overlay_prog = _current_tension
-	elif is_crouching and _current_tension >= 0.34:
+	elif is_crouching and _current_tension >= 0.30:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_CREEP
 	elif is_crouching and not moving and _ledge_chest_ray != null and _ledge_chest_ray.is_colliding():
 		overlay_pose = ChotuProceduralAnimator.ActionPose.WALL_BRACE
@@ -1698,18 +2100,19 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.HOOD_WIND_SHIELD
 	elif giant_nearby and not is_crouching and not is_sprinting:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.GIANT_AWE_LOOK
-	elif not moving and _current_tension >= 0.40:
+	elif not moving and (_no_input_timer >= IDLE_FEAR_DELAY_SEC or (_no_input_timer >= 1.1 and _current_tension >= 0.18)):
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_IDLE
-	elif not moving and _idle_rain_timer >= 3.5:
+	elif not moving and _idle_rain_timer >= 4.5:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.RAIN_SHIVER
 
 	_proc_anim.set_pose_state(overlay_pose, overlay_prog, turn_look, interest_look)
 	if _anim_player == null:
 		return
 
+	# Strictly velocity-matched playback rates so Chotu's feet NEVER glide on wet cobblestones!
 	if is_crouching:
 		if moving:
-			var crouch_rate := clampf(horiz_speed / CROUCH_SPEED, 0.72, 1.32)
+			var crouch_rate := clampf(horiz_speed / ANIM_CROUCH_STRIDE_SPEED, 0.35, 1.15)
 			_play_anim("crouch_walk", 0.14, crouch_rate)
 		else:
 			if _current_logical_anim != "crouch_hold":
@@ -1721,13 +2124,13 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 					_anim_player.speed_scale = 0.0
 					_current_logical_anim = "crouch_hold"
 	elif is_sprinting:
-		var sprint_rate := clampf(horiz_speed / SPRINT_SPEED, 0.92, 1.38)
+		var sprint_rate := clampf(horiz_speed / ANIM_SPRINT_STRIDE_SPEED, 0.55, 1.15)
 		_play_anim("sprint", 0.10, sprint_rate)
 	elif moving:
-		var walk_rate := clampf(horiz_speed / WALK_SPEED, 0.75, 1.32)
+		var walk_rate := clampf(horiz_speed / ANIM_WALK_STRIDE_SPEED, 0.40, 1.12)
 		_play_anim("walk", 0.12, walk_rate)
 	else:
-		_play_anim("idle", 0.18, 1.0)
+		_play_anim("idle", 0.18, 0.92)
 
 func _play_anim(logical_name: String, blend: float = 0.12, speed_scale: float = 1.0, force_restart: bool = false) -> void:
 	if _anim_player == null:
@@ -1744,12 +2147,20 @@ func _play_anim(logical_name: String, blend: float = 0.12, speed_scale: float = 
 
 func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 	is_dead = true
+	is_hidden_in_spot = false
+	if _active_hiding_spot != null and is_instance_valid(_active_hiding_spot):
+		_active_hiding_spot.set_occupied(false)
+	_active_hiding_spot = null
+	_hide_hold_timer = 0.0
 	_release_grab()
+	GullyEventBus.throw_charge_changed.emit(false, 0.0)
 	if _carried_prop != null and is_instance_valid(_carried_prop):
 		_carried_prop.release_carry(global_position + Vector3(0.0, 0.25, 0.0), Vector3.ZERO)
 		_carried_prop = null
 	_carry_phase = CarryPhase.NONE
+	_throw_charge = 0.0
 	_ledge_phase = LedgePhase.NONE
+	_is_stair_climbing = false
 	_valve_phase = ValvePhase.NONE
 	_active_valve = null
 	_active_interact_target = null
@@ -1757,21 +2168,27 @@ func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 	_action_anim_timer = 0.0
 	_action_anim_pose = ChotuProceduralAnimator.ActionPose.NONE
 	is_hoisting_ledge = false
-	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+	_death_collapse_progress = 0.0
 	velocity = Vector3.ZERO
-	if _anim_player:
-		_anim_player.speed_scale = 0.22
+
+	# Drive genuine skeletal DEATH_COLLAPSE pose paired with slow grounded fall during B&W transition
+	_play_anim("idle", 0.08, 0.12)
+	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DEATH_COLLAPSE, 0.0, 0.0, 0.0)
+	GullyAudioManager.play_sfx("sfx_player_death_collapse_oneshot")
 	if _death_tween and _death_tween.is_running():
 		_death_tween.kill()
 	if _visual_root:
 		var away_dir := -facing_sign
 		if killer_pos != Vector3.ZERO and absf(killer_pos.x - global_position.x) > 0.05:
 			away_dir = 1 if (global_position.x >= killer_pos.x) else -1
-		_death_tween = create_tween().set_ignore_time_scale(true).set_parallel(true)
-		_death_tween.tween_property(_visual_root, "rotation_degrees:z", -78.0 * float(away_dir), 0.95).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_death_tween.tween_property(_visual_root, "position:y", -0.14, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_death_tween = create_tween().set_ignore_time_scale(true)
+		# Beat 1: recoil stagger -> Beat 2: buckle to knees -> Beat 3: collapse onto cobbles
+		_death_tween.tween_property(_visual_root, "position:y", -0.05, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_death_tween.parallel().tween_property(_visual_root, "rotation_degrees:z", -18.0 * float(away_dir), 0.42).set_trans(Tween.TRANS_SINE)
+		_death_tween.tween_property(_visual_root, "position:y", -0.22, 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		_death_tween.parallel().tween_property(_visual_root, "rotation_degrees:z", -74.0 * float(away_dir), 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		if _model_mount:
-			_death_tween.tween_property(_model_mount, "rotation", Vector3(0.18, 0.0, 0.0), 0.85).set_trans(Tween.TRANS_SINE)
+			_death_tween.parallel().tween_property(_model_mount, "rotation", Vector3(0.24, 0.0, 0.0), 0.95).set_trans(Tween.TRANS_SINE)
 
 func _is_giant_colossus_nearby() -> bool:
 	var giants := get_tree().get_nodes_in_group("giant_boss")
@@ -1787,13 +2204,23 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	is_dead = false
+	is_hidden_in_spot = false
+	if _active_hiding_spot != null and is_instance_valid(_active_hiding_spot):
+		_active_hiding_spot.set_occupied(false)
+	_active_hiding_spot = null
+	_hide_hold_timer = 0.0
 	is_hoisting_ledge = false
+	_is_stair_climbing = false
+	_stair_timer = 0.0
 	_ledge_phase = LedgePhase.NONE
 	_valve_phase = ValvePhase.NONE
 	_active_valve = null
 	_carry_phase = CarryPhase.NONE
 	_carried_prop = null
 	_pending_carry_prop = null
+	_throw_charge = 0.0
+	GullyEventBus.throw_charge_changed.emit(false, 0.0)
+	GullyEventBus.hide_state_changed.emit(false, "")
 	is_climbing = false
 	is_crouching = false
 	_crouch_toggled_on = false
@@ -1817,6 +2244,8 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	_land_heavy_timer = 0.0
 	_land_soft_timer = 0.0
 	_idle_rain_timer = 0.0
+	_no_input_timer = 0.0
+	_death_collapse_progress = 0.0
 	_action_anim_timer = 0.0
 	_action_anim_pose = ChotuProceduralAnimator.ActionPose.NONE
 	_active_interact_target = null

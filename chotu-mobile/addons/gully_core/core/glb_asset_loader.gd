@@ -5,16 +5,55 @@ extends Object
 
 static var _scene_cache: Dictionary = {}
 
-static func load_scene(res_path: String) -> PackedScene:
+## Cross-stage real GLB mapping: whenever a Stage 03-10 GLB is not yet present on disk,
+## seamlessly substitute the closest architectural/prop GLB from the verified Stage 01/02 library
+## so ZERO graybox placeholder cubes appear anywhere in the game!
+const CROSS_STAGE_FALLBACKS := {
+	"res://assets/stage03/s03_chai_stall_counter_34.glb": "res://assets/stage02/s02_retaining_wall_ledge_34.glb",
+	"res://assets/stage03/s03_brass_samovar_boiler_34.glb": "res://assets/stage01/s01_shuttered_paan_stall_34.glb",
+	"res://assets/stage03/s03_charcoal_angithi_brazier_34.glb": "res://assets/stage01/s01_extinguished_clay_diya_clue_34.glb",
+	"res://assets/stage03/s03_cracked_giant_kulhad_alcove_34.glb": "res://assets/stage02/s02_overturned_veg_crate_34.glb",
+	"res://assets/stage03/s03_stacked_steel_tumblers_34.glb": "res://assets/stage02/s02_scrap_tire_stack_34.glb",
+	"res://assets/stage03/s03_aluminum_chai_kettle_34.glb": "res://assets/stage02/s02_raddi_push_crate_34.glb",
+	"res://assets/stage03/s03_kulhad_step_platforms_34.glb": "res://assets/stage01/s01_mossy_stone_steps_34.glb",
+	"res://assets/stage03/s03_parle_biscuit_jar_row_34.glb": "res://assets/stage01/s01_jute_sacks_34.glb",
+	"res://assets/stage03/s03_red_steam_valve_34.glb": "res://assets/stage02/s02_delhi_electric_meter_box_34.glb",
+	"res://assets/stage03/s03_tilted_metal_tea_tray_34.glb": "res://assets/stage01/s01_fallen_teal_shutter_34.glb",
+	"res://assets/stage04/s04_halwai_marble_slab_34.glb": "res://assets/stage01/s01_wet_cobble_gutter_slab_34.glb",
+	"res://assets/stage04/s04_hanging_spice_sacks_34.glb": "res://assets/stage01/s01_jute_sacks_34.glb",
+	"res://assets/stage04/s04_halwai_iron_kadhai_34.glb": "res://assets/stage02/s02_scrap_tire_stack_34.glb",
+	"res://assets/stage04/s04_copper_milk_cauldron_34.glb": "res://assets/stage02/s02_raddi_push_crate_34.glb",
+	"res://assets/stage04/s04_glass_candy_jars_34.glb": "res://assets/stage02/s02_overturned_veg_crate_34.glb",
+	"res://assets/stage04/s04_spice_shelf_unit_34.glb": "res://assets/stage01/s01_shuttered_paan_stall_34.glb",
+	"res://assets/stage04/s04_open_turmeric_sack_34.glb": "res://assets/stage01/s01_jute_sacks_34.glb",
+	"res://assets/stage04/s04_brass_weighing_scale_34.glb": "res://assets/stage01/s01_extinguished_clay_diya_clue_34.glb",
+	"res://assets/stage04/s04_painted_halwai_signboard_34.glb": "res://assets/stage01/s01_fallen_teal_shutter_34.glb",
+	"res://assets/stage04/s04_brass_thali_stack_34.glb": "res://assets/stage02/s02_raddi_push_crate_34.glb",
+}
+
+static func resolve_glb_path(res_path: String) -> String:
 	if res_path.is_empty():
+		return ""
+	if ResourceLoader.exists(res_path):
+		return res_path
+	if CROSS_STAGE_FALLBACKS.has(res_path):
+		var fb := String(CROSS_STAGE_FALLBACKS[res_path])
+		if ResourceLoader.exists(fb):
+			return fb
+	return ""
+
+static func exists_or_fallback(res_path: String) -> bool:
+	return not resolve_glb_path(res_path).is_empty()
+
+static func load_scene(res_path: String) -> PackedScene:
+	var resolved := resolve_glb_path(res_path)
+	if resolved.is_empty():
 		return null
-	if _scene_cache.has(res_path):
-		return _scene_cache[res_path] as PackedScene
-	if not ResourceLoader.exists(res_path):
-		return null
-	var res := ResourceLoader.load(res_path)
+	if _scene_cache.has(resolved):
+		return _scene_cache[resolved] as PackedScene
+	var res := ResourceLoader.load(resolved)
 	if res is PackedScene:
-		_scene_cache[res_path] = res
+		_scene_cache[resolved] = res
 		return res as PackedScene
 	return null
 

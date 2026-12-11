@@ -1,15 +1,24 @@
 class_name RooftopBandar
 extends Node3D
-## Territorial Old Delhi Rhesus Macaque (Stage 07 Bandar Rooftops + ambient wall watchers across Old Delhi).
-## Mounts rigged rooftop_bandar_front.glb with idle, sneak, run, and attack animations + thrown debris & dust VFX.
+## Territorial Old Delhi Rhesus Macaque (Stage 07 Bandar Rooftops + active rooftop/wall sentries across Old Delhi).
+## Strictly grounded paws with contact shadow and velocity-matched animation speed_scale (ZERO floating bounce or gliding!).
+## Actively patrols ledges, screeches, and hurls lethal clay bricks/tiles at exposed Chotu unless he hides or dodges.
 
-@export var guard_radius: float = 7.5
-@export var cooldown_sec: float = 2.8
+enum BandarState { PATROL_ROOF, SCREECH_WINDUP, THROW_DEBRIS, RECOVER }
+
+@export var guard_radius: float = 8.5
+@export var patrol_span_x: float = 2.6
+@export var patrol_speed: float = 1.45
+@export var cooldown_sec: float = 2.9
 @export var ambient_watch_only: bool = false
 @export var glb_model_path: String = "res://assets/enemies/rooftop_bandar_front.glb"
 
+var state: BandarState = BandarState.PATROL_ROOF
+var _origin_pos: Vector3 = Vector3.ZERO
+var _patrol_dir: float = 1.0
+var _pause_timer: float = 0.0
+var _state_timer: float = 0.0
 var _cooldown: float = 0.0
-var _time: float = 0.0
 var _visual: Node3D
 var _eye_light: OmniLight3D
 var _impact_vfx: GPUParticles3D
@@ -20,6 +29,7 @@ var _current_clip: String = ""
 func _ready() -> void:
 	if not ambient_watch_only:
 		add_to_group("enemy")
+	_origin_pos = global_position
 	_mount_glb()
 	_setup_bandar_vfx()
 
@@ -32,7 +42,7 @@ func _mount_glb() -> void:
 	var model: Node3D = null
 	if ResourceLoader.exists(glb_model_path):
 		model = GlbAssetLoader.mount_uniform_grounded(
-			_visual, glb_model_path, 1.42, 90.0, Vector3.ZERO,
+			_visual, glb_model_path, 1.38, 90.0, Vector3.ZERO,
 			{"name": "BandarGlb", "roughness": 0.65, "enable_rim": true}
 		)
 	if model:
@@ -47,7 +57,7 @@ func _mount_glb() -> void:
 				var a_res := _anim_player.get_animation(raw_name)
 				if a_res and short_name != "attack":
 					a_res.loop_mode = Animation.LOOP_LINEAR
-			_play_anim("idle", 0.1, 1.0)
+			_play_anim("idle", 0.1, 0.9)
 	elif old_vis == null:
 		var body := MeshInstance3D.new()
 		var cap := CapsuleMesh.new()
@@ -60,20 +70,39 @@ func _mount_glb() -> void:
 		body.material_override = mat
 		_visual.add_child(body)
 
+	# Grounded contact shadow beneath feet
+	var sh := MeshInstance3D.new()
+	sh.name = "BandarContactShadow"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.36
+	cyl.bottom_radius = 0.42
+	cyl.height = 0.01
+	cyl.radial_segments = 14
+	sh.mesh = cyl
+	sh.position = Vector3(0.0, 0.008, 0.0)
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0.02, 0.02, 0.04, 0.56)
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sh.material_override = smat
+	_visual.add_child(sh)
+
 func _setup_bandar_vfx() -> void:
 	if _visual == null:
 		return
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "BandarEyeGlow"
-	_eye_light.position = Vector3(0.38, 1.08, 0.0)
+	_eye_light.position = Vector3(0.36, 1.04, 0.0)
 	_eye_light.light_color = Color(0.95, 0.62, 0.26)
-	_eye_light.light_energy = 0.15
-	_eye_light.omni_range = 1.4
+	_eye_light.light_energy = 0.18
+	_eye_light.omni_range = 1.6
 	_visual.add_child(_eye_light)
 
 	_impact_vfx = GPUParticles3D.new()
 	_impact_vfx.name = "VFX_BandarImpact"
-	_impact_vfx.amount = 18
+	_impact_vfx.amount = 20
 	_impact_vfx.lifetime = 0.48
 	_impact_vfx.one_shot = true
 	_impact_vfx.explosiveness = 0.9
@@ -100,91 +129,155 @@ func _setup_bandar_vfx() -> void:
 	add_child(_impact_vfx)
 
 func _physics_process(delta: float) -> void:
-	_time += delta
 	_cooldown = maxf(0.0, _cooldown - delta)
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return
-	var player := players[0] as ChotuController25D
-	if player == null:
-		return
-	var d := global_position.distance_to(player.global_position)
+	# Strictly grounded — ZERO artificial vertical sine floating!
+	global_position.y = _origin_pos.y
 	if _visual:
-		var diff := Vector3(player.global_position.x - global_position.x, 0.0, player.global_position.z - global_position.z)
-		var yaw := atan2(-diff.z, diff.x) if diff.length_squared() > 0.01 else 0.0
-		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, clampf(delta * 7.0, 0.0, 1.0))
+		_visual.position.y = 0.0
+
+	var players := get_tree().get_nodes_in_group("player")
+	var player: ChotuController25D = players[0] as ChotuController25D if not players.is_empty() and players[0] is ChotuController25D else null
+	var player_hidden := (player != null and (player.is_hidden_in_spot or player.is_in_crawlspace))
+	var d := global_position.distance_to(player.global_position) if player != null else 999.0
 
 	if ambient_watch_only:
-		if d < guard_radius:
-			_play_anim("sneak", 0.18, 1.05)
-			if _visual:
-				_visual.position.y = absf(sin(_time * 4.5)) * 0.10
+		if player != null and not player_hidden and d < guard_radius:
+			_face_target(player.global_position, delta)
+			_play_anim("sneak", 0.18, 0.95)
+			if _eye_light:
+				_eye_light.light_color = Color(1.0, 0.44, 0.18)
+				_eye_light.light_energy = 0.38
 		else:
-			_play_anim("idle", 0.22, 0.95)
-			if _visual:
-				_visual.position.y = lerpf(_visual.position.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
+			_play_anim("idle", 0.22, 0.85)
+			if _eye_light:
+				_eye_light.light_color = Color(0.95, 0.62, 0.26)
+				_eye_light.light_energy = 0.16
 		return
 
-	if d < guard_radius and not player.is_in_crawlspace:
-		GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.75)
-		if _eye_light:
-			_eye_light.light_color = Color(1.0, 0.36, 0.16)
-			_eye_light.light_energy = 0.48
-		if player.is_sprinting and _cooldown <= 0.0:
-			_cooldown = cooldown_sec
-			_play_anim("attack", 0.08, 1.35)
-			_spawn_thrown_debris(player.global_position)
-			GullyAudioManager.play_sfx("sfx_s2_kulhad_clink_oneshot", player.global_position, true, 16.0)
-			GullyEventBus.camera_trauma_requested.emit(0.35, global_position)
-			if d < 2.2:
-				GullyEventBus.player_died.emit(&"rooftop_bandar", global_position)
-		elif _cooldown <= 0.0:
-			_play_anim("sneak", 0.15, 1.1)
-			if _visual:
-				_visual.position.y = absf(sin(_time * 5.2)) * 0.08
+	var prev_x := global_position.x
+	var can_attack_target := (player != null and not player_hidden and d < guard_radius)
+
+	match state:
+		BandarState.PATROL_ROOF:
+			if patrol_span_x > 0.2:
+				if _pause_timer > 0.0:
+					_pause_timer -= delta
+					_play_anim("idle", 0.20, 0.85)
+				else:
+					var goal_x := _origin_pos.x + (_patrol_dir * patrol_span_x)
+					global_position.x = move_toward(global_position.x, goal_x, patrol_speed * delta)
+					if absf(global_position.x - goal_x) < 0.08:
+						_patrol_dir = -_patrol_dir
+						_pause_timer = 1.25
+					var spd := absf(global_position.x - prev_x) / maxf(delta, 0.001)
+					_face_target(Vector3(goal_x, global_position.y, global_position.z), delta)
+					_play_anim("walk" if _anim_lookup.has("walk") else "sneak", 0.14, clampf(spd / 1.55, 0.42, 1.3))
+			else:
+				_play_anim("idle", 0.20, 0.88)
+
+			if _eye_light:
+				_eye_light.light_color = Color(0.95, 0.62, 0.26)
+				_eye_light.light_energy = 0.18
+
+			if can_attack_target and _cooldown <= 0.0:
+				# Attacks exposed walking/standing Chotu (crouching far away slows detection)
+				var aggro_range := guard_radius if not player.is_crouching else (guard_radius * 0.55)
+				if d <= aggro_range:
+					state = BandarState.SCREECH_WINDUP
+					_state_timer = 0.72
+					GullyAudioManager.play_sfx("sfx_bandar_screech_alert", global_position, true, 18.0)
+
+		BandarState.SCREECH_WINDUP:
+			_state_timer -= delta
+			if player != null:
+				_face_target(player.global_position, delta)
+			_play_anim("sneak", 0.10, 1.25)
+			if _eye_light:
+				_eye_light.light_color = Color(1.0, 0.30, 0.14)
+				_eye_light.light_energy = 0.62
+			if not can_attack_target:
+				state = BandarState.PATROL_ROOF
+			elif _state_timer <= 0.0:
+				state = BandarState.THROW_DEBRIS
+				_state_timer = 0.45
+				_cooldown = cooldown_sec
+				_play_anim("attack", 0.06, 1.35)
+				_spawn_thrown_debris(player.global_position, player)
+				GullyAudioManager.play_sfx("sfx_bandar_debris_throw", global_position, true, 18.0)
+				GullyEventBus.camera_trauma_requested.emit(0.24, global_position)
+
+		BandarState.THROW_DEBRIS:
+			_state_timer -= delta
+			if _state_timer <= 0.0:
+				state = BandarState.RECOVER
+				_state_timer = 0.85
+
+		BandarState.RECOVER:
+			_state_timer -= delta
+			_play_anim("idle", 0.18, 0.9)
+			if _state_timer <= 0.0:
+				state = BandarState.PATROL_ROOF
+
+	if can_attack_target:
+		GullyChaosDirector.register_predator_pressure(get_instance_id(), clampf(1.0 - (d / (guard_radius + 2.0)), 0.25, 0.85))
 	else:
-		_play_anim("idle", 0.2, 1.0)
-		if _eye_light:
-			_eye_light.light_color = Color(0.95, 0.62, 0.26)
-			_eye_light.light_energy = 0.15
-		if _visual:
-			_visual.position.y = lerpf(_visual.position.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
-func _spawn_thrown_debris(target_world: Vector3) -> void:
+func _face_target(tpos: Vector3, delta: float) -> void:
+	if _visual == null:
+		return
+	var diff := Vector3(tpos.x - global_position.x, 0.0, tpos.z - global_position.z)
+	if diff.length_squared() > 0.005:
+		var yaw := atan2(-diff.z, diff.x)
+		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, clampf(delta * 8.0, 0.0, 1.0))
+
+func _spawn_thrown_debris(target_world: Vector3, player_ref: ChotuController25D) -> void:
 	var debris := MeshInstance3D.new()
-	debris.name = "ThrownClayShard"
-	var sm := SphereMesh.new()
-	sm.radius = 0.10
-	sm.height = 0.16
-	debris.mesh = sm
+	debris.name = "ThrownClayBrick"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.24, 0.11, 0.14)
+	debris.mesh = bm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.68, 0.34, 0.18)
-	mat.roughness = 0.85
+	mat.albedo_color = Color(0.62, 0.28, 0.16)
+	mat.roughness = 0.86
 	debris.material_override = mat
-	debris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	debris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	get_parent().add_child(debris)
-	var start_pos := global_position + Vector3(0.0, 1.12, 0.0)
-	var mid_pos := start_pos.lerp(target_world, 0.5) + Vector3(0.0, 1.45, 0.0)
+
+	var start_pos := global_position + Vector3(0.0, 1.08, 0.0)
+	var impact_pos := target_world + Vector3(0.0, 0.22, 0.0)
+	var mid_pos := start_pos.lerp(impact_pos, 0.5) + Vector3(0.0, 1.65, 0.0)
 	debris.global_position = start_pos
 
 	var tw := create_tween()
-	tw.tween_property(debris, "global_position", mid_pos, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(debris, "global_position", target_world + Vector3(0.0, 0.25, 0.0), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(debris, "global_position", mid_pos, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(debris, "rotation_degrees", Vector3(240.0, 140.0, 180.0), 0.24)
+	tw.tween_property(debris, "global_position", impact_pos, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(debris, "rotation_degrees", Vector3(520.0, 300.0, 360.0), 0.24)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(_impact_vfx):
-			_impact_vfx.global_position = target_world + Vector3(0.0, 0.18, 0.0)
+			_impact_vfx.global_position = impact_pos
 			_impact_vfx.restart()
 			_impact_vfx.emitting = true
+		GullyAudioManager.play_sfx("sfx_brick_thud_oneshot", impact_pos, true, 16.0)
+		GullyEventBus.camera_trauma_requested.emit(0.20, impact_pos)
+		if is_instance_valid(player_ref) and not player_ref.is_dead:
+			var safe := player_ref.is_hidden_in_spot or player_ref.is_in_crawlspace
+			if not safe and player_ref.global_position.distance_to(impact_pos) <= 1.05:
+				GullyEventBus.player_died.emit(&"rooftop_bandar", impact_pos)
 		if is_instance_valid(debris):
 			debris.queue_free()
 	)
 
 func reset_to_anchor() -> void:
+	state = BandarState.PATROL_ROOF
 	_cooldown = 0.0
+	_pause_timer = 0.0
+	_state_timer = 0.0
+	global_position = _origin_pos
 	if _visual:
 		_visual.position.y = 0.0
-	_play_anim("idle", 0.1, 1.0)
+	_play_anim("idle", 0.1, 0.9)
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _play_anim(clip: String, blend: float = 0.12, speed: float = 1.0) -> void:

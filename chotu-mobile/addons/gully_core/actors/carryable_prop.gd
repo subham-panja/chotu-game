@@ -1,12 +1,14 @@
 class_name CarryableProp
 extends RigidBody3D
-## Pickable, Carryable & Throwable Old Delhi prop (clay kulhad, lakhori brick, brass lota).
-## Flies along a continuous-collision parabolic arc when thrown and triggers real physical impact
-## effects AT THE LANDING SITE: terracotta shatter shards, brass sparks, ground shockwave rings,
-## and stealth noise that lures Dogs & Giants or scatters Rat Swarms.
+## Pickable, Carryable & Throwable Old Delhi prop:
+## - "kulhad": clay chai cup (shatters loudly as decoy)
+## - "lota": brass vessel (bounces & clangs loudly)
+## - "brick": Lakhori clay brick (heavy stone thud)
+## - "diya": extinguished clay lamp
+## - "heavy_block": heavy concrete/iron breaker block used to permanently smash Electric Meter Boxes!
 
 @export var prop_label: String = "Clay Kulhad"
-@export var prop_kind: String = "kulhad" # "kulhad" | "lota" | "brick"
+@export var prop_kind: String = "kulhad" # "kulhad" | "lota" | "brick" | "diya" | "heavy_block"
 @export var hold_offset_local: Vector3 = Vector3(0.24, 0.34, 0.0)
 @export var drop_sfx_id: String = "sfx_s2_kulhad_clink_oneshot"
 @export var drop_noise_intensity: float = 0.92
@@ -29,18 +31,19 @@ var _intact_visual: Node3D
 
 func _ready() -> void:
 	add_to_group("resettable_prop")
+	add_to_group("carryable_prop")
 	_initial_transform = global_transform
 	collision_layer = 1 << 3 # Layer 4: Interactable
 	collision_mask = (1 << 0) | (1 << 3)
-	mass = 1.8
+	mass = 3.8 if prop_kind == "heavy_block" else (2.4 if prop_kind == "brick" else 1.6)
 	linear_damp = 0.35
 	angular_damp = 1.2
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
 	var pmat := PhysicsMaterial.new()
-	pmat.friction = 0.75
-	pmat.bounce = 0.36 if prop_kind == "lota" else 0.16
+	pmat.friction = 0.80
+	pmat.bounce = 0.34 if prop_kind == "lota" else (0.08 if prop_kind == "heavy_block" else 0.16)
 	physics_material_override = pmat
 	body_entered.connect(_on_rigid_body_impact)
 
@@ -52,7 +55,7 @@ func _ready() -> void:
 	_pickup_detector.collision_mask = 1 << 1
 	var col := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
-	sph.radius = 0.95
+	sph.radius = 1.15 if prop_kind == "heavy_block" else 0.95
 	col.shape = sph
 	_pickup_detector.add_child(col)
 	add_child(_pickup_detector)
@@ -61,30 +64,44 @@ func _ready() -> void:
 
 	_setup_vfx()
 
+func is_heavy_object() -> bool:
+	return prop_kind == "heavy_block"
+
+func get_throw_speed_multiplier() -> float:
+	if prop_kind == "heavy_block":
+		return 0.78
+	if prop_kind == "brick":
+		return 0.92
+	return 1.0
+
 func _setup_vfx() -> void:
 	var burst_col := Color(0.84, 0.48, 0.28, 0.85)
 	if prop_kind == "lota":
 		burst_col = Color(1.0, 0.84, 0.38, 0.95)
 	elif prop_kind == "brick":
 		burst_col = Color(0.74, 0.42, 0.30, 0.82)
+	elif prop_kind == "heavy_block":
+		burst_col = Color(0.70, 0.74, 0.78, 0.92)
+	elif prop_kind == "diya":
+		burst_col = Color(0.92, 0.60, 0.32, 0.86)
 
 	_impact_dust = GPUParticles3D.new()
 	_impact_dust.name = "CarryImpactBurst"
 	_impact_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_impact_dust.one_shot = true
 	_impact_dust.explosiveness = 0.95
-	_impact_dust.amount = 22
-	_impact_dust.lifetime = 0.52
+	_impact_dust.amount = 28 if prop_kind == "heavy_block" else 20
+	_impact_dust.lifetime = 0.56
 	_impact_dust.emitting = false
 
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.0, 1.0, 0.0)
 	pm.spread = 80.0
 	pm.initial_velocity_min = 1.2
-	pm.initial_velocity_max = 3.8
+	pm.initial_velocity_max = 4.2 if prop_kind == "heavy_block" else 3.5
 	pm.gravity = Vector3(0.0, -9.8, 0.0)
 	pm.scale_min = 0.65
-	pm.scale_max = 1.35
+	pm.scale_max = 1.45 if prop_kind == "heavy_block" else 1.25
 	pm.color = burst_col
 	_impact_dust.process_material = pm
 
@@ -94,21 +111,13 @@ func _setup_vfx() -> void:
 		var sh := ShaderMaterial.new()
 		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
 		sh.set_shader_parameter("tint_color", Vector3(burst_col.r, burst_col.g, burst_col.b))
-		sh.set_shader_parameter("opacity", 0.88)
+		sh.set_shader_parameter("opacity", 0.86)
 		sh.set_shader_parameter("softness", 2.0)
-		sh.set_shader_parameter("hot_core", 0.65 if prop_kind == "lota" else 0.25)
+		sh.set_shader_parameter("hot_core", 0.60 if prop_kind == "lota" else 0.25)
 		qm.material = sh
-	else:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.albedo_color = burst_col
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		qm.material = mat
 	_impact_dust.draw_pass_1 = qm
 	add_child(_impact_dust)
 
-	# Delicate monsoon air trail while soaring through the rain
 	_flight_trail = GPUParticles3D.new()
 	_flight_trail.name = "ThrowFlightTrail"
 	_flight_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -138,27 +147,42 @@ func _setup_vfx() -> void:
 	_flight_trail.draw_pass_1 = tqm
 	add_child(_flight_trail)
 
+	# Very subtle diegetic shimmer only on heavy puzzle blocks/diyas so world stays dark & haunted
 	_accent_light = OmniLight3D.new()
 	_accent_light.name = "PickupHintGlow"
-	_accent_light.position = Vector3(0.0, 0.22, 0.14)
-	_accent_light.light_color = Color(1.0, 0.74, 0.36)
-	_accent_light.light_energy = 0.34
-	_accent_light.omni_range = 1.65
+	_accent_light.position = Vector3(0.0, 0.24, 0.14)
+	_accent_light.light_color = Color(0.95, 0.68, 0.32) if prop_kind != "heavy_block" else Color(0.86, 0.58, 0.28)
+	_accent_light.light_energy = 0.24 if prop_kind == "heavy_block" else 0.16
+	_accent_light.omni_range = 1.35
 	add_child(_accent_light)
 
 func _physics_process(delta: float) -> void:
 	if _is_thrown and not _has_impacted:
 		_flight_timer += delta
-		# Failsafe if prop settles smoothly without triggering a steep impact impulse
+		# Check proximity smash against any BreakableMeterBox mid-flight!
+		if _check_meter_box_hit(global_position):
+			_trigger_impact(global_position)
+			return
 		if _flight_timer >= 0.22 and linear_velocity.length() < 0.75:
 			_trigger_impact(global_position)
 		elif _flight_timer >= 3.2:
 			_trigger_impact(global_position)
 
+func _check_meter_box_hit(pos: Vector3) -> bool:
+	if prop_kind != "heavy_block" and prop_kind != "brick":
+		return false
+	var meters := get_tree().get_nodes_in_group("breakable_meter_box")
+	for m in meters:
+		if m is Node3D and is_instance_valid(m) and m.has_method("try_smash_with_prop"):
+			if pos.distance_to((m as Node3D).global_position) <= 1.25:
+				if bool(m.try_smash_with_prop(self)):
+					return true
+	return false
+
 func get_interact_label() -> String:
 	if is_carried:
 		return "Place"
-	return prop_label
+	return "Pick Up " + prop_label
 
 func can_be_picked_up() -> bool:
 	return not is_carried and not _shattered
@@ -174,7 +198,7 @@ func begin_carry(carrier: Node3D) -> void:
 	if _flight_trail:
 		_flight_trail.emitting = false
 	if _accent_light:
-		_accent_light.light_energy = 0.16
+		_accent_light.light_energy = 0.08
 	_trigger_dust()
 
 func update_carry_pose(anchor_pos: Vector3, yaw_rad: float) -> void:
@@ -199,18 +223,19 @@ func release_carry(drop_pos: Vector3, throw_impulse: Vector3 = Vector3.ZERO) -> 
 		_has_impacted = false
 		_flight_timer = 0.0
 		var spin_dir := -1.0 if throw_impulse.x >= 0.0 else 1.0
-		angular_velocity = Vector3(randf_range(-5.0, 5.0), randf_range(-4.0, 4.0), spin_dir * 10.5)
+		var spin_rate := 5.5 if prop_kind == "heavy_block" else 10.5
+		angular_velocity = Vector3(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0), spin_dir * spin_rate)
 		if _flight_trail:
 			_flight_trail.emitting = true
 		if _accent_light:
-			_accent_light.light_energy = 0.55
-		GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 10.0)
+			_accent_light.light_energy = 0.35
+		GullyAudioManager.play_sfx("sfx_chotu_throw_release_whoosh", global_position, true, 10.0)
 	else:
 		_is_thrown = false
 		_has_impacted = true
 		angular_velocity = Vector3.ZERO
 		if _accent_light:
-			_accent_light.light_energy = 0.34
+			_accent_light.light_energy = 0.24 if prop_kind == "heavy_block" else 0.16
 		_trigger_dust()
 		GullyEventBus.noise_emitted.emit(global_position, 0.22, 6.5, &"prop_put_down")
 
@@ -219,6 +244,7 @@ func _on_rigid_body_impact(body: Node) -> void:
 		return
 	if body != null and body.is_in_group("player"):
 		return
+	_check_meter_box_hit(global_position)
 	_trigger_impact(global_position)
 
 func _trigger_impact(impact_pos: Vector3) -> void:
@@ -227,6 +253,7 @@ func _trigger_impact(impact_pos: Vector3) -> void:
 	if _flight_trail:
 		_flight_trail.emitting = false
 	_trigger_dust()
+	_check_meter_box_hit(impact_pos)
 
 	var tag := drop_noise_tag
 	var trauma := 0.12
@@ -240,9 +267,12 @@ func _trigger_impact(impact_pos: Vector3) -> void:
 		tag = &"decoy_clang"
 		trauma = 0.15
 		ring_col = Color(1.0, 0.84, 0.36, 0.84)
-		# Brass lota rings & hops energetically across the wet cobbles!
 		linear_velocity = Vector3(linear_velocity.x * 0.45, 2.2, linear_velocity.z * 0.45)
 		angular_velocity = Vector3(7.0, 9.0, -8.0)
+	elif prop_kind == "heavy_block":
+		tag = &"decoy_heavy_block"
+		trauma = 0.26
+		ring_col = Color(0.86, 0.72, 0.48, 0.82)
 	else:
 		tag = &"decoy_brick"
 		trauma = 0.16
@@ -355,7 +385,7 @@ func reset_prop() -> void:
 		_flight_trail.emitting = false
 	if _accent_light:
 		_accent_light.visible = true
-		_accent_light.light_energy = 0.34
+		_accent_light.light_energy = 0.24 if prop_kind == "heavy_block" else 0.16
 
 func _on_pickup_body_entered(body: Node3D) -> void:
 	if can_be_picked_up() and body.is_in_group("player") and body.has_method("register_interactable"):

@@ -13,6 +13,7 @@ const REBINDABLE_ACTIONS: Array[StringName] = [
 	&"move_out",
 	&"jump",
 	&"crouch",
+	&"hide_cover",
 	&"sprint",
 	&"interact",
 	&"throw_item",
@@ -21,13 +22,14 @@ const REBINDABLE_ACTIONS: Array[StringName] = [
 const ACTION_LABELS: Dictionary = {
 	&"move_left": "Move Left",
 	&"move_right": "Move Right",
-	&"move_in": "Move Into Alley (3D)",
-	&"move_out": "Move Toward Camera (3D)",
-	&"jump": "Jump / Mantle",
-	&"crouch": "Crouch / Hide",
-	&"sprint": "Sprint",
+	&"move_in": "Explore Alley Depth (W)",
+	&"move_out": "Explore Toward Camera (S)",
+	&"jump": "Jump / Climb Stairs",
+	&"crouch": "Crouch / Crawl",
+	&"hide_cover": "Hide / Unhide (Hold)",
+	&"sprint": "Run",
 	&"interact": "Grab / Climb / Interact",
-	&"throw_item": "Throw / Drop Item",
+	&"throw_item": "Charge Throw (Hold)",
 }
 
 const DEADZONE_ACTIONS: Array[StringName] = [
@@ -296,7 +298,7 @@ func _apply_graphics_recursive(node: Node) -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if node is WorldEnvironment or node is DirectionalLight3D:
+	if node is WorldEnvironment or node is DirectionalLight3D or node is OmniLight3D:
 		_apply_graphics_to_node.call_deferred(node)
 
 
@@ -325,6 +327,14 @@ func _apply_graphics_to_node(node: Node) -> void:
 			_:
 				node.shadow_enabled = true
 				node.shadow_blur = 0.85
+	elif node is OmniLight3D:
+		var omni := node as OmniLight3D
+		if not omni.has_meta("base_shadow_enabled"):
+			omni.set_meta("base_shadow_enabled", omni.shadow_enabled)
+		var wants_shadow := bool(omni.get_meta("base_shadow_enabled"))
+		if wants_shadow:
+			omni.shadow_enabled = (shadow_quality >= 1)
+			omni.shadow_blur = 1.5 if shadow_quality == 1 else 0.95
 
 
 func _apply_deadzones() -> void:

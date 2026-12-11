@@ -10,24 +10,24 @@ const GLB_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb
 static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.028, 0.048, 0.088)
+	env.background_color = Color(0.015, 0.025, 0.048)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.11, 0.16, 0.25)
-	env.ambient_light_energy = 0.62
+	env.ambient_light_color = Color(0.075, 0.115, 0.19)
+	env.ambient_light_energy = 0.30
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.08
-	env.tonemap_white = 4.5
+	env.tonemap_exposure = 0.96
+	env.tonemap_white = 4.2
 	env.ssao_enabled = true
-	env.ssao_radius = 0.85
-	env.ssao_intensity = 1.65
-	env.ssao_power = 1.5
+	env.ssao_radius = 0.90
+	env.ssao_intensity = 1.95
+	env.ssao_power = 1.65
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.045, 0.072, 0.125)
-	env.fog_density = 0.018
-	env.fog_aerial_perspective = 0.32
+	env.fog_light_color = Color(0.032, 0.050, 0.088)
+	env.fog_density = 0.022
+	env.fog_aerial_perspective = 0.38
 	env.glow_enabled = true
-	env.glow_intensity = 0.52
-	env.glow_bloom = 0.12
+	env.glow_intensity = 0.48
+	env.glow_bloom = 0.11
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -36,11 +36,15 @@ static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
-	moon.light_color = Color(0.36, 0.50, 0.72)
-	moon.light_energy = 0.76
+	moon.light_color = Color(0.32, 0.46, 0.72)
+	moon.light_energy = 0.64
 	moon.shadow_enabled = true
-	moon.shadow_blur = 1.8
-	moon.rotation_degrees = Vector3(-40.0, -26.0, 0.0)
+	moon.shadow_bias = 0.04
+	moon.shadow_normal_bias = 1.4
+	moon.shadow_blur = 1.6
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_max_distance = 58.0
+	moon.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
 	root.add_child(moon)
 
 	var storm := ThunderstormController.new()
@@ -61,7 +65,8 @@ static func add_warm_lantern(
 	energy: float = 2.2,
 	light_range: float = 9.0,
 	spark_mode: bool = false,
-	show_bulb: bool = true
+	show_bulb: bool = true,
+	cast_shadow: bool = false
 ) -> FlickeringLight:
 	var holder := Node3D.new()
 	holder.name = node_name
@@ -73,7 +78,11 @@ static func add_warm_lantern(
 	light.base_energy = energy
 	light.light_energy = energy
 	light.omni_range = light_range
-	light.omni_attenuation = 1.35
+	light.omni_attenuation = 1.38
+	light.shadow_enabled = cast_shadow
+	if cast_shadow:
+		light.shadow_bias = 0.06
+		light.shadow_blur = 1.5
 	light.spark_mode = spark_mode
 	light.flicker_amplitude = 0.35 if spark_mode else 0.18
 	holder.add_child(light)
@@ -660,7 +669,7 @@ static func add_glb_prop(
 	root_node.add_child(mount)
 
 	var model: Node3D = null
-	if ResourceLoader.exists(glb_path):
+	if GlbAssetLoader.exists_or_fallback(glb_path):
 		if opts.has("box_size"):
 			model = GlbAssetLoader.mount_box_fitted(mount, glb_path, opts["box_size"] as Vector3, yaw_deg, opts.get("model_offset", Vector3.ZERO) as Vector3, opts)
 		else:
@@ -742,7 +751,7 @@ static func add_glb_crawlspace(
 	visual.add_child(mount)
 
 	var mounted: Node3D = null
-	if ResourceLoader.exists(glb_path):
+	if GlbAssetLoader.exists_or_fallback(glb_path):
 		var repeat_x := int(opts.get("repeat_x", 1))
 		if repeat_x > 1:
 			var step_x := width_x / float(repeat_x)
@@ -889,7 +898,7 @@ static func add_glb_push_crate(
 	var crate_w := 1.12
 	var crate_d := 1.12
 	var mounted: Node3D = null
-	if ResourceLoader.exists(glb_path):
+	if GlbAssetLoader.exists_or_fallback(glb_path):
 		mounted = GlbAssetLoader.mount_uniform_grounded(
 			mount,
 			glb_path,
@@ -1011,7 +1020,7 @@ static func add_inspectable_clue(
 	motes.draw_pass_1 = m_qm
 	prop.add_child(motes)
 
-	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+	if not glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(glb_path):
 		GlbAssetLoader.mount_uniform_grounded(
 			prop,
 			glb_path,
@@ -1363,7 +1372,7 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	var wheel_holder := Node3D.new()
 	wheel_holder.name = "WheelVisual"
 	var mounted_valve: Node3D = null
-	if not valve_glb_path.is_empty() and ResourceLoader.exists(valve_glb_path):
+	if not valve_glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(valve_glb_path):
 		mounted_valve = GlbAssetLoader.mount_uniform_grounded(
 			wheel_holder, valve_glb_path, 0.82, 0.0, Vector3(0.0, -0.41, 0.0),
 			{"name": "ValveGlb", "roughness": 0.42, "metallic": 0.55, "enable_rim": true}
@@ -1494,7 +1503,7 @@ static func add_carryable_prop(
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.30, 0.28, 0.30)
+	box.size = Vector3(0.42, 0.34, 0.34) if prop_kind == "heavy_block" else Vector3(0.30, 0.28, 0.30)
 	col.shape = box
 	item.add_child(col)
 
@@ -1502,10 +1511,15 @@ static func add_carryable_prop(
 	visual_root.name = "IntactVisual"
 	item.add_child(visual_root)
 
+	var resolved_glb := glb_path
+	if resolved_glb.is_empty() and prop_kind == "diya":
+		resolved_glb = "res://assets/stage01/s01_extinguished_clay_diya_clue_34.glb"
+
 	var mounted: Node3D = null
-	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+	if not resolved_glb.is_empty() and GlbAssetLoader.exists_or_fallback(resolved_glb):
+		var gh := 0.38 if prop_kind == "heavy_block" else 0.32
 		mounted = GlbAssetLoader.mount_uniform_grounded(
-			visual_root, glb_path, 0.34, 0.0, Vector3(0.0, -0.14, 0.0),
+			visual_root, resolved_glb, gh, 0.0, Vector3(0.0, -gh * 0.46, 0.0),
 			{"name": "CarryGlb", "roughness": 0.68, "enable_rim": true}
 		)
 
@@ -1517,12 +1531,33 @@ static func add_carryable_prop(
 		mat.rim_enabled = true
 		mat.rim = 0.45
 		mat.rim_tint = 0.72
-		if prop_kind == "brick":
+		if prop_kind == "heavy_block":
+			# Large iron-banded stone/concrete breaker block clearly meant to smash electric meters!
+			var hbm := BoxMesh.new()
+			hbm.size = Vector3(0.44, 0.30, 0.32)
+			mesh.mesh = hbm
+			mat.albedo_color = Color(0.34, 0.36, 0.39)
+			mat.roughness = 0.86
+			mat.metallic = 0.24
+			item.drop_sfx_id = "sfx_heavy_block_thud"
+			item.drop_noise_intensity = 1.0
+			item.drop_noise_radius = 28.0
+			var strap := MeshInstance3D.new()
+			var sbm := BoxMesh.new()
+			sbm.size = Vector3(0.46, 0.06, 0.34)
+			strap.mesh = sbm
+			var smat := StandardMaterial3D.new()
+			smat.albedo_color = Color(0.58, 0.28, 0.14)
+			smat.metallic = 0.72
+			smat.roughness = 0.45
+			strap.material_override = smat
+			visual_root.add_child(strap)
+		elif prop_kind == "brick":
 			var bm := BoxMesh.new()
 			bm.size = Vector3(0.32, 0.15, 0.19)
 			mesh.mesh = bm
 			mat.albedo_color = Color(0.68, 0.30, 0.20)
-			item.drop_sfx_id = "sfx_s1_shutter_creak_oneshot"
+			item.drop_sfx_id = "sfx_brick_thud_oneshot"
 			item.drop_noise_intensity = 0.90
 			item.drop_noise_radius = 22.0
 		elif prop_kind == "lota":
@@ -1550,13 +1585,17 @@ static func add_carryable_prop(
 		mesh.material_override = mat
 		visual_root.add_child(mesh)
 
-	# Subtle warm glint so throwable decoys read naturally in monsoon shadow
 	var glint := OmniLight3D.new()
 	glint.name = "CarryGlint"
-	glint.position = Vector3(0.0, 0.20, 0.16)
-	glint.light_color = Color(1.0, 0.76, 0.40) if prop_kind != "brick" else Color(0.95, 0.56, 0.36)
-	glint.light_energy = 0.36
-	glint.omni_range = 1.6
+	glint.position = Vector3(0.0, 0.24, 0.18)
+	if prop_kind == "heavy_block":
+		glint.light_color = Color(0.62, 0.84, 1.0)
+		glint.light_energy = 0.48
+		glint.omni_range = 2.0
+	else:
+		glint.light_color = Color(1.0, 0.76, 0.40) if prop_kind != "brick" else Color(0.95, 0.56, 0.36)
+		glint.light_energy = 0.32
+		glint.omni_range = 1.6
 	visual_root.add_child(glint)
 
 	parent.add_child(item)
@@ -1732,7 +1771,7 @@ static func add_tiled_deck_glb(
 		sheen.material_override = smat
 	body.add_child(sheen)
 
-	if ResourceLoader.exists(glb_path):
+	if GlbAssetLoader.exists_or_fallback(glb_path):
 		var count := maxi(1, int(ceil(span / tile_width)))
 		var actual_w := span / float(count)
 		for i in range(count):
@@ -1923,3 +1962,133 @@ static func add_spice_dust_vfx(
 	dust.draw_pass_1 = qm
 	parent.add_child(dust)
 	return dust
+
+static func add_hiding_spot(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	spot_label: String = "Shadow Alcove",
+	glb_path: String = "res://assets/stage01/s01_fallen_teal_shutter_34.glb",
+	target_height: float = 1.55,
+	yaw_deg: float = 16.0,
+	opts: Dictionary = {}
+) -> HidingSpot:
+	## Places a press-and-hold HidingSpot alcove where Chotu ducks out of sight from rats, dogs, cats & Giants!
+	var spot := HidingSpot.new()
+	spot.name = node_name
+	spot.spot_label = spot_label
+	spot.position = pos
+	spot.hide_offset = opts.get("hide_offset", Vector3(0.0, 0.0, -0.32)) as Vector3
+	spot.exit_offset = opts.get("exit_offset", Vector3(0.0, 0.0, 0.75)) as Vector3
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = opts.get("trigger_size", Vector3(2.4, 2.0, 2.8)) as Vector3
+	col.shape = box
+	col.position = opts.get("trigger_offset", Vector3(0.0, 0.9, 0.55)) as Vector3
+	spot.add_child(col)
+
+	var cover_root := Node3D.new()
+	cover_root.name = "CoverVisual"
+	spot.add_child(cover_root)
+	if not glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(glb_path):
+		GlbAssetLoader.mount_uniform_grounded(
+			cover_root, glb_path, target_height, yaw_deg,
+			opts.get("model_offset", Vector3(0.0, 0.0, -0.10)) as Vector3,
+			{
+				"name": "HideCoverGlb",
+				"roughness": float(opts.get("roughness", 0.70)),
+				"enable_rim": true,
+				"tint": opts.get("tint", Color(0.84, 0.88, 0.92)) as Color,
+			}
+		)
+	else:
+		add_decor_box(cover_root, "HideCoverBox", Vector3(0.0, target_height * 0.5, -0.12), Vector3(1.5, target_height, 0.45), Color(0.20, 0.28, 0.30))
+
+	parent.add_child(spot)
+	return spot
+
+static func add_breakable_wall(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	wall_size: Vector3 = Vector3(3.6, 3.8, 0.65),
+	glb_path: String = GLB_LAKHORI_WALL
+) -> BreakableWall:
+	var wall := BreakableWall.new()
+	wall.name = node_name
+	wall.position = pos
+	wall.wall_size = wall_size
+	wall.glb_model_path = glb_path
+	parent.add_child(wall)
+	return wall
+
+static func add_breakable_meter_box(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	target_lights: Array[Node] = [],
+	spark_vfx: Node = null
+) -> BreakableMeterBox:
+	var meter := BreakableMeterBox.new()
+	meter.name = node_name
+	meter.position = pos
+	parent.add_child(meter)
+	for l in target_lights:
+		if l != null:
+			meter.target_light_paths.append(meter.get_path_to(l))
+	if spark_vfx != null:
+		meter.spark_vfx_path = meter.get_path_to(spark_vfx)
+	return meter
+
+static func add_stepped_stairs(
+	parent: Node3D,
+	node_name: String,
+	start_x: float,
+	start_y: float,
+	step_count: int = 3,
+	step_width: float = 1.45,
+	step_rise: float = 0.40,
+	depth_z: float = 3.1,
+	glb_path: String = "res://assets/stage01/s01_mossy_stone_steps_34.glb"
+) -> Node3D:
+	## Builds real tall stepped sandstone risers (0.38..0.44m each) so tiny Chotu must jump/climb each big step!
+	var holder := Node3D.new()
+	holder.name = node_name
+	parent.add_child(holder)
+
+	var total_w := float(step_count) * step_width
+	var total_h := float(step_count) * step_rise
+	var step_mat := StandardMaterial3D.new()
+	step_mat.albedo_color = Color(0.24, 0.25, 0.24)
+	step_mat.roughness = 0.78
+
+	for i in range(step_count):
+		var h := float(i + 1) * step_rise
+		var cx := start_x + (float(i) + 0.5) * step_width
+		var step := StaticBody3D.new()
+		step.name = "StepRiser_%02d" % i
+		step.collision_layer = 1
+		step.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+		step.position = Vector3(cx, start_y + h * 0.5, 0.0)
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(step_width + 0.06, h, depth_z)
+		col.shape = box
+		step.add_child(col)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(step_width + 0.04, h, depth_z)
+		mi.mesh = bm
+		mi.material_override = step_mat
+		step.add_child(mi)
+		holder.add_child(step)
+
+	if not glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(glb_path):
+		GlbAssetLoader.mount_box_fitted(
+			holder, glb_path, Vector3(total_w + 0.15, total_h + 0.06, depth_z + 0.10), -90.0,
+			Vector3(start_x + total_w * 0.5, start_y, -0.05),
+			{"name": "StepsVisualGlb", "align_bottom": true, "roughness": 0.68, "enable_rim": true}
+		)
+	return holder
+

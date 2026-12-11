@@ -791,12 +791,12 @@ func _refresh_device_and_legend() -> void:
 		else:
 			_controller_status_lbl.text = "NO CONTROLLER DETECTED  ·  CONNECT XBOX / DUALSENSE / STANDARD GAMEPAD ANYTIME"
 	if _legend_lbl and gsm:
-		_legend_lbl.text = "[%s/%s] Move   ·   [%s] Jump   ·   [%s] Crouch   ·   [%s] Sprint   ·   [%s] Interact / Climb   ·   [%s] Throw   ·   [%s] Pause" % [
+		_legend_lbl.text = "[%s/%s] Move   ·   [%s] Jump   ·   [%s] Crouch   ·   [HOLD %s] Hide   ·   [%s] Interact   ·   [HOLD %s] Throw   ·   [%s] Pause" % [
 			gsm.get_action_glyph(&"move_left"),
 			gsm.get_action_glyph(&"move_right"),
 			gsm.get_action_glyph(&"jump"),
 			gsm.get_action_glyph(&"crouch"),
-			gsm.get_action_glyph(&"sprint"),
+			gsm.get_action_glyph(&"hide_cover"),
 			gsm.get_action_glyph(&"interact"),
 			gsm.get_action_glyph(&"throw_item"),
 			gsm.get_pause_glyph(),

@@ -67,33 +67,43 @@ func _spawn_pigeons() -> void:
 func _setup_feather_vfx() -> void:
 	_feather_vfx = GPUParticles3D.new()
 	_feather_vfx.name = "VFX_PigeonFeathers"
-	_feather_vfx.position = Vector3(0.0, roost_y + 0.3, 0.0)
-	_feather_vfx.amount = 22
-	_feather_vfx.lifetime = 1.25
+	_feather_vfx.position = Vector3(0.0, roost_y + 0.25, 0.0)
+	_feather_vfx.amount = 18
+	_feather_vfx.lifetime = 1.65
 	_feather_vfx.one_shot = true
-	_feather_vfx.explosiveness = 0.85
+	_feather_vfx.explosiveness = 0.78
 	_feather_vfx.emitting = false
 	_feather_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(roost_span_x * 0.45, 0.25, 0.25)
-	pm.direction = Vector3(0.0, 0.85, 0.0)
-	pm.spread = 70.0
-	pm.initial_velocity_min = 1.0
-	pm.initial_velocity_max = 2.8
-	pm.gravity = Vector3(0.15, -1.6, 0.0)
-	pm.scale_min = 0.05
-	pm.scale_max = 0.11
-	pm.color = Color(0.76, 0.80, 0.86, 0.88)
+	pm.emission_box_extents = Vector3(roost_span_x * 0.40, 0.20, 0.20)
+	pm.direction = Vector3(-0.18, 0.85, 0.0)
+	pm.spread = 58.0
+	pm.initial_velocity_min = 0.65
+	pm.initial_velocity_max = 1.85
+	pm.gravity = Vector3(-0.22, -0.78, 0.0)
+	pm.damping_min = 0.9
+	pm.damping_max = 1.8
+	pm.angular_velocity_min = -110.0
+	pm.angular_velocity_max = 110.0
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_min = 0.55
+	pm.scale_max = 1.10
+	pm.color = Color(0.84, 0.87, 0.92, 0.92)
 	_feather_vfx.process_material = pm
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.12, 0.06)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = Color(0.76, 0.80, 0.86, 0.88)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.material = mat
+	qm.size = Vector2(0.075, 0.036)
+	if ResourceLoader.exists("res://game/assets/vfx/pigeon_feather_particle.gdshader"):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://game/assets/vfx/pigeon_feather_particle.gdshader")
+		sm.set_shader_parameter("opacity", 0.88)
+		qm.material = sm
+	elif ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var sm_fb := ShaderMaterial.new()
+		sm_fb.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		sm_fb.set_shader_parameter("opacity", 0.65)
+		qm.material = sm_fb
 	_feather_vfx.draw_pass_1 = qm
 	add_child(_feather_vfx)
 
@@ -147,7 +157,7 @@ func _trigger_flush() -> void:
 	if _flushed:
 		return
 	_flushed = true
-	GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 18.0)
+	GullyAudioManager.play_sfx("sfx_pigeon_flock_wing_burst", global_position, true, 18.0)
 	if _feather_vfx:
 		_feather_vfx.restart()
 		_feather_vfx.emitting = true

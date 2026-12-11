@@ -8,8 +8,8 @@ enum DogState { SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING }
 
 @export var hearing_radius: float = 14.0
 @export var vision_range: float = 8.4
-@export var walk_speed: float = 2.2
-@export var chase_speed: float = 4.55
+@export var walk_speed: float = 1.80
+@export var chase_speed: float = 3.70
 @export var patrol_min_x: float = 140.0
 @export var patrol_max_x: float = 205.0
 @export var patrol_min_z: float = -1.6
@@ -94,6 +94,25 @@ func _mount_glb_if_present() -> void:
 	})
 	if _mounted_model != null and _graybox_root:
 		_graybox_root.visible = false
+
+	# Grounded contact shadow beneath paws
+	var sh := MeshInstance3D.new()
+	sh.name = "DogContactShadow"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.56
+	cyl.bottom_radius = 0.66
+	cyl.height = 0.012
+	cyl.radial_segments = 16
+	sh.mesh = cyl
+	sh.position = Vector3(0.0, 0.008, 0.0)
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0.02, 0.02, 0.04, 0.62)
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sh.material_override = smat
+	_visual_root.add_child(sh)
 
 func _setup_animations() -> void:
 	_anim_lookup.clear()
@@ -255,7 +274,7 @@ func _physics_process(delta: float) -> void:
 			var in_cover := false
 			if player is ChotuController25D:
 				var ch := player as ChotuController25D
-				in_cover = ch.is_in_crawlspace
+				in_cover = ch.is_in_crawlspace or ch.is_hidden_in_spot
 				if ch.is_crouching:
 					wake_dist = 0.85
 				elif ch.is_sprinting:
@@ -265,17 +284,17 @@ func _physics_process(delta: float) -> void:
 		DogState.CURIOUS:
 			_move_toward_pos(_target_pos, walk_speed, delta)
 			var hspd := Vector2(velocity.x, velocity.z).length()
-			if hspd > 0.25:
-				_play_anim("walk", 0.14, 1.05)
+			if hspd > 0.14:
+				_play_anim("walk", 0.14, clampf(hspd / 1.85, 0.38, 1.45))
 			else:
-				_play_anim("idle", 0.18, 0.9)
+				_play_anim("idle", 0.18, 0.85)
 			if can_see:
 				_enter_alerted(player.global_position)
 			elif _horiz_dist(global_position, _target_pos) < 0.95:
 				_state_timer -= delta
 				velocity.x = 0.0
 				velocity.z = 0.0
-				_play_anim("idle", 0.18, 1.15)
+				_play_anim("idle", 0.18, 1.05)
 				if _state_timer <= 0.0:
 					state = DogState.RECOVERING
 		DogState.ALERTED:
@@ -287,8 +306,12 @@ func _physics_process(delta: float) -> void:
 			if _state_timer <= 0.0:
 				state = DogState.HUNTING if can_see else DogState.STALKING
 		DogState.STALKING:
-			_move_toward_pos(_target_pos, walk_speed * 1.35, delta)
-			_play_anim("sneak", 0.14, 1.15)
+			_move_toward_pos(_target_pos, walk_speed * 1.25, delta)
+			var hspd_stalk := Vector2(velocity.x, velocity.z).length()
+			if hspd_stalk > 0.14:
+				_play_anim("sneak", 0.14, clampf(hspd_stalk / 1.95, 0.42, 1.45))
+			else:
+				_play_anim("idle", 0.18, 0.85)
 			if can_see:
 				state = DogState.HUNTING
 				GullyAudioManager.play_sfx("sfx_dog_stalker_bark_aggro_oneshot", global_position, true, 20.0)
@@ -304,13 +327,20 @@ func _physics_process(delta: float) -> void:
 				_lost_sight_timer += delta
 			_move_toward_pos(_target_pos, chase_speed, delta)
 			var hspd_hunt := Vector2(velocity.x, velocity.z).length()
-			var run_rate := clampf(hspd_hunt / 4.2, 0.95, 1.45)
-			_play_anim("run", 0.08, run_rate)
+			if hspd_hunt > 0.20:
+				var run_rate := clampf(hspd_hunt / 3.75, 0.65, 1.38)
+				_play_anim("run", 0.08, run_rate)
+			else:
+				_play_anim("idle", 0.14, 0.95)
 			if _lost_sight_timer >= 2.8:
 				state = DogState.RECOVERING
 		DogState.RECOVERING:
 			_move_toward_pos(_anchor_pos, walk_speed, delta)
-			_play_anim("walk", 0.16, 0.95)
+			var hspd_rec := Vector2(velocity.x, velocity.z).length()
+			if hspd_rec > 0.14:
+				_play_anim("walk", 0.16, clampf(hspd_rec / 1.85, 0.38, 1.35))
+			else:
+				_play_anim("idle", 0.20, 0.85)
 			if _horiz_dist(global_position, _anchor_pos) < 0.65:
 				state = DogState.SLEEPING if start_sleeping else DogState.STALKING
 				velocity.x = 0.0
@@ -350,7 +380,8 @@ func _process_ambient_dog(player: Node3D, delta: float) -> void:
 		_play_anim("idle", 0.2, 0.85)
 	else:
 		_move_toward_pos(Vector3(goal_x, global_position.y, _anchor_pos.z), walk_speed * 0.72, delta)
-		_play_anim("walk", 0.18, 0.92)
+		var amb_spd := Vector2(velocity.x, velocity.z).length()
+		_play_anim("walk", 0.18, clampf(amb_spd / 1.85, 0.35, 1.15))
 		_step_acc += absf(velocity.x) * delta
 		if _step_acc >= 1.55:
 			_step_acc = 0.0
@@ -414,7 +445,7 @@ func _can_see_player(player: Node3D, dist: float) -> bool:
 	var sprinting := false
 	if player is ChotuController25D:
 		var chotu := player as ChotuController25D
-		if chotu.is_in_crawlspace:
+		if chotu.is_in_crawlspace or chotu.is_hidden_in_spot:
 			return false
 		crouching = chotu.is_crouching
 		sprinting = chotu.is_sprinting
@@ -533,8 +564,10 @@ func _on_crow_alarm(world_pos: Vector3) -> void:
 func _on_kill_entered(body: Node3D) -> void:
 	if ambient_only or not body.is_in_group("player"):
 		return
-	if body is ChotuController25D and (body as ChotuController25D).is_in_crawlspace:
-		return
+	if body is ChotuController25D:
+		var ch := body as ChotuController25D
+		if ch.is_in_crawlspace or ch.is_hidden_in_spot:
+			return
 	if state != DogState.SLEEPING and _decoy_focus_timer <= 0.0:
 		_play_anim("attack", 0.05, 1.5, true)
 		GullyEventBus.player_died.emit(&"dog_bite", global_position)

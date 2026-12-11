@@ -1,594 +1,141 @@
-# *Chotu* — Master Sound Design & ElevenLabs SFX Production Blueprint
+# CHOTU — Master Sound Design Blueprint & Complete Audio Generation Guide
 
-* **Document ID:** `sound_design.md` (v2.0 — ElevenLabs MCP & Act I, Stage 01 Production Spec)
-* **Companion Documents:** `core_game_design_document_pc.md` (`GDD_pc.md`), `level_design_document_pc.md` (`LEVELS_pc_master_blueprint.md`)
-* **Engine & Audio Backend:** Godot `4.7.2` (`WASAPI` / `PulseAudio` / `CoreAudio` | 48 kHz internal mix)
-* **Generation Pipeline:** ElevenLabs Sound Effects API (`elevenlabs-mcp` via Antigravity Direct Integration) + FFmpeg Post-Processing
-* **Scope:** Global Character Audio (Reusable Across Stages 01–10) + Act I, Stage 01 (*The Flooded Back-Alley*, $X = 0.0\text{ u} \rightarrow 110.0\text{ u}$)
+**Status**: Runtime audio is **100% muted/removed** in `chotu-mobile/addons/gully_core/core/audio_manager.gd` (`AUDIO_ENABLED := false`). Zero procedural synth or placeholder tones play in-game.
+**Workflow**: Generate each sound below using your preferred AI SFX/Music studio (ElevenLabs SFX, Gemini Studio, Suno/Udio, etc.), save each file to its **exact** `Target Path` under `chotu-mobile/game/assets/audio/`, and ask me to stitch them in — every `event_id` is already wired in GDScript!
 
 ---
 
-## 1. Master Asset Checklist: Stage 01 & Global Character Sounds
+## 1. Audio Technical Standards & Bus Routing
 
-Generate **60 total audio files** (**37 unique sound events** + variation takes) to complete Stage 01. **Part A** covers all character audio (built once and reused across every stage of the game), and **Part B** covers everything specific to Stage 01.
+| Spec | One-Shot SFX / Foley | Looping Ambience & Music Stems |
+|---|---|---|
+| **Format** | `.wav` (16-bit PCM, 48 kHz) | `.ogg` (Vorbis, 48 kHz, seamless crossfade loop) |
+| **Channels** | Mono (for 3D spatial `AudioStreamPlayer3D`) or Stereo (UI/2D) | Stereo |
+| **Loudness Target** | Peak `-1.0 dBTP`, clean tail (no abrupt click) | `-18 LUFS` (ambience), `-16 LUFS` (music stems) |
+| **Reverb** | Dry or subtle tight stone reflection (Godot spatial bus handles alley reverb) | Baked subtle wet Old Delhi monsoon canyon tail |
 
-### Part A: Global Character Sounds (Chotu — Used Across All Stages)
-
-*12 sound events | 30 files total*
-
-| # | Asset ID | Variations | Type | Format | Status | Purpose |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | `sfx_chotu_step_wet_cobble_walk` | `_01` to `_04` | One-Shot | Mono `.wav` | `[x] Generated (4/4)` | Standard movement on wet stone |
-| 2 | `sfx_chotu_step_wet_cobble_crouch` | `_01` to `_03` | One-Shot | Mono `.wav` | `[x] Generated (3/3)` | Near-silent stealth creeping (`noise = 0.05`) |
-| 3 | `sfx_chotu_step_wet_cobble_sprint` | `_01` to `_04` | One-Shot | Mono `.wav` | `[x] Generated (4/4)` | Urgent running (`noise = 0.85`) |
-| 4 | `sfx_chotu_step_mossy_stone` | `_01` to `_03` | One-Shot | Mono `.wav` | `[x] Generated (3/3)` | Damp moss-covered stone steps |
-| 5 | `sfx_puddle_splash_step_walk` | `_01` to `_03` | One-Shot | Mono `.wav` | `[x] Generated (3/3)` | Walking through shallow puddles (`noise = 0.35`) |
-| 6 | `sfx_puddle_splash_step_sprint` | `_01` to `_03` | One-Shot | Mono `.wav` | `[x] Generated (3/3)` | Sprinting through puddles (`noise = 0.95`) |
-| 7 | `sfx_chotu_jump_takeoff` | `_01` to `_02` | One-Shot | Mono `.wav` | `[x] Generated (2/2)` | Jump push-off + raincoat flick |
-| 8 | `sfx_chotu_land_wet_stone` | `_01` to `_03` | One-Shot | Mono `.wav` | `[x] Generated (3/3)` | Airborne landing impact on stone |
-| 9 | `sfx_chotu_ledge_grab_hoist` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Two-handed wet ledge grab and pull-up |
-| 10 | `sfx_chotu_raincoat_rustle` | `_01` to `_02` | One-Shot | Mono `.wav` | `[x] Generated (2/2)` | Entering/exiting crouch or sharp turns |
-| 11 | `sfx_chotu_breath_tense_loop` | `_01` | Loop (`6.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Dynamic fear breathing scaled by tension ($T$) |
-| 12 | `sfx_player_caught_hurt_oneshot` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Fail-state impact/gasp before respawn |
-
-### Part B: Stage 01 World, Ambience, Enemies, Adaptive Score & UI
-
-*25 sound events | 30 files total*
-
-| # | Asset ID | Variations | Type | Format | Status | Stage 01 Location / Role |
-| --- | --- | --- | --- | --- | --- | --- |
-| 13 | `amb_monsoon_alley_base_loop` | `_01` | Loop (`30.0s`) | Stereo `.ogg` | `[x] Generated (1/1)` | Global rain bed (LPF `1400 Hz` in crawlspaces) |
-| 14 | `amb_distant_thunder_roll_oneshot` | `_01` to `_03` | One-Shot | Stereo `.wav` | `[x] Generated (3/3)` | Post-lightning rumble & periodic weather |
-| 15 | `sfx_lightning_flash_crack_oneshot` | `_01` | One-Shot | Stereo `.wav` | `[x] Generated (1/1)` | Synced with lightning flash at `X = 8.0` |
-| 16 | `sfx_s1_jute_sack_rustle_oneshot` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Beat 1.1 spawn movement (`X = 0.0`) |
-| 17 | `sfx_s1_storm_grate_rattle_oneshot` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Beat 1.1 blocked left drain grate (`X = -2.0`) |
-| 18 | `amb_s1_gutter_water_rush_loop` | `_01` | Loop (`10.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Beat 1.1 lethal water gap warning (`X = 15.6`) |
-| 19 | `amb_s1_haveli_beacon_hum_loop` | `_01` | Loop (`12.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Distant Haveli window landmark (`X = 95.0`) |
-| 20 | `sfx_s1_shutter_creak_oneshot` | `_01` to `_02` | One-Shot | Mono `.wav` | `[x] Generated (2/2)` | Beat 1.2 fallen teal shutter (`X = 32.0`) |
-| 21 | `amb_s1_crawlspace_drip_loop` | `_01` | Loop (`8.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Beat 1.2 sheltered crawlspace interior (`X = 32.0`) |
-| 22 | `sfx_s1_story_diya_clue_chime` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Beat 1.2 extinguished clay diya prop (`X = 33.5`) |
-| 23 | `amb_s1_tin_awning_patter_loop` | `_01` | Loop (`10.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Beat 1.2 paan stall corrugated tin roof (`X = 43.0`) |
-| 24 | `amb_s1_archway_echo_loop` | `_01` | Loop (`10.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Beat 1.3 Mughal drainage archway (`X = 68.0`) |
-| 25 | `sfx_rat_swarm_scurry_loop` | `_01` | Loop (`6.0s`) | Mono `.ogg` | `[x] Generated (1/1)` | Beat 1.3 `RatSwarm_01` idle swarm (`X = 68.0`) |
-| 26 | `sfx_rat_swarm_hiss_surge_oneshot` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Beat 1.3 `RatSwarm_01` lunge warning |
-| 27 | `sfx_rat_swarm_scatter_oneshot` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Beat 1.3 `RatSwarm_01` light-repel flee |
-| 28 | `sfx_s1_drainpipe_drip_ping` | `_01` to `_03` | One-Shot | Mono `.wav` | `[x] Generated (3/3)` | Beat 1.4 foreground iron pipe (`X = 88.0`) |
-| 29 | `sfx_s1_distant_dog_bark_foreshadow` | `_01` | One-Shot | Mono `.wav` | `[x] Generated (1/1)` | Beat 1.4 Stage 02 `DogStalker` tease (`X = 96.0`) |
-| 30 | `mus_act1_stem01_tanpura_drone_loop` | `_01` | Loop (`30.0s`) | Stereo `.ogg` | `[x] Generated (1/1)` | Adaptive Score: Baseline drone ($T: 0.0 \rightarrow 1.0$) |
-| 31 | `mus_act1_stem02_bansuri_motif_loop` | `_01` | Loop (`30.0s`) | Stereo `.ogg` | `[x] Generated (1/1)` | Adaptive Score: Safe/wonder flute ($T: 0.0 \rightarrow 0.35$) |
-| 32 | `mus_act1_stem03_sarangi_dissonance_loop` | `_01` | Loop (`30.0s`) | Stereo `.ogg` | `[x] Generated (1/1)` | Adaptive Score: Threat tension ($T: 0.35 \rightarrow 1.0$) |
-| 33 | `mus_act1_stem04_dholak_heartbeat_loop` | `_01` | Loop (`30.0s`) | Stereo `.ogg` | `[x] Generated (1/1)` | Adaptive Score: Pursuit panic ($T: 0.65 \rightarrow 1.0$) |
-| 34 | `sfx_ui_checkpoint_ember_oneshot` | `_01` | One-Shot | Stereo `.wav` | `[x] Generated (1/1)` | Diegetic checkpoint activation (`CP_01A`/`01B`) |
-| 35 | `sfx_ui_menu_hover_oneshot` | `_01` | One-Shot | Stereo `.wav` | `[x] Generated (1/1)` | Minimalist UI hover tick |
-| 36 | `sfx_ui_menu_select_oneshot` | `_01` | One-Shot | Stereo `.wav` | `[x] Generated (1/1)` | Minimalist UI confirm strike |
-| 37 | `sfx_ui_pause_open_close_oneshot` | `_01` | One-Shot | Stereo `.wav` | `[x] Generated (1/1)` | Pause curtain air-whoosh transition |
+### Godot Mixer Buses (`default_bus_layout.tres`)
+1. `Master`
+2. `Ambience_Exterior` — Monsoon rain, thunder, storm wind, gutter water (muffled via LowPass filter when Chotu hides or crawls)
+3. `Foley_Player` — Chotu footsteps, climbing, hiding, carrying, shivering, breath
+4. `Foley_World` — Doors, crates, bricks, electric meter explosion, single steam valve, wall smash
+5. `Enemies` — Rat stampede, Giant Colossus horror horn & stomps, Alley Cat, Rooftop Bandar, Dog Stalker, Crow Sentry
+6. `Music_Adaptive` — Phase-locked 5-stem haunted Indian horror score (including Giant Dread Drone)
+7. `UI_Diegetic` — Checkpoint ember, menu cues, death sting
 
 ---
 
-## 2. Audio Direction & Godot 4.7+ Bus Architecture
+## 2. Part A — Chotu Character Foley & Actions (`Foley_Player`)
 
-### 2.1 The Miniature Scale Acoustic Rule
-
-Chotu is **$8\text{ cm}$ ($3\text{ inches}$) tall** in a monsoon-drenched Old Delhi back-alley:
-
-* **Chotu's Foley is Intimate & Delicate:** Close-mic'd, dry-to-lightly-wet foley (tiny bare feet slapping wet stone, crisp jute/cotton raincoat rustle, delicate breath). Zero heavy "hero boot" thuds.
-* **World & Weather are Monumental:** Raindrops hitting corrugated tin roofs sound like distant artillery; overflowing gutter drains sound like roaring rivers; a creaking wooden shutter sounds like a ship's hull groaning.
-* **Zero-HUD Audio Readability:**
-* **Noise Footprint ($N$):** Puddle splashes and sprinting steps sound noticeably sharper and louder than crouch-creeping.
-* **Crawlspace Safety:** Entering `CrawlspaceZone_Shutter` applies a `1400 Hz` Low-Pass Filter to `Ambience_Exterior`, giving immediate auditory relief.
-* **Tension Index ($T$):** Driven by `GullyChaosDirector`, the 4-stem Indian horror score crossfades smoothly with zero abrupt cuts.
-
-
-
-### 2.2 Godot 8-Bus Layout (`default_bus_layout.tres`)
-
-| Bus Index | Bus Name | Parent Bus | Effects Chain | Purpose & Dynamic Control |
-| --- | --- | --- | --- | --- |
-| `0` | `Master` | — | `AudioEffectLimiter` (Ceiling `-0.5 dB`) | Final broadcast safety; prevents clipping during thunder + rat scatter. |
-| `1` | `Ambience_Exterior` | `Master` | `AudioEffectLowPassFilter` (Bypassed by default; `1400 Hz` in Crawlspace), `AudioEffectReverb` (Room `0.45`, Wet `0.18`) | Open-alley rain, distant thunder, gutter rush, Haveli beacon hum. |
-| `2` | `Ambience_Interior` | `Master` | `AudioEffectReverb` (Room `0.25`, Damp `0.7`, Wet `0.30`) | Crawlspace drips, archway echoes, muffled enclosed resonance. |
-| `3` | `Foley_Player` | `Master` | `AudioEffectCompressor` (Ratio `2.5:1`, Threshold `-14 dB`) | Chotu footsteps, splashes, jumps, landings, raincoat, breathing. |
-| `4` | `Foley_World` | `Master` | `AudioEffectReverb` (Room `0.50`, Wet `0.22`) | Creaking shutters, jute sacks, drainpipes, tin awnings, debris. |
-| `5` | `Enemies` | `Master` | `AudioEffectEQ6` (`+2 dB` boost at `2.5 kHz` for presence) | Rat swarms, distant dogs, future crows/giants. Always cuts through rain. |
-| `6` | `Music_Adaptive` | `Master` | `AudioEffectLowPassFilter` (`8000 Hz` warmth) | 4-stem adaptive Indian horror score synced to `GullyChaosDirector.tension_index`. |
-| `7` | `UI_Diegetic` | `Master` | None (Dry) | Menu hover/click, checkpoint ember chime, pause sweep, death sting. |
-
----
-
-## 3. ElevenLabs MCP & Antigravity Generation Standards
-
-### 3.1 ElevenLabs API Rules & Constraints
-
-1. **Duration Bounds (`0.5s` – `30.0s`):** ElevenLabs Sound Effects (`eleven_text_to_sound_v2`) requires `duration_seconds` between **`0.5` and `30.0` seconds**. For crisp sub-half-second transients (footsteps, UI clicks), request `duration_seconds: 0.5` and strip trailing silence in FFmpeg. All seamless music stems are capped at **`30.0` seconds** with `"loop": true`.
-2. **No Separate Negative Prompt Field:** ElevenLabs Sound Effects does not accept a `negative_prompt` parameter. All exclusions (*"isolated dry studio foley, no background rain, no reverb, no music"*) are embedded directly inside the `text` prompt.
-3. **Tuning `prompt_influence` (`0.0` – `1.0`):**
-* **`0.60 – 0.75` (Strict Isolation):** Used for Chotu's footsteps, cloth, and UI sounds so ElevenLabs stays strictly dry without adding unwanted rain or room reverb.
-* **`0.35 – 0.50` (Organic Richness):** Used for rain beds, thunder, animal foley, and Indian musical stems for natural acoustic texture.
-
-
-4. **Native Seamless Looping (`loop: true`):** Enabled on all `_loop` assets so ElevenLabs aligns start and end transients cleanly.
-
-### 3.2 Antigravity `elevenlabs-mcp` Tool Payload Template
-
-When Antigravity invokes `elevenlabs-mcp` (`text_to_sound_effects`), pass parameters in this structure:
-
-```json
-{
-  "tool": "text_to_sound_effects",
-  "arguments": {
-    "text": "<EXACT_ELEVENLABS_PROMPT_FROM_CATALOG>",
-    "duration_seconds": 0.5,
-    "prompt_influence": 0.65,
-    "loop": false,
-    "output_directory": "/absolute/path/to/project/raw_audio/foley/chotu"
-  }
-}
-
-```
-
-### 3.3 Post-Processing Pipeline (Raw `.mp3` $\rightarrow$ Godot 48 kHz `.wav` / `.ogg`)
-
-`elevenlabs-mcp` outputs 44.1 kHz `.mp3` files. Run this FFmpeg batch step after generation to convert, trim leading/trailing silence, and set exact channel counts for Godot:
-
-```bash
-# 1. One-Shot Mono Foley (.wav, 48 kHz, 16-bit, trim leading/trailing silence, normalize to -3 dBFS)
-ffmpeg -y -i raw_input.mp3 -ac 1 -ar 48000 \
-  -af "silenceremove=start_periods=1:start_threshold=-55dB:stop_periods=-1:stop_threshold=-55dB,loudnorm=I=-16:TP=-3.0" \
-  res/game/assets/audio/foley/chotu/output_mono.wav
-
-# 2. 3D Spatial Mono Loops (.ogg, 48 kHz, Quality 6)
-ffmpeg -y -i raw_loop.mp3 -ac 1 -ar 48000 -c:a libvorbis -q:a 6 \
-  res/game/assets/audio/ambience/stage01/output_loop_mono.ogg
-
-# 3. 2D Stereo Ambience & Music Loops (.ogg, 48 kHz, Quality 6)
-ffmpeg -y -i raw_stem.mp3 -ac 2 -ar 48000 -c:a libvorbis -q:a 6 \
-  res/game/assets/audio/music/adaptive_act1/output_stem_stereo.ogg
-
-```
+| Event ID | Target Path (`res://game/assets/audio/...`) | Bus | dB | Duration | Trigger in Game | Detailed Generation Prompt |
+|---|---|---|---|---|---|---|
+| `sfx_chotu_step_wet_cobble_walk` (x4) | `foley/chotu/sfx_chotu_step_wet_cobble_walk_01..04.wav` | `Foley_Player` | `-10` | `0.22s` | Normal slow haunted walk on wet cobblestones | *Barefoot or thin wet sandal footstep of a small child walking cautiously on rain-slick Old Delhi stone cobbles, soft damp slap, subtle water film squish, close mic, dry, no music.* |
+| `sfx_chotu_step_wet_cobble_crouch` (x3) | `foley/chotu/sfx_chotu_step_wet_cobble_crouch_01..03.wav` | `Foley_Player` | `-18` | `0.20s` | Crouched stealth step | *Very quiet tiptoe step of a small child sneaking on wet stone, gentle fabric brush, minimal splash, stealthy intimate foley, dry.* |
+| `sfx_chotu_step_wet_cobble_sprint` (x4) | `foley/chotu/sfx_chotu_step_wet_cobble_sprint_01..04.wav` | `Foley_Player` | `-5` | `0.26s` | Urgent fleeing sprint step | *Urgent hurried footstep of a terrified child running on rain-soaked cobblestones, sharp wet slap and shallow splash spray, tense horror foley.* |
+| `sfx_chotu_step_mossy_stone` (x3) | `foley/chotu/sfx_chotu_step_mossy_stone_01..03.wav` | `Foley_Player` | `-11` | `0.25s` | Walking on mossy stairs / ledges | *Soft damp footstep on wet mossy sandstone steps, muted earthy thud with slight grit slip, close mic.* |
+| `sfx_puddle_splash_step_walk` (x3) | `foley/chotu/sfx_puddle_splash_step_walk_01..03.wav` | `Foley_Player` | `-6` | `0.45s` | Walking through rainwater puddle | *Small foot stepping into a shallow 2cm rainwater puddle on stone, crisp water ripple splash and droplets settling.* |
+| `sfx_puddle_splash_step_sprint` (x3) | `foley/chotu/sfx_puddle_splash_step_sprint_01..03.wav` | `Foley_Player` | `-2` | `0.55s` | Running through rainwater puddle (alerts enemies!) | *Loud frantic foot splash kicking through a deep street puddle in heavy rain, bright water spray and heavy slosh.* |
+| `sfx_chotu_jump_takeoff` (x2) | `foley/chotu/sfx_chotu_jump_takeoff_01..02.wav` | `Foley_Player` | `-9` | `0.30s` | Jumping up stairs or gaps | *Small child pushing off wet stone to jump, soft wet shoe push, quick raincoat rustle, subtle exhaled effort breath.* |
+| `sfx_chotu_land_wet_stone` (x3) | `foley/chotu/sfx_chotu_land_wet_stone_01..03.wav` | `Foley_Player` | `-6` | `0.38s` | Landing after jump/drop | *Small lightweight landing of two feet onto wet cobblestones, damped thump with brief water scatter and wet raincoat snap.* |
+| `sfx_chotu_ledge_grab_hoist` | `foley/chotu/sfx_chotu_ledge_grab_hoist.wav` | `Foley_Player` | `-8` | `0.85s` | Mantle / climbing up tall ledge | *Small hands slapping onto wet brick ledge, gritty stone scrape of knees and shoes pulling up, wet cotton & tarp rustle, strained quiet grunt.* |
+| `sfx_chotu_ledge_climb_down` | `foley/chotu/sfx_chotu_ledge_climb_down.wav` | `Foley_Player` | `-9` | `1.10s` | Grabbing high ledge rim and climbing down slowly | *Careful hand-over-hand lowering down a wet sandstone wall, gritty fingers gripping wet edge, damp cloth rubbing stone, soft controlled drop onto cobbles.* |
+| `sfx_chotu_stair_climb_step` (x2) | `foley/chotu/sfx_chotu_stair_climb_step_01..02.wav` | `Foley_Player` | `-8` | `0.45s` | Scrambling / climbing tall oversized stone stairs | *Small child scrambling up a tall wet stone stair riser, hands bracing on wet stone followed by quick knee/foot step up, gritty damp stone foley.* |
+| `sfx_chotu_raincoat_rustle` (x2) | `foley/chotu/sfx_chotu_raincoat_rustle_01..02.wav` | `Foley_Player` | `-14` | `0.35s` | Crouching, turning, ducking | *Wet worn canvas/plastic yellow raincoat fabric rubbing and crinkling softly in the rain, intimate close foley.* |
+| `sfx_chotu_pickup_prop` | `foley/chotu/sfx_chotu_pickup_prop.wav` | `Foley_Player` | `-9` | `0.55s` | Bending down to pick up brick, kulhad, diya | *Small hands grasping a rough wet terracotta clay cup or red brick off wet pavement, crisp stone/clay scrape and wet cloth shift.* |
+| `sfx_chotu_pickup_heavy_block` | `foley/chotu/sfx_chotu_pickup_heavy_block.wav` | `Foley_Player` | `-6` | `0.95s` | Lifting heavy concrete/iron breaker block (for Electric Meter) | *Heavy gritty concrete and rusted iron breaker block lifted off wet stone by small straining hands, rough scraping weight, muffled child effort grunt.* |
+| `sfx_chotu_throw_charge_strain` | `foley/chotu/sfx_chotu_throw_charge_strain.wav` | `Foley_Player` | `-12` | `1.10s` | Holding `[F]` to charge throw power (`0% -> 100%`) | *Short escalating physical wind-up sound: wet raincoat pulling tight, fingers tightening on stone, quiet sharp inhale of focus, subtle rising tension.* |
+| `sfx_chotu_throw_release_whoosh` | `foley/chotu/sfx_chotu_throw_release_whoosh.wav` | `Foley_Player` | `-7` | `0.35s` | Releasing charged throw | *Quick snappy arm throw air whoosh with wet sleeve whip and brief breath release.* |
+| `sfx_chotu_drag_crate_scrape` | `foley/chotu/sfx_chotu_drag_crate_scrape.wav` | `Foley_Player` | `-7` | `1.40s` | Pushing/pulling wooden crates or bricks across wet cobbles | *Heavy damp wooden crate scraping laboriously across rough wet cobblestones, grinding wood-on-stone friction with wet grit.* |
+| `sfx_chotu_hide_enter` | `foley/chotu/sfx_chotu_hide_enter.wav` | `Foley_Player` | `-8` | `0.70s` | Holding `[H]` to slip into Hiding Spot alcove/crate | *Child slipping quickly into a tight shadowed wooden alcove/behind corrugated tin shutter, subtle wood creak, raincoat squeeze, held breath.* |
+| `sfx_chotu_hide_exit` | `foley/chotu/sfx_chotu_hide_exit.wav` | `Foley_Player` | `-9` | `0.60s` | Holding `[H]` to creep back out of Hiding Spot | *Cautious slow emergence from hiding behind wet wood/shutter, gentle fabric brush, soft exhale, quiet foot plant on stone.* |
+| `sfx_chotu_fear_shiver_whimper` (x2) | `foley/chotu/sfx_chotu_fear_shiver_whimper_01..02.wav` | `Foley_Player` | `-11` | `1.80s` | Idle fear animation when player stops pressing buttons | *Soft trembling child breath in cold monsoon dark, tiny shaky shiver inhale and barely audible frightened whimper, haunting and vulnerable, no dialogue words.* |
+| `sfx_chotu_breath_tense_loop` (LOOP) | `foley/chotu/sfx_chotu_breath_tense_loop.ogg` | `Foley_Player` | `-14` | `8.0s` (Loop) | High tension / enemy nearby / hiding | *Seamless loop of anxious, shallow trembling child breathing in a quiet rainy alley, subtle heartbeat undertone, intimate horror realism.* |
+| `sfx_player_caught_hurt_oneshot` | `foley/chotu/sfx_player_caught_hurt_oneshot.wav` | `UI_Diegetic` | `-1` | `1.10s` | Instant fatal hit / caught by enemy | *Visceral low horror impact thud combined with sharp terrified gasp cut short, dark cinematic sub-bass drop, eerie metallic ring-out.* |
+| `sfx_player_death_collapse_oneshot` | `foley/chotu/sfx_player_death_collapse_oneshot.wav` | `UI_Diegetic` | `-2` | `2.40s` | Slow-motion death collapse & B&W fade | *Slow-motion cinematic horror collapse: muffled heavy wet fall onto cobblestones, echoing sub-bass boom fading into hollow ear-ringing silence as color drains.* |
 
 ---
 
-## 4. Part A Catalog: Global Chotu Character Sounds (All Stages)
+## 3. Part B — Weather, Realistic Monsoon Rain & Thunderstorms (`Ambience_Exterior`)
 
-Generate **3–4 variations** for repetitive foley (footsteps, splashes) so Godot's `AudioStreamRandomizer` prevents repetition.
-
-### 4.1 Footsteps — Wet Cobblestone (`WalkFloor_01A` / `WalkFloor_01B`)
-
-#### 1. `sfx_chotu_step_wet_cobble_walk_01` to `_04`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_step_wet_cobble_walk_0[1-4].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-10 dB` | Pitch Random: `0.92–1.08`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.70` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Single delicate bare footstep of a tiny miniature child stepping softly on wet cobblestone. Light damp skin tap with microscopic water film squish, ultra-small scale, quiet crisp transient, isolated dry studio foley, no heavy boot thud, no rain, no reverb, no music.`
-
-
-
-#### 2. `sfx_chotu_step_wet_cobble_crouch_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_step_wet_cobble_crouch_0[1-3].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-18 dB` | Pitch Random: `0.95–1.05`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.75` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Whisper-quiet close-mic foley of a tiny bare foot creeping stealthily onto damp stone. Barely audible soft skin brush and tiny water tension sound, miniature scale, zero impact thud, completely dry isolated foley, no background noise, no reverb.`
-
-
-
-#### 3. `sfx_chotu_step_wet_cobble_sprint_01` to `_04`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_step_wet_cobble_sprint_0[1-4].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-5 dB` | Pitch Random: `0.90–1.12`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Quick, sharp close-mic foley of a tiny barefoot figure running on wet cobblestone. Crisp wet foot slap with a small energetic splash of surface water droplets, light miniature weight, urgent and snappy, isolated studio foley, no rain, no reverb.`
-
-
+| Event ID | Target Path (`res://game/assets/audio/...`) | Bus | dB | Duration | Trigger in Game | Detailed Generation Prompt |
+|---|---|---|---|---|---|---|
+| `amb_monsoon_alley_base_loop` (LOOP) | `ambience/global/amb_monsoon_alley_base_loop.ogg` | `Ambience_Exterior` | `-6` | `30.0s` (Loop) | Always active across outdoor monsoon streets | *Seamless 30-second stereo recording of heavy Indian monsoon rain falling in a narrow Old Delhi stone alleyway at night, water drumming on corrugated tin awnings, rushing stone gutters, dripping eaves, moody and haunting, no voices or traffic.* |
+| `amb_gutter_torrent_loop` (LOOP, 3D) | `ambience/global/amb_gutter_torrent_loop.ogg` | `Ambience_Exterior` | `-8` | `12.0s` (Loop) | Spatial near flooded gutters & drains (max 14m) | *Seamless loop of fast-rushing muddy storm water surging through a concrete street gutter and swirling down an iron storm grate, turbulent dark water bubbles.* |
+| `sfx_lightning_flash_crack_oneshot` | `ambience/global/sfx_lightning_flash_crack_oneshot.wav` | `Ambience_Exterior` | `-4` | `1.40s` | Forked lightning bolt flashes in storm sky | *Sharp blindingly close cloud-to-ground lightning crack, high-voltage electric whip snap followed by immediate crisp atmospheric tear.* |
+| `sfx_thunder_close_boom_oneshot` (x2) | `ambience/global/sfx_thunder_close_boom_oneshot_01..02.wav` | `Ambience_Exterior` | `-1.5` | `4.50s` | Close thunderstorm rumble (`0.6s-1.2s` after bolt) | *Massive chest-shaking Old Delhi monsoon thunderclap exploding directly overhead, deep resonant sub-bass boom rolling and echoing down narrow brick alleyways.* |
+| `amb_distant_thunder_roll_oneshot` (x3) | `ambience/global/amb_distant_thunder_roll_oneshot_01..03.wav` | `Ambience_Exterior` | `-3` | `5.50s` | Distant storm thunder roll (masks Chotu footsteps!) | *Deep ominous distant monsoon thunder rolling across dark night clouds, low rumbling pressure wave fading slowly into rain.* |
 
 ---
 
-### 4.2 Footsteps — Mossy Sandstone Steps (`MossyStoneSteps`)
+## 4. Part C — World Props, Interactions, Electric Meter Smash & Single Valve (`Foley_World`)
 
-#### 4. `sfx_chotu_step_mossy_stone_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_step_mossy_stone_0[1-3].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-11 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.68` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Soft close-mic foley of a tiny bare foot stepping onto damp moss-covered sandstone. Muted earthy squish blended with fine wet sand grit, small miniature scale, quiet tactile texture, isolated dry studio recording, no background ambience.`
-
-
-
----
-
-### 4.3 Puddle Splashes (`PuddleZone_01`)
-
-#### 5. `sfx_puddle_splash_step_walk_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_puddle_splash_step_walk_0[1-3].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-6 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.6` | `prompt_influence: 0.62` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Crisp close-mic water foley of a tiny foot stepping into a shallow rainwater puddle on stone. Distinct liquid plop and gentle rippling splash, miniature scale, clear water droplets settling, isolated studio foley, no rain, no reverb.`
-
-
-
-#### 6. `sfx_puddle_splash_step_sprint_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_puddle_splash_step_sprint_0[1-3].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-2 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.7` | `prompt_influence: 0.60` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Sharp close-mic foley of a small figure splashing rapidly through a shallow rainwater puddle. Energetic spray of water droplets hitting wet stone, high-frequency liquid burst, urgent stealth-breaking splash, isolated studio foley, no background ambience.`
-
-
+| Event ID | Target Path (`res://game/assets/audio/...`) | Bus | dB | Duration | Trigger in Game | Detailed Generation Prompt |
+|---|---|---|---|---|---|---|
+| `sfx_s1_jute_sack_rustle_oneshot` | `foley/stage01/sfx_s1_jute_sack_rustle_oneshot.wav` | `Foley_World` | `-7` | `0.55s` | Brushing past wet burlap spice sacks | *Heavy damp woven jute burlap sacks shifting and rustling with dry grain settling inside.* |
+| `sfx_s1_storm_grate_rattle_oneshot` | `foley/stage01/sfx_s1_storm_grate_rattle_oneshot.wav` | `Foley_World` | `-8` | `0.45s` | Stepping on rusted iron storm grate | *Heavy cast-iron street drain grate clanking and rattling slightly in its stone frame with hollow wet echo underneath.* |
+| `sfx_s1_shutter_creak_oneshot` (x2) | `foley/stage01/sfx_s1_shutter_creak_oneshot_01..02.wav` | `Foley_World` | `-8` | `1.10s` | Wind swaying fallen teal shop shutter | *Eerie rusted metal and warped wood Old Delhi shop shutter groaning and creaking slowly in monsoon wind gusts.* |
+| `sfx_s1_story_diya_clue_chime` | `foley/stage01/sfx_s1_story_diya_clue_chime.wav` | `UI_Diegetic` | `-12` | `2.80s` | Inspecting extinguished clay diya clue (`[E]`) | *Haunting lonely single brass temple bell harmonic blended with a soft warm melancholic bansuri whisper, poignant memory sting.* |
+| `sfx_s1_drainpipe_drip_ping` (x3) | `foley/stage01/sfx_s1_drainpipe_drip_ping_01..03.wav` | `Foley_World` | `-11` | `0.35s` | Periodic metallic drip onto tin awning | *Single heavy rainwater drop pinging sharply onto hollow rusted tin roof sheet in a quiet alley.* |
+| `sfx_s2_rickshaw_frame_creak_oneshot` | `foley/stage02/sfx_s2_rickshaw_frame_creak_oneshot.wav` | `Foley_World` | `-9` | `0.65s` | Crawling/climbing over rusted auto-rickshaw frame | *Old abandoned Delhi auto-rickshaw rusted suspension springs and sheet-metal chassis groaning softly under small weight.* |
+| `sfx_s2_tin_can_clatter_oneshot` | `foley/stage02/sfx_s2_tin_can_clatter_oneshot.wav` | `Foley_World` | `-4` | `1.20s` | Kicking tin-can noise trap (alerts Dog!) | *Cluster of empty rusted tin cans tumbling and clattering loudly across wet cobblestones, ringing metallic panic noise.* |
+| `sfx_s2_meter_box_spark_oneshot` | `foley/stage02/sfx_s2_meter_box_spark_oneshot.wav` | `Foley_World` | `-10` | `0.45s` | Idle live Delhi electric meter box crackling in rain | *Wet exposed high-voltage street electric meter box emitting sharp electrical arc buzz and sizzling raindrop hiss.* |
+| `sfx_s2_meter_box_smash_explosion` | `foley/stage02/sfx_s2_meter_box_smash_explosion.wav` | `Foley_World` | `-1.5` | `2.10s` | Heavy breaker block smashing `ElectricMeterBox_02` permanently | *Heavy concrete/iron block violently smashing a live metal electric meter box: loud metal crunch, blinding electrical short-circuit bang, shower of buzzing sparks, heavy floodlight transformer powering down into dead silence.* |
+| `sfx_s2_heavy_block_thud` | `foley/stage02/sfx_s2_heavy_block_thud.wav` | `Foley_World` | `-3` | `0.65s` | Heavy concrete/iron breaker block hitting cobbles | *Dense heavy concrete block thudding heavily onto wet cobblestones with gritty stone impact and muffled splash.* |
+| `sfx_s2_kulhad_clink_oneshot` | `foley/stage02/sfx_s2_kulhad_clink_oneshot.wav` | `Foley_World` | `-7` | `0.65s` | Clay kulhad cup shattering on stone (decoy distraction!) | *Fragile unglazed terracotta clay chai cup shattering sharply on wet stone into small clinking ceramic shards.* |
+| `sfx_brick_impact_stone` (x2) | `foley/global/sfx_brick_impact_stone_01..02.wav` | `Foley_World` | `-5` | `0.55s` | Thrown Lakhori brick hitting ground/wall | *Solid red clay brick impacting hard wet cobblestone pavement with crisp stony crack and short tumble.* |
+| `sfx_s2_valve_wheel_turn_oneshot` | `foley/stage03/sfx_s3_valve_wheel_turn_oneshot.wav` | `Foley_World` | `-5` | `1.30s` | Turning the ONLY working Steam Valve (Stage 03 Samovar Pipe) | *Rusted cast-iron pipe valve wheel squeaking and grinding laboriously as it is cranked shut, tight metallic groan and final lock clunk.* |
+| `sfx_s3_steam_jet_hiss_shutdown` | `foley/stage03/sfx_s3_steam_jet_hiss_shutdown.wav` | `Foley_World` | `-4` | `1.90s` | Boiling samovar steam jet dying down when valve shuts | *Fierce high-pressure boiling steam jet hissing furiously then steadily choking down into wet bubbling silence.* |
+| `sfx_wall_smash_collapse` | `foley/global/sfx_wall_smash_collapse.wav` | `Foley_World` | `0.0` | `3.20s` | Giant Colossus smashing through a `BreakableWall` | *Terrifying massive demolition impact as a giant bursts through an old Lakhori brick wall: thunderous masonry shatter, cascading wet bricks tumbling across cobbles, billowing dust rumble, sub-bass shockwave.* |
 
 ---
 
-### 4.4 Jumping, Landing, Ledge Hoist & Raincoat Cloth
+## 5. Part D — All Enemies & Horror Predators (`Enemies`)
 
-#### 7. `sfx_chotu_jump_takeoff_01` to `_02`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_jump_takeoff_0[1-2].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-9 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Quick subtle foley of a tiny figure springing upward from wet stone: a light bare-foot push-off combined with a brief rustle of a damp cotton jute hood and a soft muffled exhale of effort. Miniature scale, snappy and clean, isolated dry foley.`
-
-
-
-#### 8. `sfx_chotu_land_wet_stone_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_land_wet_stone_0[1-3].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-6 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Tactile close-mic foley of a tiny barefoot figure landing from a short jump onto wet cobblestone. Double wet foot slap with a brief damp cloth settle and tiny water spray, light miniature weight, crisp transient, no heavy bass thud, isolated foley.`
-
-
-
-#### 9. `sfx_chotu_ledge_grab_hoist`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_ledge_grab_hoist.wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-8 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.6` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Close-mic foley of tiny hands slapping and gripping a wet stone ledge, followed by a brief damp fabric scrape as a small hooded figure pulls themselves up onto the stone. Subtle physical effort, tactile wet brick friction, isolated studio foley.`
-
-
-
-#### 10. `sfx_chotu_raincoat_rustle_01` to `_02`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_raincoat_rustle_0[1-2].wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `Foley_Player` | Volume: `-14 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.70` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Delicate close-mic foley of a tiny damp stitched jute and heavy cotton hooded raincoat rustling softly while crouching down. Organic woven cloth friction, quiet and subtle, no plastic vinyl crinkle, isolated dry foley.`
-
-
+| Event ID | Target Path (`res://game/assets/audio/...`) | Bus | dB | Duration | Trigger in Game | Detailed Generation Prompt |
+|---|---|---|---|---|---|---|
+| `sfx_rat_swarm_hiss_surge_oneshot` | `enemies/rats/sfx_rat_swarm_hiss_surge_oneshot.wav` | `Enemies` | `-2` | `1.40s` | Grounded Rat Swarm telegraphing charge from drain archway | *Dozens of agitated sewer rats shrieking, hissing, and chittering angrily inside an echoing wet stone drain right before surging out.* |
+| `sfx_rat_swarm_stampede_pass` | `enemies/rats/sfx_rat_swarm_stampede_pass.wav` | `Enemies` | `-3` | `3.20s` | Rat Swarm stampeding down the alley past Chotu's hiding spot | *Swarm of dozens of wet sewer rats scurrying frantically across wet cobblestones in a terrifying wave: rapid tiny wet claws pattering, frantic squeaks, passing left-to-right stereo rush.* |
+| `sfx_rat_swarm_scatter_oneshot` | `enemies/rats/sfx_rat_swarm_scatter_oneshot.wav` | `Enemies` | `-3` | `1.10s` | Rats retreating back into drain / distracted | *Startled rat pack squeaking in panic and scattering rapidly back into a wet iron culvert.* |
+| `sfx_s1_distant_dog_bark_foreshadow` | `enemies/foreshadow/sfx_s1_distant_dog_bark_foreshadow.wav` | `Enemies` | `-10` | `1.50s` | Atmospheric foreshadow bark in Stage 01 | *Echoing distant stray street dog double-bark down a rain-soaked narrow Old Delhi alleyway at night, ominous and lonely.* |
+| `sfx_dog_stalker_growl_alert_oneshot` | `enemies/dog/sfx_dog_stalker_growl_alert_oneshot.wav` | `Enemies` | `-4` | `1.40s` | Dog Stalker entering suspicious / searching state | *Low menacing guttural stray dog growl vibrating in the dark, wet snarling breath, predatory warning.* |
+| `sfx_dog_stalker_bark_aggro_oneshot` | `enemies/dog/sfx_dog_stalker_bark_aggro_oneshot.wav` | `Enemies` | `-2` | `0.85s` | Dog Stalker spotting Chotu and beginning lethal chase | *Fierce aggressive feral street dog bark and snarl echoing sharply off brick walls, sudden jump-scare threat.* |
+| `sfx_dog_stalker_paw_steps` (x3) | `enemies/dog/sfx_dog_stalker_paw_steps_01..03.wav` | `Enemies` | `-8` | `0.25s` | Grounded paw steps of prowling/running Dog | *Heavy wet dog paws with clicking nails trotting on damp cobblestone pavement, realistic spatial animal step.* |
+| `sfx_giant_emerge_horror_horn` | `enemies/giant/sfx_giant_emerge_horror_horn.wav` | `Enemies` | `-1` | `4.20s` | Giant Colossus emerging from alleyway to hunt Chotu | *Bone-chilling horrific cinematic sound cue when a monstrous giant emerges from a dark alley: distorted low brass/conch horror braam, scraping rusted iron, oppressive sub-bass dread swell.* |
+| `sfx_giant_heavy_footstep` (x3) | `enemies/giant/sfx_giant_heavy_footstep_01..03.wav` | `Enemies` | `-2` | `0.95s` | Every grounded stride of the hunting Giant Colossus | *Earth-shaking heavy wet footstep of a 4-meter monstrous giant walking through flooded alleyways: deep sub-bass stone thud, heavy puddle stomp, gravel rattle.* |
+| `sfx_giant_roar_hunt` | `enemies/giant/sfx_giant_roar_hunt.wav` | `Enemies` | `-1.5` | `2.60s` | Giant spotting Chotu / smashing through brick wall | *Terrifying low inhuman guttural bellow/groan of a colossal shadowy stalker echoing through rain-drenched Old Delhi walls, monstrous and resonant.* |
+| `sfx_alley_cat_hiss_telegraph` | `enemies/cat/sfx_alley_cat_hiss_telegraph.wav` | `Enemies` | `-4` | `0.95s` | Alley Cat crouching on ledge about to pounce | *Vicious feral alley cat screeching hiss and low yowl warning before lunging off a wet wooden roof.* |
+| `sfx_alley_cat_pounce_attack` | `enemies/cat/sfx_alley_cat_pounce_attack.wav` | `Enemies` | `-3` | `0.75s` | Alley Cat leaping down onto alley lane to strike | *Quick agile feral cat snarl, paws slapping wet cobbles with sharp claws scraping stone in sudden lunge.* |
+| `sfx_bandar_screech_alert` | `enemies/bandar/sfx_bandar_screech_alert.wav` | `Enemies` | `-3` | `1.10s` | Rooftop Bandar spotting Chotu from parapet | *Aggressive rhesus macaque monkey loud barking chatter and shrill territorial screech on a wet Delhi rooftop.* |
+| `sfx_bandar_debris_throw` | `enemies/bandar/sfx_bandar_debris_throw.wav` | `Enemies` | `-5` | `0.65s` | Bandar hurling loose brick/terracotta down at Chotu | *Monkey angry grunt + quick whoosh of hurled broken clay roof tile flying through rain.* |
+| `sfx_crow_sentry_caw_alarm` | `enemies/crow/sfx_crow_sentry_caw_alarm.wav` | `Enemies` | `-3` | `1.40s` | Crow Sentry startled and alerting nearby predators | *Harsh frantic Indian house crow triple-caw alarm with sudden frantic wet wing flaps echoing off brick roofs.* |
+| `sfx_pigeon_flock_wing_burst` | `enemies/pigeon/sfx_pigeon_flock_wing_burst.wav` | `Foley_World` | `-5` | `1.35s` | Pigeon Flock startled into flight | *Startled flock of city pigeons exploding upward in rain, rapid rhythmic snapping wing flaps and soft panicked coos fading skyward.* |
 
 ---
 
-### 4.5 Chotu Breathing & Fail-State Sting
+## 6. Part E — 5-Stem Adaptive Haunted Horror Music (`Music_Adaptive`)
 
-#### 11. `sfx_chotu_breath_tense_loop`
+> **CRITICAL**: All 5 stems MUST share the exact same tempo (**64 BPM**), key (**D Phrygian / Bhairav-Todi dark modal scale**), and loop length (**32 bars = 120.0 seconds** or **16 bars = 60.0 seconds**) so they play phase-locked and crossfade seamlessly!
 
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_chotu_breath_tense_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono | Bus: `Foley_Player` | Volume: Dynamic (`-30 dB` at $T=0.4$ to `-10 dB` at $T=1.0$)
-* **ElevenLabs Params:** `duration_seconds: 6.0` | `prompt_influence: 0.55` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Intimate, quiet, anxious breathing of a small frightened child hiding in the dark. Soft, slightly rapid muffled inhales and exhales through the nose, vulnerable and tense, no crying or screaming, clean dry vocal foley, no background noise.`
-
-
-
-#### 12. `sfx_player_caught_hurt_oneshot`
-
-* **Output Path:** `res://game/assets/audio/foley/chotu/sfx_player_caught_hurt_oneshot.wav`
-* **Godot Setup:** One-Shot | Mono | Bus: `UI_Diegetic` | Volume: `-1 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.2` | `prompt_influence: 0.50` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Visceral dark indie horror fail-state sting: a sudden sharp low-frequency sub-bass impact combined with a brief dissonant bowed metallic screech and a quick muffled gasp cutting abruptly to silence. Punchy 1.2-second horror cue.`
-
-
+| Stem | Target Path (`res://game/assets/audio/...`) | Mix Rule | Detailed Generation Prompt |
+|---|---|---|---|
+| **Stem 01 — Haunted Tanpura Drone** | `music/adaptive_act1/mus_act1_stem01_tanpura_drone_loop.ogg` | Always active (`-14 dB`) | *64 BPM, D minor / Bhairav drone, dark brooding detuned Indian tanpura and deep cello sub-drone, misty haunted Old Delhi midnight monsoon horror atmosphere, slow hypnotic unease, seamless loop, no percussion.* |
+| **Stem 02 — Lonely Bansuri Motif** | `music/adaptive_act1/mus_act1_stem02_bansuri_motif_loop.ogg` | Calm exploration (`Tension 0.0 -> 0.35`) | *64 BPM, D Phrygian, solitary fragile breathy Indian bamboo bansuri flute playing sparse melancholic lullaby fragments with long eerie silences and wet night reverb, lost child horror mood, seamless loop.* |
+| **Stem 03 — Sarangi Dissonance** | `music/adaptive_act1/mus_act1_stem03_sarangi_dissonance_loop.ogg` | Stalking threat (`Tension 0.30 -> 1.0`) | *64 BPM, D Phrygian, bowed Indian sarangi playing trembling dissonant microtonal slides and scraped string harmonics, creeping dread and claustrophobia like Little Nightmares in Old Delhi, seamless loop.* |
+| **Stem 04 — Dholak Heartbeat** | `music/adaptive_act1/mus_act1_stem04_dholak_heartbeat_loop.ogg` | Active chase (`Tension 0.60 -> 1.0`) | *64 BPM, urgent double-time muted low Indian dholak and deep frame drum pounding like a terrified child's racing heartbeat, dark metallic chimes, relentless chase tension, seamless loop.* |
+| **Stem 05 — Giant Dread Horror Layer** | `music/adaptive_act1/mus_giant_dread_horror_drone_loop.ogg` | Giant emerging/hunting (`giant_presence > 0.1`) | *64 BPM, D minor horror, terrifying oppressive sub-bass abyssal bowed brass, warped temple gong swells, eerie metallic wind screech, overwhelming Lovecraftian dread when a colossal predator stalks from the alleyway, seamless loop.* |
 
 ---
 
-## 5. Part B Catalog: Stage 01 (*The Flooded Back-Alley*)
+## 7. Part F — Minimal Diegetic UI (`UI_Diegetic`)
 
-**Scene:** `res://scenes/act1/stage01_flooded_alley.tscn` ($X = 0.0\text{ u} \rightarrow 110.0\text{ u}$)
-
-### 5.1 Global Stage 01 Ambience & Weather Beds
-
-#### 13. `amb_monsoon_alley_base_loop`
-
-* **Output Path:** `res://game/assets/audio/ambience/global/amb_monsoon_alley_base_loop.ogg`
-* **Godot Setup:** Seamless Loop | Stereo | Bus: `Ambience_Exterior` | Volume: `-6 dB`
-* **ElevenLabs Params:** `duration_seconds: 30.0` | `prompt_influence: 0.40` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Continuous midnight monsoon rain pouring steadily into a narrow echoing stone back-alley. Sheets of heavy rain hitting wet cobblestones, distant corrugated tin roofs, and overflowing gutters. Dark moody atmospheric soundscape, no thunderclaps, no traffic, no voices.`
-
-
-
-#### 14. `amb_distant_thunder_roll_oneshot_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/ambience/global/amb_distant_thunder_roll_oneshot_0[1-3].wav`
-* **Godot Setup:** One-Shot | Stereo | Bus: `Ambience_Exterior` | Volume: `-3 dB`
-* **ElevenLabs Params:** `duration_seconds: 6.5` | `prompt_influence: 0.45` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Deep, ominous rolling monsoon thunder echoing across dense stone rooftops at midnight. Begins with a distant atmospheric crack and decays into a long cavernous sub-bass rumble. Cinematic dark horror atmosphere, clean decay.`
-
-
-
-#### 15. `sfx_lightning_flash_crack_oneshot`
-
-* **Output Path:** `res://game/assets/audio/ambience/global/sfx_lightning_flash_crack_oneshot.wav`
-* **Godot Setup:** One-Shot | Stereo | Bus: `Ambience_Exterior` | Volume: `-5 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.8` | `prompt_influence: 0.55` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Sharp electric high-voltage sky crack of sheet lightning splitting the night sky during a storm, brief static snap followed by a quick atmospheric air whoosh. Crisp and dramatic.`
-
-
+| Event ID | Target Path (`res://game/assets/audio/...`) | Bus | dB | Duration | Trigger in Game | Detailed Generation Prompt |
+|---|---|---|---|---|---|---|
+| `sfx_ui_checkpoint_ember_oneshot` | `ui/sfx_ui_checkpoint_ember_oneshot.wav` | `UI_Diegetic` | `-10` | `1.80s` | Reaching a glowing diya checkpoint | *Warm flickering clay oil lamp ignition crackle blended with a soft reassuring muted singing-bowl shimmer.* |
+| `sfx_ui_menu_hover_oneshot` | `ui/sfx_ui_menu_hover_oneshot.wav` | `UI_Diegetic` | `-14` | `0.15s` | Moving between menu buttons | *Ultra-subtle muted wooden click / damp paper brush, dark atmospheric UI tick.* |
+| `sfx_ui_menu_select_oneshot` | `ui/sfx_ui_menu_select_oneshot.wav` | `UI_Diegetic` | `-9` | `0.45s` | Confirming menu item / Start Journey | *Deep resonant muted brass thrum with warm damp wooden lock click.* |
+| `sfx_ui_pause_open_close_oneshot` | `ui/sfx_ui_pause_open_close_oneshot.wav` | `UI_Diegetic` | `-12` | `0.35s` | Opening / closing Pause & Graphics Settings | *Soft airy low-pass whoosh like stepping behind a heavy wet curtain, subtle dark horror UI transition.* |
 
 ---
 
-### 5.2 Beat 1.1: Awakening in the Jute Sacks ($X = 0.0 \rightarrow 24.0$)
-
-#### 16. `sfx_s1_jute_sack_rustle_oneshot`
-
-* **Output Path:** `res://game/assets/audio/foley/stage01/sfx_s1_jute_sack_rustle_oneshot.wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 6.0 u`) | Bus: `Foley_World` | Volume: `-7 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.1` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Coarse tactile close-mic foley of a tiny figure crawling out of a heavy damp burlap jute grain sack. Rough fibrous fabric scraping, shifting weight, and a soft damp thump as the sack settles. Isolated studio foley, no background rain.`
-
-
-
-#### 17. `sfx_s1_storm_grate_rattle_oneshot`
-
-* **Output Path:** `res://game/assets/audio/foley/stage01/sfx_s1_storm_grate_rattle_oneshot.wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 6.0 u`) | Bus: `Foley_World` | Volume: `-8 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.85` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Heavy rusted iron storm-drain grate rattling slightly when nudged. Hollow metallic clank with damp stone resonance, old and immovable, dark underground atmosphere, isolated foley, no rain.`
-
-
-
-#### 18. `amb_s1_gutter_water_rush_loop`
-
-* **Output Path:** `res://game/assets/audio/ambience/stage01/amb_s1_gutter_water_rush_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono (`AudioStreamPlayer3D`, `max_distance = 10.0 u`) | Bus: `Ambience_Exterior` | Volume: `-4 dB`
-* **ElevenLabs Params:** `duration_seconds: 10.0` | `prompt_influence: 0.45` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Turbulent fast-flowing rainwater rushing through a narrow stone storm gutter drain at night. Swirling gurgling dark water current echoing against wet brick walls, ominous and dangerous from a miniature perspective.`
-
-
-
-#### 19. `amb_s1_haveli_beacon_hum_loop`
-
-* **Output Path:** `res://game/assets/audio/ambience/stage01/amb_s1_haveli_beacon_hum_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono (`AudioStreamPlayer3D`, `max_distance = 60.0 u`) | Bus: `Ambience_Exterior` | Volume: `-14 dB`
-* **ElevenLabs Params:** `duration_seconds: 12.0` | `prompt_influence: 0.40` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Ethereal, hauntingly warm distant harmonic resonance glowing from a high ancient window in the night. Subtle glassy singing-bowl shimmer blended with a faint warm low-mid drone, mysterious and inviting.`
-
-
-
----
-
-### 5.3 Beat 1.2: The Fallen Teal Shutter Crawl ($X = 24.0 \rightarrow 50.0$)
-
-#### 20. `sfx_s1_shutter_creak_oneshot_01` to `_02`
-
-* **Output Path:** `res://game/assets/audio/foley/stage01/sfx_s1_shutter_creak_oneshot_0[1-2].wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 10.0 u`) | Bus: `Foley_World` | Volume: `-8 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.8` | `prompt_influence: 0.60` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Eerie slow creaking of old rain-swollen wooden shop shutters groaning on rusted iron hinges in a midnight wind gust. Deep woody strain with a tiny metallic hinge squeak, horror atmosphere, isolated foley.`
-
-
-
-#### 21. `amb_s1_crawlspace_drip_loop`
-
-* **Output Path:** `res://game/assets/audio/ambience/stage01/amb_s1_crawlspace_drip_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono (`AudioStreamPlayer3D`, `max_distance = 5.5 u`) | Bus: `Ambience_Interior` | Volume: `-9 dB`
-* **ElevenLabs Params:** `duration_seconds: 8.0` | `prompt_influence: 0.45` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Claustrophobic intimate close-mic ambience inside a narrow sheltered wooden crawlspace during a rainstorm. Soft muffled drumming above with slow distinct echoing water droplets dripping onto wet stone nearby. Safe yet eerie.`
-
-
-
-#### 22. `sfx_s1_story_diya_clue_chime`
-
-* **Output Path:** `res://game/assets/audio/foley/stage01/sfx_s1_story_diya_clue_chime.wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 5.0 u`) | Bus: `UI_Diegetic` | Volume: `-12 dB`
-* **ElevenLabs Params:** `duration_seconds: 2.4` | `prompt_influence: 0.45` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Melancholic ghostly environmental storytelling audio cue: a single soft hollow terracotta clay tap dissolving into a faint sorrowful breathy bamboo flute harmonic that fades away. Subtle and emotional, not a bright video-game pickup chime.`
-
-
-
-#### 23. `amb_s1_tin_awning_patter_loop`
-
-* **Output Path:** `res://game/assets/audio/ambience/stage01/amb_s1_tin_awning_patter_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono (`AudioStreamPlayer3D`, `max_distance = 12.0 u`) | Bus: `Ambience_Exterior` | Volume: `-8 dB`
-* **ElevenLabs Params:** `duration_seconds: 10.0` | `prompt_influence: 0.50` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Heavy monsoon raindrops drumming sharply on a rusted corrugated tin shop awning. Crisp metallic rhythmic patter with hollow resonant vibration, authentic street monsoon rain.`
-
-
-
----
-
-### 5.4 Beat 1.3: The Rat Drain Archway (`CP_01B`, $X = 50.0 \rightarrow 84.0$)
-
-#### 24. `amb_s1_archway_echo_loop`
-
-* **Output Path:** `res://game/assets/audio/ambience/stage01/amb_s1_archway_echo_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono (`AudioStreamPlayer3D`, `max_distance = 10.0 u`) | Bus: `Ambience_Interior` | Volume: `-10 dB`
-* **ElevenLabs Params:** `duration_seconds: 10.0` | `prompt_influence: 0.45` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Hollow damp acoustic resonance inside a dark stone drainage archway at night. Slow echoing water drips and a faint low subterranean air draft, eerie and cavernous.`
-
-
-
-#### 25. `sfx_rat_swarm_scurry_loop`
-
-* **Output Path:** `res://game/assets/audio/enemies/rats/sfx_rat_swarm_scurry_loop.ogg`
-* **Godot Setup:** Seamless Loop | Mono (`AudioStreamPlayer3D`, `max_distance = 14.0 u`) | Bus: `Enemies` | Volume: `-4 dB`
-* **ElevenLabs Params:** `duration_seconds: 6.0` | `prompt_influence: 0.55` | `loop: true`
-* **ElevenLabs Prompt:**
-> `Unsettling dense swarm of wet alley rats skittering and chittering in a dark stone drain. Dozens of tiny claws scratching rapidly on wet stone, overlapping agitated squeaks and wet fur rustling. Creepy stealth-horror threat.`
-
-
-
-#### 26. `sfx_rat_swarm_hiss_surge_oneshot`
-
-* **Output Path:** `res://game/assets/audio/enemies/rats/sfx_rat_swarm_hiss_surge_oneshot.wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 14.0 u`) | Bus: `Enemies` | Volume: `-2 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.1` | `prompt_influence: 0.60` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Aggressive collective hiss and frantic surging screech of a rat swarm lunging forward in the dark. Sharp wet chittering warning burst with rapid claw scrabbling, terrifying and immediate.`
-
-
-
-#### 27. `sfx_rat_swarm_scatter_oneshot`
-
-* **Output Path:** `res://game/assets/audio/enemies/rats/sfx_rat_swarm_scatter_oneshot.wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 14.0 u`) | Bus: `Enemies` | Volume: `-3 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.8` | `prompt_influence: 0.55` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Panicked high-pitched squealing and chaotic scattering of dozens of rats fleeing rapidly away into a stone drainpipe. Rapid wet paw patter fading quickly into echoing distance, satisfying relief.`
-
-
-
----
-
-### 5.5 Beat 1.4: Broken Steps & Stage 02 Foreshadowing ($X = 84.0 \rightarrow 110.0$)
-
-#### 28. `sfx_s1_drainpipe_drip_ping_01` to `_03`
-
-* **Output Path:** `res://game/assets/audio/foley/stage01/sfx_s1_drainpipe_drip_ping_0[1-3].wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 8.0 u`) | Bus: `Foley_World` | Volume: `-11 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.6` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Single heavy rainwater drop falling from a roof and striking a hollow rusted cast-iron drainpipe with a resonant metallic water ping. Clear atmospheric night detail, isolated foley, no background rain.`
-
-
-
-#### 29. `sfx_s1_distant_dog_bark_foreshadow`
-
-* **Output Path:** `res://game/assets/audio/enemies/foreshadow/sfx_s1_distant_dog_bark_foreshadow.wav`
-* **Godot Setup:** One-Shot | Mono (`AudioStreamPlayer3D`, `max_distance = 45.0 u`) | Bus: `Enemies` | Volume: `-10 dB`
-* **ElevenLabs Params:** `duration_seconds: 2.2` | `prompt_influence: 0.55` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Distant, hollow, menacing double bark and low growl of a large feral street dog echoing down a rain-soaked brick alleyway at midnight. Muffled by distance and wet stone walls, ominous horror foreshadowing.`
-
-
-
----
-
-### 5.6 Adaptive Indian Horror Score Stems (`GullyChaosDirector`)
-
-All 4 stems are generated as **30.0-second seamless loops** (`loop: true`, `prompt_influence: 0.35`) in **D Phrygian / Bhairav** at **60 BPM**, played simultaneously in phase-sync on bus `Music_Adaptive`.
-
-#### 30. `mus_act1_stem01_tanpura_drone_loop`
-
-* **Output Path:** `res://game/assets/audio/music/adaptive_act1/mus_act1_stem01_tanpura_drone_loop.ogg`
-* **Active Tension ($T$):** $0.00 \rightarrow 1.00$ (Always on) | **Peak Volume:** `-14 dB`
-* **ElevenLabs Prompt:**
-> `Dark minimalist Indian horror ambient drone at 60 BPM in D Phrygian. Deep resonant low-pitched acoustic tanpura drone blended with a warm dark sub-bass hum, very sparse, haunting, cavernous night atmosphere, no percussion, no melody.`
-
-
-
-#### 31. `mus_act1_stem02_bansuri_motif_loop`
-
-* **Output Path:** `res://game/assets/audio/music/adaptive_act1/mus_act1_stem02_bansuri_motif_loop.ogg`
-* **Active Tension ($T$):** $0.00 \rightarrow 0.35$ (Safe / Vista) | **Peak Volume:** `-12 dB`
-* **ElevenLabs Prompt:**
-> `Eerie solitary breathy Indian bamboo bansuri flute playing a very sparse slow melancholic 3-note motif in D Phrygian at 60 BPM with long pauses of silence and dark hall reverb. Bittersweet, fragile cinematic horror, no drums.`
-
-
-
-#### 32. `mus_act1_stem03_sarangi_dissonance_loop`
-
-* **Output Path:** `res://game/assets/audio/music/adaptive_act1/mus_act1_stem03_sarangi_dissonance_loop.ogg`
-* **Active Tension ($T$):** $0.35 \rightarrow 1.00$ (Suspicion / Threat) | **Peak Volume:** `-8 dB`
-* **ElevenLabs Prompt:**
-> `Tense unsettling bowed Indian sarangi strings playing slow scraping microtonal dissonant swells and eerie glissandos in D Phrygian at 60 BPM. Dark psychological horror score, creeping dread, raw horsehair bow texture, no percussion.`
-
-
-
-#### 33. `mus_act1_stem04_dholak_heartbeat_loop`
-
-* **Output Path:** `res://game/assets/audio/music/adaptive_act1/mus_act1_stem04_dholak_heartbeat_loop.ogg`
-* **Active Tension ($T$):** $0.65 \rightarrow 1.00$ (Imminent / Pursuit) | **Peak Volume:** `-6 dB`
-* **ElevenLabs Prompt:**
-> `Low muffled visceral heartbeat-like percussion played on a heavily damped bass dholak drum at 60 BPM. Deep double-thump pulse with subtle dark tension tremolo, ominous stealth-horror pursuit energy, dry low-end focus.`
-
-
-
----
-
-### 5.7 Diegetic UI, Checkpoint & Menu Audio
-
-#### 34. `sfx_ui_checkpoint_ember_oneshot`
-
-* **Output Path:** `res://game/assets/audio/ui/sfx_ui_checkpoint_ember_oneshot.wav`
-* **Godot Setup:** One-Shot | Stereo | Bus: `UI_Diegetic` | Volume: `-10 dB`
-* **ElevenLabs Params:** `duration_seconds: 1.5` | `prompt_influence: 0.55` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Subtle warm barely-there diegetic checkpoint sound: a soft ember crackle paired with a single quiet muted brass bell harmonic that decays warmly. Non-intrusive, atmospheric dark fantasy.`
-
-
-
-#### 35. `sfx_ui_menu_hover_oneshot`
-
-* **Output Path:** `res://game/assets/audio/ui/sfx_ui_menu_hover_oneshot.wav`
-* **Godot Setup:** One-Shot | Stereo | Bus: `UI_Diegetic` | Volume: `-14 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.75` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Ultra-subtle tactile UI hover sound: a tiny single soft dry wooden tap, dark and minimalist, completely dry studio foley, no reverb.`
-
-
-
-#### 36. `sfx_ui_menu_select_oneshot`
-
-* **Output Path:** `res://game/assets/audio/ui/sfx_ui_menu_select_oneshot.wav`
-* **Godot Setup:** One-Shot | Stereo | Bus: `UI_Diegetic` | Volume: `-9 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.65` | `prompt_influence: 0.60` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Minimalist atmospheric UI confirm sound: a gentle low resonant terracotta clay and muted brass strike with a short warm decay, somber and handcrafted.`
-
-
-
-#### 37. `sfx_ui_pause_open_close_oneshot`
-
-* **Output Path:** `res://game/assets/audio/ui/sfx_ui_pause_open_close_oneshot.wav`
-* **Godot Setup:** One-Shot | Stereo | Bus: `UI_Diegetic` | Volume: `-12 dB`
-* **ElevenLabs Params:** `duration_seconds: 0.5` | `prompt_influence: 0.65` | `loop: false`
-* **ElevenLabs Prompt:**
-> `Soft low-passed air whoosh like stepping behind a heavy cloth curtain, subtle, smooth, and warm, isolated foley.`
-
-
-
----
-
-## 6. Stage 01 Spatial Placement & Integration Reference
-
-| World X Range | Node Name in Scene | Sound ID(s) Attached | Trigger Type | `max_distance` |
-| --- | --- | --- | --- | --- |
-| Global | `GullyAudioManager` | `amb_monsoon_alley_base_loop`, `mus_act1_stem01..04` | Auto-start on scene load | 2D Stereo |
-| `X = -2.0` | `LeftStormGrate` | `sfx_s1_storm_grate_rattle_oneshot` | Player body bump | `6.0 u` |
-| `X = 0.0` | `JuteSacks_Spawn` | `sfx_s1_jute_sack_rustle_oneshot` | First movement input | `6.0 u` |
-| `X = 8.0` | `LightningTrigger_01` | `sfx_lightning_flash_crack_oneshot` + `amb_distant_thunder_roll_oneshot` (`+1.2s`) | `Area3D` (`one_shot`) | 2D Stereo |
-| `X = 11.0` | `PuddleZone_01` | `sfx_puddle_splash_step_walk` / `_sprint` | Footstep inside `Area3D` | `10.0 u` |
-| `X = 15.6` | `GutterGap_01` | `amb_s1_gutter_water_rush_loop` | Continuous 3D loop | `10.0 u` |
-| `X = 32.0` | `FallenShutter_Gate` | `sfx_s1_shutter_creak_oneshot` | Timer (`10s`) + enter | `10.0 u` |
-| `X = 32.0` | `CrawlspaceZone_Shutter` | `amb_s1_crawlspace_drip_loop` + Bus 1 LPF `1400 Hz` | `body_entered` / `body_exited` | `5.5 u` |
-| `X = 33.5` | `StoryClue_ClayDiya` | `sfx_s1_story_diya_clue_chime` | Proximity `< 1.5 u` (`one_shot`) | `5.0 u` |
-| `X = 43.0` | `ShutteredPaanStall` | `amb_s1_tin_awning_patter_loop`, `sfx_s1_shutter_creak_oneshot` | Continuous + Timer | `12.0 u` |
-| `X = 56.0` | `CP_01B` | `sfx_ui_checkpoint_ember_oneshot` | Checkpoint trigger | 2D Stereo |
-| `X = 68.0` | `RatDrainArchway` | `amb_s1_archway_echo_loop` | Continuous 3D loop | `10.0 u` |
-| `X = 68.0` | `RatSwarm_01` | `sfx_rat_swarm_scurry_loop`, `_hiss_surge`, `_scatter` | AI state machine | `14.0 u` |
-| `X = 88.0` | `FG_Drainpipe_01` | `sfx_s1_drainpipe_drip_ping_01..03` | Random timer (`2.5–5s`) | `8.0 u` |
-| `X = 95.0` | `HaveliBeaconWindow` | `amb_s1_haveli_beacon_hum_loop` | Continuous distant hum | `60.0 u` |
-| `X = 96.0` | `Stage02ForeshadowTrigger` | `sfx_s1_distant_dog_bark_foreshadow` | `Area3D` (`one_shot`) | `45.0 u` |
+## 8. How We Will Stitch Your Audio Later
+Once you drop your generated `.wav` and `.ogg` files into `chotu-mobile/game/assets/audio/` matching the paths above, simply tell me **"stitch the audio now"** and I will flip `AUDIO_ENABLED := true` in `audio_manager.gd`, wire up the 5-stem adaptive music & Giant Dread crossfade, and attach spatial `AudioStreamPlayer3D` emitters with zero broken paths!
