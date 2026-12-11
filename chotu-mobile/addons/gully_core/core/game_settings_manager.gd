@@ -220,7 +220,7 @@ func get_binding_label(action: StringName, for_gamepad: bool) -> String:
 				return _joy_axis_name(ev.axis, ev.axis_value)
 		else:
 			if ev is InputEventKey:
-				var kc := ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+				var kc: Key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
 				return _short_key_name(kc)
 	return "UNBOUND"
 

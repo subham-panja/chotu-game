@@ -919,13 +919,13 @@ func _on_input_device_changed(_is_gamepad: bool) -> void:
 
 func _refresh_dynamic_glyphs() -> void:
 	var gsm := get_node_or_null("/root/GameSettingsManager")
-	var interact_g := gsm.get_action_glyph(&"interact") if gsm else "E"
-	var throw_g := gsm.get_action_glyph(&"throw_item") if gsm else "F"
-	var pause_g := gsm.get_pause_glyph() if gsm else "ESC"
-	var left_g := gsm.get_action_glyph(&"move_left") if gsm else "A"
-	var right_g := gsm.get_action_glyph(&"move_right") if gsm else "D"
-	var crouch_g := gsm.get_action_glyph(&"crouch") if gsm else "C"
-	var sprint_g := gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
+	var interact_g: String = gsm.get_action_glyph(&"interact") if gsm else "E"
+	var throw_g: String = gsm.get_action_glyph(&"throw_item") if gsm else "F"
+	var pause_g: String = gsm.get_pause_glyph() if gsm else "ESC"
+	var left_g: String = gsm.get_action_glyph(&"move_left") if gsm else "A"
+	var right_g: String = gsm.get_action_glyph(&"move_right") if gsm else "D"
+	var crouch_g: String = gsm.get_action_glyph(&"crouch") if gsm else "C"
+	var sprint_g: String = gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
 
 	if _single_key_label:
 		_single_key_label.text = interact_g
