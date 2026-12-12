@@ -1978,7 +1978,7 @@ static func add_hiding_spot(
 	spot.name = node_name
 	spot.spot_label = spot_label
 	spot.position = pos
-	spot.hide_offset = opts.get("hide_offset", Vector3(0.0, 0.0, -0.32)) as Vector3
+	spot.hide_anchor_offset = opts.get("hide_anchor_offset", opts.get("hide_offset", Vector3(0.0, 0.0, -0.32))) as Vector3
 	spot.exit_offset = opts.get("exit_offset", Vector3(0.0, 0.0, 0.75)) as Vector3
 
 	var col := CollisionShape3D.new()
