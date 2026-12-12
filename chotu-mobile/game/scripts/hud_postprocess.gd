@@ -31,10 +31,7 @@ var _state_whisper_tween: Tween
 var _was_in_crawlspace: bool = false
 var _was_4d_zone: bool = false
 var _in_crawlspace: bool = false
-var _in_hiding_spot: bool = false
 var _hidden_veil_val: float = 0.0
-var _giant_dread_target: float = 0.0
-var _giant_dread_val: float = 0.0
 var _current_tension: float = 0.0
 var _threat_side_val: float = 0.0
 
@@ -88,19 +85,6 @@ var _holding_throw_key_lbl: Label
 var _holding_place_key_lbl: Label
 var _death_footer_hint: Label
 
-# Sleek bottom-center Throw Charge Power Gauge (0% -> 100%)
-var _throw_charge_root: PanelContainer
-var _throw_charge_lbl: Label
-var _throw_charge_fill: ColorRect
-var _throw_charge_tween: Tween
-
-# Persistent compact Depth-Walk Exploration Badge (only shown inside W/S DepthWalkZones)
-var _depth_hint_panel: PanelContainer
-var _depth_hint_key_lbl: Label
-var _depth_hint_caption_lbl: Label
-var _depth_hint_tween: Tween
-var _active_depth_label: String = ""
-
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -114,9 +98,6 @@ func _ready() -> void:
 	GullyEventBus.interaction_hint_changed.connect(_on_interaction_hint)
 	GullyEventBus.story_whisper_requested.connect(_on_story_whisper)
 	GullyEventBus.movement_mode_changed.connect(_on_movement_mode_changed)
-	GullyEventBus.throw_charge_changed.connect(_on_throw_charge_changed)
-	GullyEventBus.hide_state_changed.connect(_on_hide_state_changed)
-	GullyEventBus.giant_presence_changed.connect(_on_giant_presence_changed)
 	var gsm := get_node_or_null("/root/GameSettingsManager")
 	if gsm:
 		if gsm.has_signal("settings_updated"):
@@ -125,9 +106,6 @@ func _ready() -> void:
 			gsm.input_device_changed.connect(_on_input_device_changed)
 	_refresh_dynamic_glyphs()
 
-func _exit_tree() -> void:
-	Engine.time_scale = 1.0
-
 func _process(delta: float) -> void:
 	var real_dt := delta / maxf(Engine.time_scale, 0.08)
 	if _tension_rect and _tension_rect.material is ShaderMaterial:
@@ -135,14 +113,10 @@ func _process(delta: float) -> void:
 		var flash := clampf(GullyChaosDirector.lightning_timer * 2.5, 0.0, 1.0)
 		tmat.set_shader_parameter("lightning_flash", flash)
 
-		# Smooth diegetic shadow-cover veil when tucked inside a crawlspace or hiding spot
-		var target_veil := 1.0 if (_in_crawlspace or _in_hiding_spot) else 0.0
+		# Smooth diegetic shadow-cover veil when tucked inside a crawlspace
+		var target_veil := 1.0 if _in_crawlspace else 0.0
 		_hidden_veil_val = lerpf(_hidden_veil_val, target_veil, clampf(real_dt * 4.6, 0.0, 1.0))
 		tmat.set_shader_parameter("hidden_veil", _hidden_veil_val)
-
-		# Horrific Giant stalking dread lens tint & vignette pulse
-		_giant_dread_val = lerpf(_giant_dread_val, _giant_dread_target, clampf(real_dt * 3.2, 0.0, 1.0))
-		tmat.set_shader_parameter("giant_dread", _giant_dread_val)
 
 		# Directional screen-edge threat aura pointing toward nearest stalking predator
 		var target_side := _compute_threat_side_target()
@@ -156,11 +130,8 @@ func _update_stealth_crest(real_dt: float) -> void:
 	if _stealth_diamond == null:
 		return
 	var target_col := Color(0.92, 0.84, 0.66, 0.72)
-	if _in_crawlspace or _in_hiding_spot:
-		target_col = Color(0.45, 0.90, 0.78, 0.94)
-	elif _giant_dread_val > 0.20:
-		var g_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.015)
-		target_col = Color(0.96, 0.22, 0.16, 0.98 * g_pulse)
+	if _in_crawlspace:
+		target_col = Color(0.48, 0.88, 0.78, 0.90)
 	elif _current_tension > 0.25:
 		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.012)
 		target_col = Color(1.0, 0.42, 0.22, 0.95 * pulse)
@@ -247,8 +218,6 @@ func _build_overlays() -> void:
 	_build_stage_intro_banner()
 	_build_autosave_emblem()
 	_build_world_interaction_hint()
-	_build_throw_charge_gauge()
-	_build_depth_walk_hint()
 	_build_story_subtitle()
 	_build_controls_whisper()
 	_build_death_overlay()
@@ -403,15 +372,20 @@ func _build_stage_intro_banner() -> void:
 	_stage_eyebrow.add_theme_color_override("font_color", Color(0.94, 0.72, 0.36, 0.88))
 	_stage_eyebrow.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
 	_stage_eyebrow.add_theme_constant_override("shadow_offset_y", 1)
-	_stage_eyebrow.add_theme_font_size_override("font_size", 11)
+	_stage_eyebrow.add_theme_font_size_override("font_size", 12)
 	_stage_banner_box.add_child(_stage_eyebrow)
+
+	var serif_title := SystemFont.new()
+	serif_title.font_names = PackedStringArray(["Cinzel", "Cormorant Garamond", "Playfair Display", "Georgia", "Times New Roman", "serif"])
+	serif_title.font_weight = 600
 
 	_stage_banner = Label.new()
 	_stage_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_banner.add_theme_font_override("font", serif_title)
 	_stage_banner.add_theme_color_override("font_color", Color(0.97, 0.93, 0.85, 0.98))
 	_stage_banner.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
-	_stage_banner.add_theme_constant_override("shadow_offset_y", 2)
-	_stage_banner.add_theme_font_size_override("font_size", 28)
+	_stage_banner.add_theme_constant_override("shadow_offset_y", 3)
+	_stage_banner.add_theme_font_size_override("font_size", 42)
 	_stage_banner_box.add_child(_stage_banner)
 
 	var rule_row := HBoxContainer.new()
@@ -510,7 +484,7 @@ func _make_keycap(key_text: String) -> PanelContainer:
 	lbl.text = key_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.52))
-	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_font_size_override("font_size", 13)
 	badge.add_child(lbl)
 	return badge
 
@@ -521,7 +495,7 @@ func _make_diegetic_caption(text: String) -> Label:
 	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.94))
 	lbl.add_theme_constant_override("shadow_offset_y", 2)
 	lbl.add_theme_constant_override("shadow_offset_x", 1)
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lbl
 
@@ -568,16 +542,16 @@ func _build_world_interaction_hint() -> void:
 
 	_world_hint_root.add_child(_single_hint_col)
 
-	# Holding carryable dual glyph ([HOLD F] Charge Throw  ·  [E] Place)
+	# Holding carryable dual glyph ([F] Throw  ·  [E] Place)
 	_holding_hint_row = HBoxContainer.new()
 	_holding_hint_row.visible = false
 	_holding_hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_holding_hint_row.add_theme_constant_override("separation", 8)
 	_holding_hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var throw_badge := _make_keycap("HOLD F")
+	var throw_badge := _make_keycap("F")
 	_holding_throw_key_lbl = throw_badge.get_node("KeyGlyph") as Label
 	_holding_hint_row.add_child(throw_badge)
-	_holding_hint_row.add_child(_make_diegetic_caption("Charge Throw"))
+	_holding_hint_row.add_child(_make_diegetic_caption("Throw"))
 	var sep := _make_diegetic_caption("·")
 	sep.add_theme_color_override("font_color", Color(0.95, 0.72, 0.34, 0.72))
 	_holding_hint_row.add_child(sep)
@@ -587,107 +561,6 @@ func _build_world_interaction_hint() -> void:
 	_holding_hint_row.add_child(_make_diegetic_caption("Place"))
 	_world_hint_root.add_child(_holding_hint_row)
 
-func _build_throw_charge_gauge() -> void:
-	_throw_charge_root = PanelContainer.new()
-	_throw_charge_root.name = "ThrowPowerGauge"
-	_throw_charge_root.anchor_left = 0.5
-	_throw_charge_root.anchor_right = 0.5
-	_throw_charge_root.anchor_top = 0.81
-	_throw_charge_root.anchor_bottom = 0.81
-	_throw_charge_root.offset_left = -112.0
-	_throw_charge_root.offset_right = 112.0
-	_throw_charge_root.offset_top = -18.0
-	_throw_charge_root.offset_bottom = 18.0
-	_throw_charge_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_throw_charge_root.visible = false
-	_throw_charge_root.modulate.a = 0.0
-
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.04, 0.06, 0.82)
-	sb.border_color = Color(0.96, 0.74, 0.34, 0.55)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 6
-	_throw_charge_root.add_theme_stylebox_override("panel", sb)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_throw_charge_root.add_child(col)
-
-	_throw_charge_lbl = Label.new()
-	_throw_charge_lbl.text = "THROW POWER  0%"
-	_throw_charge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_throw_charge_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.56, 0.96))
-	_throw_charge_lbl.add_theme_font_size_override("font_size", 10)
-	_throw_charge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(_throw_charge_lbl)
-
-	var bar_bg := ColorRect.new()
-	bar_bg.custom_minimum_size = Vector2(196.0, 5.0)
-	bar_bg.color = Color(0.08, 0.10, 0.14, 0.88)
-	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(bar_bg)
-
-	_throw_charge_fill = ColorRect.new()
-	_throw_charge_fill.anchor_left = 0.0
-	_throw_charge_fill.anchor_top = 0.0
-	_throw_charge_fill.anchor_bottom = 1.0
-	_throw_charge_fill.anchor_right = 0.0
-	_throw_charge_fill.color = Color(1.0, 0.76, 0.28, 0.98)
-	_throw_charge_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_bg.add_child(_throw_charge_fill)
-
-	_hud_root.add_child(_throw_charge_root)
-
-func _build_depth_walk_hint() -> void:
-	_depth_hint_panel = PanelContainer.new()
-	_depth_hint_panel.name = "DepthWalkZoneHint"
-	_depth_hint_panel.anchor_left = 0.5
-	_depth_hint_panel.anchor_right = 0.5
-	_depth_hint_panel.anchor_top = 0.905
-	_depth_hint_panel.anchor_bottom = 0.905
-	_depth_hint_panel.offset_left = -165.0
-	_depth_hint_panel.offset_right = 165.0
-	_depth_hint_panel.offset_top = -15.0
-	_depth_hint_panel.offset_bottom = 15.0
-	_depth_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_depth_hint_panel.visible = false
-	_depth_hint_panel.modulate.a = 0.0
-
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.045, 0.072, 0.72)
-	sb.border_color = Color(0.95, 0.72, 0.34, 0.38)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 12
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
-	_depth_hint_panel.add_theme_stylebox_override("panel", sb)
-
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_depth_hint_panel.add_child(row)
-
-	var ws_badge := _make_keycap("W / S")
-	_depth_hint_key_lbl = ws_badge.get_node("KeyGlyph") as Label
-	row.add_child(ws_badge)
-
-	_depth_hint_caption_lbl = Label.new()
-	_depth_hint_caption_lbl.text = "Use W / S to explore this area"
-	_depth_hint_caption_lbl.add_theme_color_override("font_color", Color(0.94, 0.90, 0.82, 0.92))
-	_depth_hint_caption_lbl.add_theme_font_size_override("font_size", 11)
-	_depth_hint_caption_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_depth_hint_caption_lbl)
-
-	_hud_root.add_child(_depth_hint_panel)
-
 func _update_world_hint_projection(real_dt: float) -> void:
 	if not _hint_active or not _world_hint_root:
 		return
@@ -696,24 +569,20 @@ func _update_world_hint_projection(real_dt: float) -> void:
 		return
 	var cam := vp.get_camera_3d()
 	var vp_size := vp.get_visible_rect().size
-	var active_row: Control = _holding_hint_row if _holding_hint_row.visible else _single_hint_col
-	var row_size := active_row.get_combined_minimum_size()
-
 	if cam == null:
 		_world_hint_root.visible = true
-		_world_hint_root.position = Vector2(vp_size.x * 0.5 - row_size.x * 0.5, vp_size.y * 0.74)
+		_world_hint_root.position = Vector2(vp_size.x * 0.5, vp_size.y * 0.74)
 		return
 
 	var anchor_world := _hint_world_pos + Vector3(0.0, 0.34, 0.0)
-	var projected: Vector2
 	if cam.is_position_behind(anchor_world):
-		# Fallback to crisp bottom-center anchor instead of hiding the prompt
-		projected = Vector2(vp_size.x * 0.5, vp_size.y * 0.76)
-	else:
-		projected = cam.unproject_position(anchor_world)
-		projected.x = clampf(projected.x, 110.0, maxf(110.0, vp_size.x - 110.0))
-		projected.y = clampf(projected.y, 72.0, maxf(72.0, vp_size.y - 118.0))
+		_world_hint_root.visible = false
+		return
 	_world_hint_root.visible = true
+
+	var projected := cam.unproject_position(anchor_world)
+	projected.x = clampf(projected.x, 110.0, maxf(110.0, vp_size.x - 110.0))
+	projected.y = clampf(projected.y, 72.0, maxf(72.0, vp_size.y - 118.0))
 
 	if not _hint_has_screen_pos:
 		_hint_screen_pos = projected
@@ -722,7 +591,9 @@ func _update_world_hint_projection(real_dt: float) -> void:
 		_hint_screen_pos = _hint_screen_pos.lerp(projected, clampf(real_dt * 14.0, 0.0, 1.0))
 
 	_hint_bob_time += real_dt
-	var bob_y := sin(_hint_bob_time * 3.1) * 2.2
+	var active_row: Control = _holding_hint_row if _holding_hint_row.visible else _single_hint_col
+	var row_size := active_row.get_combined_minimum_size()
+	var bob_y := sin(_hint_bob_time * 3.1) * 2.4
 	_world_hint_root.position = Vector2(_hint_screen_pos.x - row_size.x * 0.5, _hint_screen_pos.y - row_size.y - 10.0 + bob_y)
 
 func _build_story_subtitle() -> void:
@@ -752,6 +623,10 @@ func _build_story_subtitle() -> void:
 	feather.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_whisper_root.add_child(feather)
 
+	var subtitle_font := SystemFont.new()
+	subtitle_font.font_names = PackedStringArray(["Cormorant Garamond", "Georgia", "Times New Roman", "serif"])
+	subtitle_font.font_italic = true
+
 	_whisper_label = Label.new()
 	_whisper_label.anchor_left = 0.16
 	_whisper_label.anchor_right = 0.84
@@ -760,10 +635,11 @@ func _build_story_subtitle() -> void:
 	_whisper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_whisper_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_whisper_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_whisper_label.add_theme_font_override("font", subtitle_font)
 	_whisper_label.add_theme_color_override("font_color", Color(0.97, 0.92, 0.82, 0.98))
 	_whisper_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.94))
 	_whisper_label.add_theme_constant_override("shadow_offset_y", 2)
-	_whisper_label.add_theme_font_size_override("font_size", 15)
+	_whisper_label.add_theme_font_size_override("font_size", 21)
 	_whisper_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_whisper_root.add_child(_whisper_label)
 
@@ -820,13 +696,18 @@ func _build_death_overlay() -> void:
 	top_rule.color = Color(0.88, 0.88, 0.90, 0.52)
 	center.add_child(top_rule)
 
+	var death_font := SystemFont.new()
+	death_font.font_names = PackedStringArray(["Cinzel", "Cormorant Garamond", "Playfair Display", "Georgia", "Times New Roman", "serif"])
+	death_font.font_weight = 600
+
 	_death_title = Label.new()
 	_death_title.text = "CLAIMED BY THE GULLY"
 	_death_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_death_title.add_theme_font_override("font", death_font)
 	_death_title.add_theme_color_override("font_color", Color(0.95, 0.95, 0.96, 0.98))
 	_death_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	_death_title.add_theme_constant_override("shadow_offset_y", 3)
-	_death_title.add_theme_font_size_override("font_size", 32)
+	_death_title.add_theme_font_size_override("font_size", 46)
 	center.add_child(_death_title)
 
 	var bot_rule := ColorRect.new()
@@ -839,7 +720,7 @@ func _build_death_overlay() -> void:
 	_death_subtitle.text = "Returning to last shelter..."
 	_death_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_death_subtitle.add_theme_color_override("font_color", Color(0.76, 0.78, 0.82, 0.86))
-	_death_subtitle.add_theme_font_size_override("font_size", 13)
+	_death_subtitle.add_theme_font_size_override("font_size", 14)
 	center.add_child(_death_subtitle)
 
 	_death_footer_hint = Label.new()
@@ -850,7 +731,7 @@ func _build_death_overlay() -> void:
 	_death_footer_hint.anchor_bottom = 0.94
 	_death_footer_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_death_footer_hint.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78, 0.56))
-	_death_footer_hint.add_theme_font_size_override("font_size", 11)
+	_death_footer_hint.add_theme_font_size_override("font_size", 12)
 	_death_overlay.add_child(_death_footer_hint)
 
 	add_child(_death_overlay)
@@ -922,68 +803,11 @@ func _on_movement_mode_changed(is_4d: bool, zone_label: String) -> void:
 	if is_4d == _was_4d_zone:
 		return
 	_was_4d_zone = is_4d
-	_active_depth_label = zone_label
-	var gsm := get_node_or_null("/root/GameSettingsManager")
-	var in_g: String = gsm.get_action_glyph(&"move_in") if gsm else "W"
-	var out_g: String = gsm.get_action_glyph(&"move_out") if gsm else "S"
-
 	if is_4d:
-		var z_tag := zone_label.to_upper() if not zone_label.is_empty() else "OPEN ALCOVE"
-		_show_state_whisper("%s  ·  USE [%s/%s] TO EXPLORE" % [z_tag, in_g, out_g], Color(0.96, 0.76, 0.38, 0.92), 2.5, 0.88)
-		if _depth_hint_panel:
-			if _depth_hint_tween and _depth_hint_tween.is_running():
-				_depth_hint_tween.kill()
-			if _depth_hint_key_lbl:
-				_depth_hint_key_lbl.text = "%s / %s" % [in_g, out_g]
-			if _depth_hint_caption_lbl:
-				var area_name := zone_label if not zone_label.is_empty() else "this area"
-				_depth_hint_caption_lbl.text = "Use %s / %s to explore %s" % [in_g, out_g, area_name]
-			_depth_hint_panel.visible = true
-			_depth_hint_tween = create_tween()
-			_depth_hint_tween.tween_property(_depth_hint_panel, "modulate:a", 0.94, 0.28).set_trans(Tween.TRANS_SINE)
+		var z_tag := zone_label.to_upper() if not zone_label.is_empty() else "COURTYARD"
+		_show_state_whisper("%s  ·  360°" % z_tag, Color(0.96, 0.76, 0.38, 0.92), 2.3, 0.86)
 	else:
 		_show_state_whisper("NARROW GULLY", Color(0.74, 0.80, 0.88, 0.72), 1.35, 0.56)
-		if _depth_hint_panel and _depth_hint_panel.visible:
-			if _depth_hint_tween and _depth_hint_tween.is_running():
-				_depth_hint_tween.kill()
-			_depth_hint_tween = create_tween()
-			_depth_hint_tween.tween_property(_depth_hint_panel, "modulate:a", 0.0, 0.25).set_trans(Tween.TRANS_SINE)
-			_depth_hint_tween.tween_callback(func() -> void: _depth_hint_panel.visible = false)
-
-func _on_throw_charge_changed(active: bool, power: float) -> void:
-	if _throw_charge_root == null:
-		return
-	var p := clampf(power, 0.0, 1.0)
-	if active:
-		if _throw_charge_tween and _throw_charge_tween.is_running():
-			_throw_charge_tween.kill()
-		_throw_charge_root.visible = true
-		if _throw_charge_lbl:
-			_throw_charge_lbl.text = "THROW POWER   %d%%" % int(roundf(p * 100.0))
-		if _throw_charge_fill:
-			_throw_charge_fill.anchor_right = p
-			_throw_charge_fill.color = Color(0.98, 0.78, 0.30, 0.98).lerp(Color(1.0, 0.34, 0.16, 0.98), p)
-		if _throw_charge_root.modulate.a < 0.99:
-			_throw_charge_tween = create_tween()
-			_throw_charge_tween.tween_property(_throw_charge_root, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_SINE)
-	else:
-		if _throw_charge_root.visible:
-			if _throw_charge_tween and _throw_charge_tween.is_running():
-				_throw_charge_tween.kill()
-			_throw_charge_tween = create_tween()
-			_throw_charge_tween.tween_property(_throw_charge_root, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
-			_throw_charge_tween.tween_callback(func() -> void: _throw_charge_root.visible = false)
-
-func _on_hide_state_changed(is_hidden: bool, spot_label: String) -> void:
-	_in_hiding_spot = is_hidden
-	if is_hidden:
-		var gsm := get_node_or_null("/root/GameSettingsManager")
-		var hide_g: String = gsm.get_action_glyph(&"hide_cover") if gsm else "H"
-		var place := spot_label.to_upper() if not spot_label.is_empty() else "COVER"
-		_show_state_whisper("HIDDEN IN %s  ·  HOLD [%s] TO UNHIDE" % [place, hide_g], Color(0.50, 0.92, 0.80, 0.92), 2.4, 0.90)
-
-func _on_giant_presence_changed(intensity: float, _world_pos: Vector3) -> void:
-	_giant_dread_target = clampf(intensity, 0.0, 1.0)
 
 func _death_caption_for_cause(cause: StringName) -> String:
 	match cause:
@@ -997,8 +821,6 @@ func _death_caption_for_cause(cause: StringName) -> String:
 			return "LOST IN THE DARK"
 		&"giant_searchlight":
 			return "SPOTTED IN THE SEARCHLIGHT"
-		&"giant_grab", &"giant_crush":
-			return "SEIZED BY THE GIANT"
 		&"alley_cat":
 			return "AMBUSHED FROM ABOVE"
 		&"rooftop_bandar":
@@ -1016,7 +838,6 @@ func _on_player_died(cause: StringName, _pos: Vector3) -> void:
 	if _death_ui_tween and _death_ui_tween.is_running():
 		_death_ui_tween.kill()
 
-	_on_throw_charge_changed(false, 0.0)
 	_death_title.text = _death_caption_for_cause(cause)
 	_death_subtitle.text = "Returning to last shelter..."
 	_set_letterbox(0.068, 0.85)
@@ -1042,9 +863,6 @@ func _on_player_respawned(_pos: Vector3) -> void:
 	if _death_ui_tween and _death_ui_tween.is_running():
 		_death_ui_tween.kill()
 
-	_in_hiding_spot = false
-	_giant_dread_target = 0.0
-	_on_throw_charge_changed(false, 0.0)
 	_set_letterbox(0.0, 0.90)
 	_death_ui_tween = create_tween().set_ignore_time_scale(true)
 	_death_ui_tween.tween_property(_death_overlay, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
@@ -1077,75 +895,27 @@ func _extract_hold_progress(raw_label: String) -> Dictionary:
 func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3) -> void:
 	_hint_active = visible_hint
 	if visible_hint:
-		# CRITICAL FIX: always kill any in-flight fade-out tween so its hide callback cannot erase an active prompt!
-		if _hint_tween and _hint_tween.is_running():
-			_hint_tween.kill()
-
 		_hint_world_pos = world_pos
-		var gsm := get_node_or_null("/root/GameSettingsManager")
-		var interact_g: String = gsm.get_action_glyph(&"interact") if gsm else "E"
-		var throw_g: String = gsm.get_action_glyph(&"throw_item") if gsm else "F"
-		var hide_g: String = gsm.get_action_glyph(&"hide_cover") if gsm else "H"
-
 		var is_holding := (label == "HOLDING_DECOY")
 		_holding_hint_row.visible = is_holding
 		_single_hint_col.visible = not is_holding
-		if is_holding:
-			if _holding_throw_key_lbl:
-				_holding_throw_key_lbl.text = "HOLD " + throw_g
-			if _holding_place_key_lbl:
-				_holding_place_key_lbl.text = interact_g
-		else:
-			var key_glyph := interact_g
-			var caption_text := label
-			var has_prog := false
-			var prog_val := 0.0
-			var bar_color := Color(1.0, 0.76, 0.30, 0.96)
-
-			if label.begins_with("HOLD_HIDE:"):
-				var inner := label.substr(10)
-				var parsed := _extract_hold_progress(inner)
-				key_glyph = "HOLD " + hide_g
-				caption_text = String(parsed["caption"])
-				has_prog = bool(parsed["has_progress"])
-				prog_val = float(parsed["progress"])
-				bar_color = Color(0.45, 0.92, 0.80, 0.96)
-			elif label.begins_with("THROW_CHARGE:"):
-				var pct_int := label.substr(13).to_int()
-				key_glyph = "RELEASE " + throw_g
-				caption_text = "Throw (%d%%)" % pct_int
-				has_prog = true
-				prog_val = clampf(float(pct_int) / 100.0, 0.0, 1.0)
-				bar_color = Color(0.98, 0.78, 0.30, 0.96).lerp(Color(1.0, 0.34, 0.16, 0.98), prog_val)
-			elif label == "Need Heavy Block to Smash":
-				key_glyph = "!"
-				caption_text = "Bring Heavy Block to Smash"
-			else:
-				var parsed := _extract_hold_progress(label)
-				caption_text = String(parsed["caption"])
-				has_prog = bool(parsed["has_progress"])
-				prog_val = float(parsed["progress"])
-				if caption_text.begins_with("Hold to "):
-					key_glyph = "HOLD " + interact_g
-					caption_text = caption_text.substr(8)
-				elif caption_text.begins_with("Turning ") or caption_text.begins_with("Push") or caption_text.begins_with("Drag") or caption_text.begins_with("Pull"):
-					key_glyph = "HOLD " + interact_g
-
-			_single_key_label.text = key_glyph
-			_single_caption_label.text = caption_text
+		if not is_holding:
+			var parsed := _extract_hold_progress(label)
+			var gsm := get_node_or_null("/root/GameSettingsManager")
+			_single_key_label.text = gsm.get_action_glyph(&"interact") if gsm else "E"
+			_single_caption_label.text = String(parsed["caption"])
+			var has_prog := bool(parsed["has_progress"])
 			if _hold_progress_bg and _hold_progress_fill:
 				_hold_progress_bg.visible = has_prog
-				_hold_progress_fill.anchor_right = prog_val if has_prog else 0.0
-				_hold_progress_fill.color = bar_color
-
-		var was_hidden := (not _world_hint_root.visible) or (_world_hint_root.modulate.a < 0.05)
-		_world_hint_root.visible = true
-		if was_hidden:
+				_hold_progress_fill.anchor_right = float(parsed["progress"]) if has_prog else 0.0
+		if not _world_hint_root.visible:
 			_hint_has_screen_pos = false
+			_world_hint_root.visible = true
 			_update_world_hint_projection(0.0)
-		if _world_hint_root.modulate.a < 0.99:
+			if _hint_tween and _hint_tween.is_running():
+				_hint_tween.kill()
 			_hint_tween = create_tween()
-			_hint_tween.tween_property(_world_hint_root, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_SINE)
+			_hint_tween.tween_property(_world_hint_root, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
 	else:
 		if _hold_progress_bg:
 			_hold_progress_bg.visible = false
@@ -1153,11 +923,10 @@ func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3)
 			if _hint_tween and _hint_tween.is_running():
 				_hint_tween.kill()
 			_hint_tween = create_tween()
-			_hint_tween.tween_property(_world_hint_root, "modulate:a", 0.0, 0.12).set_trans(Tween.TRANS_SINE)
+			_hint_tween.tween_property(_world_hint_root, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
 			_hint_tween.tween_callback(func() -> void:
-				if not _hint_active:
-					_world_hint_root.visible = false
-					_hint_has_screen_pos = false
+				_world_hint_root.visible = false
+				_hint_has_screen_pos = false
 			)
 
 func _on_input_device_changed(_is_gamepad: bool) -> void:
@@ -1165,33 +934,25 @@ func _on_input_device_changed(_is_gamepad: bool) -> void:
 
 func _refresh_dynamic_glyphs() -> void:
 	var gsm := get_node_or_null("/root/GameSettingsManager")
-	var interact_g: String = gsm.get_action_glyph(&"interact") if gsm else "E"
-	var throw_g: String = gsm.get_action_glyph(&"throw_item") if gsm else "F"
-	var hide_g: String = gsm.get_action_glyph(&"hide_cover") if gsm else "H"
-	var pause_g: String = gsm.get_pause_glyph() if gsm else "ESC"
-	var left_g: String = gsm.get_action_glyph(&"move_left") if gsm else "A"
-	var right_g: String = gsm.get_action_glyph(&"move_right") if gsm else "D"
-	var in_g: String = gsm.get_action_glyph(&"move_in") if gsm else "W"
-	var out_g: String = gsm.get_action_glyph(&"move_out") if gsm else "S"
-	var crouch_g: String = gsm.get_action_glyph(&"crouch") if gsm else "C"
-	var sprint_g: String = gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
+	var interact_g := gsm.get_action_glyph(&"interact") if gsm else "E"
+	var throw_g := gsm.get_action_glyph(&"throw_item") if gsm else "F"
+	var pause_g := gsm.get_pause_glyph() if gsm else "ESC"
+	var left_g := gsm.get_action_glyph(&"move_left") if gsm else "A"
+	var right_g := gsm.get_action_glyph(&"move_right") if gsm else "D"
+	var crouch_g := gsm.get_action_glyph(&"crouch") if gsm else "C"
+	var sprint_g := gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
 
 	if _single_key_label:
 		_single_key_label.text = interact_g
 	if _holding_throw_key_lbl:
-		_holding_throw_key_lbl.text = "HOLD " + throw_g
+		_holding_throw_key_lbl.text = throw_g
 	if _holding_place_key_lbl:
 		_holding_place_key_lbl.text = interact_g
-	if _depth_hint_key_lbl:
-		_depth_hint_key_lbl.text = "%s / %s" % [in_g, out_g]
-	if _depth_hint_caption_lbl and _was_4d_zone:
-		var area_name := _active_depth_label if not _active_depth_label.is_empty() else "this area"
-		_depth_hint_caption_lbl.text = "Use %s / %s to explore %s" % [in_g, out_g, area_name]
 	if _settings_corner_btn:
 		_settings_corner_btn.text = "[%s]  SETTINGS" % pause_g
 	if _controls_whisper_lbl:
-		_controls_whisper_lbl.text = "[%s/%s] Move   ·   [%s] Crouch   ·   [%s] Run   ·   [%s] Interact   ·   [HOLD %s] Hide   ·   [HOLD %s] Throw   ·   [%s] Settings" % [
-			left_g, right_g, crouch_g, sprint_g, interact_g, hide_g, throw_g, pause_g
+		_controls_whisper_lbl.text = "[%s/%s] Move   ·   [%s] Crouch   ·   [%s] Sprint   ·   [%s] Interact / Climb   ·   [%s] Throw   ·   [%s] Settings" % [
+			left_g, right_g, crouch_g, sprint_g, interact_g, throw_g, pause_g
 		]
 	if _death_footer_hint:
 		_death_footer_hint.text = "[R] Reload   ·   [%s] Settings" % pause_g

@@ -20,8 +20,10 @@ const MAIN_MENU_SCENE := "res://game/ui/main_menu_diorama.tscn"
 const DEMO_END_SCENE := "res://game/ui/demo_end_overlay.tscn"
 const PROGRESS_PATH := "user://chotu_progress.cfg"
 
-# Strict progression: only Stage 01 is unlocked on a fresh journey. Passing Stage N unlocks Stage N+1.
-var unlocked_stage_max: int = 1
+# Testing toggle: keep all 10 chapters unlocked for QA & playtesting (set false later to enforce strict progression).
+const UNLOCK_ALL_STAGES_FOR_TESTING := true
+
+var unlocked_stage_max: int = 10 if UNLOCK_ALL_STAGES_FOR_TESTING else 1
 var current_stage_id: int = 1
 var completed_stages: Dictionary = {}
 
@@ -37,17 +39,21 @@ func get_stage_info(stage_id: int) -> Dictionary:
 	return STAGES[0]
 
 func is_stage_unlocked(stage_id: int) -> bool:
+	if UNLOCK_ALL_STAGES_FOR_TESTING:
+		return stage_id >= 1 and stage_id <= STAGES.size()
 	return stage_id >= 1 and stage_id <= unlocked_stage_max
 
 func is_stage_completed(stage_id: int) -> bool:
 	return bool(completed_stages.get(stage_id, false))
 
 func get_unlocked_count() -> int:
+	if UNLOCK_ALL_STAGES_FOR_TESTING:
+		return STAGES.size()
 	return clampi(unlocked_stage_max, 1, STAGES.size())
 
 func get_continue_stage_id() -> int:
 	var candidate := CheckpointManager.active_stage_id if has_node("/root/CheckpointManager") else current_stage_id
-	return clampi(candidate, 1, unlocked_stage_max)
+	return clampi(candidate, 1, get_unlocked_count())
 
 func load_prologue() -> void:
 	get_tree().paused = false
@@ -94,12 +100,13 @@ func save_progress() -> void:
 	cfg.save(PROGRESS_PATH)
 
 func load_progress() -> void:
-	unlocked_stage_max = 1
+	unlocked_stage_max = 10 if UNLOCK_ALL_STAGES_FOR_TESTING else 1
 	completed_stages.clear()
 	var cfg := ConfigFile.new()
 	if cfg.load(PROGRESS_PATH) != OK:
 		return
-	unlocked_stage_max = clampi(int(cfg.get_value("progress", "unlocked_stage_max", 1)), 1, 10)
+	var saved_max := clampi(int(cfg.get_value("progress", "unlocked_stage_max", 1)), 1, 10)
+	unlocked_stage_max = 10 if UNLOCK_ALL_STAGES_FOR_TESTING else saved_max
 	var raw_done = cfg.get_value("progress", "completed_stages", [])
 	if raw_done is Array:
 		for item in raw_done:
@@ -107,7 +114,7 @@ func load_progress() -> void:
 			completed_stages[sid] = true
 
 func reset_progress() -> void:
-	unlocked_stage_max = 1
+	unlocked_stage_max = 10 if UNLOCK_ALL_STAGES_FOR_TESTING else 1
 	current_stage_id = 1
 	completed_stages.clear()
 	save_progress()

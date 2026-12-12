@@ -45,9 +45,9 @@ func _ready() -> void:
 	detector.collision_mask = 1 << 1
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(_half_width * 2.0 + 0.54, _half_height * 1.60, 1.16)
+	box.size = Vector3(_half_width * 2.0 + 0.72, _half_height * 1.75, 1.32)
 	col.shape = box
-	col.position = Vector3(0.0, -0.08, 0.0)
+	col.position = Vector3(0.0, -0.10, 0.0)
 	detector.add_child(col)
 	add_child(detector)
 	detector.body_entered.connect(_on_body_entered)
@@ -148,17 +148,19 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 			_scrape_particles.emitting = false
 		return 0.0
 
-	# Sweep against world/other solid props with +0.03m floor clearance so cobble seams never block movement
+	# Sweep against true vertical walls/other props only (+0.10m lift + normal check so Jolt floor contacts NEVER jam a push crate!)
 	var saved_mask := collision_mask
 	collision_mask = (1 << 0) | (1 << 3)
-	var sweep_xf := global_transform.translated(Vector3(0.0, 0.03, 0.0))
+	var sweep_xf := global_transform.translated(Vector3(0.0, 0.10, 0.0))
 	var allowed_dx := desired_dx
-	if test_move(sweep_xf, Vector3(desired_dx, 0.0, 0.0)):
+	var kcol := KinematicCollision3D.new()
+	if test_move(sweep_xf, Vector3(desired_dx, 0.0, 0.0), kcol) and absf(kcol.get_normal().y) < 0.55:
 		var lo := 0.0
 		var hi := 1.0
 		for _step in range(6):
 			var mid := (lo + hi) * 0.5
-			if test_move(sweep_xf, Vector3(desired_dx * mid, 0.0, 0.0)):
+			var mid_col := KinematicCollision3D.new()
+			if test_move(sweep_xf, Vector3(desired_dx * mid, 0.0, 0.0), mid_col) and absf(mid_col.get_normal().y) < 0.55:
 				hi = mid
 			else:
 				lo = mid

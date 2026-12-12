@@ -2,7 +2,7 @@
 
 Rules: **1 single isolated view per PNG**, solid pure `#00FF00` green background, zero shadows, zero multi-angle sheets.
 
-## `s06_roadster_bicycle_ladder_34.png` — Roadster Bicycle Ladder (Hero Climbable Prop) [PENDING PNG]
+## `s06_roadster_bicycle_ladder_34.png` — Roadster Bicycle Ladder (Hero Climbable Prop) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_roadster_bicycle_ladder_34.png`
 ```text
@@ -23,7 +23,7 @@ Single isolated stylized-realistic 3D game prop render (Little Nightmares / Insi
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: A modular Old Delhi overhead thick braided power cable span sagging in a natural catenary curve between two weathered iron wall-mount brackets with white-stained ceramic electrical insulators, designed as a climbable/traversable 2.5D cable. Details & Material: Thick twisted dark rubber-insulated utility cables bound together with worn electrical tape (#1B1E24), wet glossy sheen along the top edge, rusted cast-iron mounting arms (#3E3530), cracked off-white glazed porcelain spool insulators (#B9B5A8) with dark grime crevices. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_delhi_tangled_utility_pole_34.png` — Delhi Tangled Utility Pole (Signature Old Delhi Landmark) [PENDING PNG]
+## `s06_delhi_tangled_utility_pole_34.png` — Delhi Tangled Utility Pole (Signature Old Delhi Landmark) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_delhi_tangled_utility_pole_34.png`
 ```text

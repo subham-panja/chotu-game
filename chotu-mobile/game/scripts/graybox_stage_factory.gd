@@ -10,24 +10,24 @@ const GLB_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb
 static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.015, 0.025, 0.048)
+	env.background_color = Color(0.055, 0.088, 0.145)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.075, 0.115, 0.19)
-	env.ambient_light_energy = 0.30
+	env.ambient_light_color = Color(0.22, 0.30, 0.44)
+	env.ambient_light_energy = 1.25
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.96
-	env.tonemap_white = 4.2
+	env.tonemap_exposure = 1.35
+	env.tonemap_white = 4.5
 	env.ssao_enabled = true
-	env.ssao_radius = 0.90
-	env.ssao_intensity = 1.95
-	env.ssao_power = 1.65
+	env.ssao_radius = 0.85
+	env.ssao_intensity = 1.35
+	env.ssao_power = 1.4
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.032, 0.050, 0.088)
-	env.fog_density = 0.022
-	env.fog_aerial_perspective = 0.38
+	env.fog_light_color = Color(0.085, 0.125, 0.195)
+	env.fog_density = 0.011
+	env.fog_aerial_perspective = 0.28
 	env.glow_enabled = true
 	env.glow_intensity = 0.48
-	env.glow_bloom = 0.11
+	env.glow_bloom = 0.10
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -36,15 +36,11 @@ static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
-	moon.light_color = Color(0.32, 0.46, 0.72)
-	moon.light_energy = 0.64
+	moon.light_color = Color(0.58, 0.72, 0.92)
+	moon.light_energy = 1.42
 	moon.shadow_enabled = true
-	moon.shadow_bias = 0.04
-	moon.shadow_normal_bias = 1.4
-	moon.shadow_blur = 1.6
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	moon.directional_shadow_max_distance = 58.0
-	moon.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
+	moon.shadow_blur = 1.8
+	moon.rotation_degrees = Vector3(-40.0, -26.0, 0.0)
 	root.add_child(moon)
 
 	var storm := ThunderstormController.new()
@@ -65,8 +61,7 @@ static func add_warm_lantern(
 	energy: float = 2.2,
 	light_range: float = 9.0,
 	spark_mode: bool = false,
-	show_bulb: bool = true,
-	cast_shadow: bool = false
+	show_bulb: bool = true
 ) -> FlickeringLight:
 	var holder := Node3D.new()
 	holder.name = node_name
@@ -78,11 +73,7 @@ static func add_warm_lantern(
 	light.base_energy = energy
 	light.light_energy = energy
 	light.omni_range = light_range
-	light.omni_attenuation = 1.38
-	light.shadow_enabled = cast_shadow
-	if cast_shadow:
-		light.shadow_bias = 0.06
-		light.shadow_blur = 1.5
+	light.omni_attenuation = 1.35
 	light.spark_mode = spark_mode
 	light.flicker_amplitude = 0.35 if spark_mode else 0.18
 	holder.add_child(light)
@@ -299,6 +290,33 @@ static func add_tiled_cobble_floor(
 			fallback.material_override = smat
 			fallback.add_to_group("wet_surface_vfx")
 		body.add_child(fallback)
+
+	# Crisp weathered sandstone road-end curb caps so every drop-off / water gap is unmistakably readable!
+	var edge_mat := StandardMaterial3D.new()
+	edge_mat.albedo_color = Color(0.44, 0.47, 0.52)
+	edge_mat.roughness = 0.32
+	edge_mat.metallic = 0.08
+	edge_mat.rim_enabled = true
+	edge_mat.rim = 0.45
+	edge_mat.rim_tint = 0.65
+	for side_sign in [-1.0, 1.0]:
+		var end_cap := MeshInstance3D.new()
+		end_cap.name = "RoadEndCurb_%s" % ("L" if side_sign < 0.0 else "R")
+		var ebm := BoxMesh.new()
+		ebm.size = Vector3(0.32, 0.22, depth_z + 0.42)
+		end_cap.mesh = ebm
+		end_cap.position = Vector3(side_sign * (span * 0.5 - 0.14), 1.41, -0.10)
+		end_cap.material_override = edge_mat
+		body.add_child(end_cap)
+
+		var apron := MeshInstance3D.new()
+		apron.name = "GutterWallFace_%s" % ("L" if side_sign < 0.0 else "R")
+		var abm := BoxMesh.new()
+		abm.size = Vector3(0.22, 1.35, depth_z + 0.36)
+		apron.mesh = abm
+		apron.position = Vector3(side_sign * (span * 0.5 - 0.09), 0.66, -0.10)
+		apron.material_override = cmat
+		body.add_child(apron)
 
 	parent.add_child(body)
 	return body
@@ -669,7 +687,7 @@ static func add_glb_prop(
 	root_node.add_child(mount)
 
 	var model: Node3D = null
-	if GlbAssetLoader.exists_or_fallback(glb_path):
+	if ResourceLoader.exists(glb_path):
 		if opts.has("box_size"):
 			model = GlbAssetLoader.mount_box_fitted(mount, glb_path, opts["box_size"] as Vector3, yaw_deg, opts.get("model_offset", Vector3.ZERO) as Vector3, opts)
 		else:
@@ -751,7 +769,7 @@ static func add_glb_crawlspace(
 	visual.add_child(mount)
 
 	var mounted: Node3D = null
-	if GlbAssetLoader.exists_or_fallback(glb_path):
+	if ResourceLoader.exists(glb_path):
 		var repeat_x := int(opts.get("repeat_x", 1))
 		if repeat_x > 1:
 			var step_x := width_x / float(repeat_x)
@@ -894,11 +912,11 @@ static func add_glb_push_crate(
 	mount.set_meta("glb_slot", glb_path)
 	crate.add_child(mount)
 
-	var crate_h := 1.12
-	var crate_w := 1.12
-	var crate_d := 1.12
+	var crate_h := 0.96
+	var crate_w := 0.98
+	var crate_d := 0.98
 	var mounted: Node3D = null
-	if GlbAssetLoader.exists_or_fallback(glb_path):
+	if ResourceLoader.exists(glb_path):
 		mounted = GlbAssetLoader.mount_uniform_grounded(
 			mount,
 			glb_path,
@@ -971,56 +989,57 @@ static func add_inspectable_clue(
 	col.position = opts.get("trigger_offset", Vector3(0.0, 0.7, 0.0)) as Vector3
 	prop.add_child(col)
 
-	var accent := FlickeringLight.new()
-	accent.name = "AccentLight"
-	accent.position = opts.get("light_offset", Vector3(0.0, minf(target_height * 0.8 + 0.25, 1.4), 0.45)) as Vector3
-	accent.light_color = prop.highlight_color
-	accent.base_energy = prop.highlight_energy
-	accent.light_energy = prop.highlight_energy
-	accent.omni_range = 3.2
-	accent.flicker_amplitude = 0.16
-	accent.flicker_speed = 3.2
-	prop.add_child(accent)
+	if not bool(opts.get("no_light", false)) and prop.highlight_energy > 0.01:
+		var accent := FlickeringLight.new()
+		accent.name = "AccentLight"
+		accent.position = opts.get("light_offset", Vector3(0.0, minf(target_height * 0.8 + 0.25, 1.4), 0.45)) as Vector3
+		accent.light_color = prop.highlight_color
+		accent.base_energy = prop.highlight_energy
+		accent.light_energy = prop.highlight_energy
+		accent.omni_range = 3.2
+		accent.flicker_amplitude = 0.16
+		accent.flicker_speed = 3.2
+		prop.add_child(accent)
 
-	var motes := GPUParticles3D.new()
-	motes.name = "VFX_StoryMoteHint"
-	motes.position = Vector3(0.0, 0.28, 0.0)
-	motes.amount = 8
-	motes.lifetime = 1.8
-	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m_pm := ParticleProcessMaterial.new()
-	m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	m_pm.emission_sphere_radius = 0.36
-	m_pm.direction = Vector3(0.0, 1.0, 0.0)
-	m_pm.spread = 28.0
-	m_pm.initial_velocity_min = 0.18
-	m_pm.initial_velocity_max = 0.45
-	m_pm.gravity = Vector3(0.0, 0.06, 0.0)
-	m_pm.scale_min = 0.65
-	m_pm.scale_max = 1.15
-	m_pm.color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
-	motes.process_material = m_pm
-	var m_qm := QuadMesh.new()
-	m_qm.size = Vector2(0.036, 0.036)
-	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
-		var m_sh := ShaderMaterial.new()
-		m_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
-		m_sh.set_shader_parameter("tint_color", Vector3(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b))
-		m_sh.set_shader_parameter("opacity", 0.72)
-		m_sh.set_shader_parameter("softness", 2.4)
-		m_sh.set_shader_parameter("hot_core", 0.50)
-		m_qm.material = m_sh
-	else:
-		var m_mat := StandardMaterial3D.new()
-		m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m_mat.albedo_color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
-		m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m_qm.material = m_mat
-	motes.draw_pass_1 = m_qm
-	prop.add_child(motes)
+		var motes := GPUParticles3D.new()
+		motes.name = "VFX_StoryMoteHint"
+		motes.position = Vector3(0.0, 0.28, 0.0)
+		motes.amount = 8
+		motes.lifetime = 1.8
+		motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m_pm := ParticleProcessMaterial.new()
+		m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		m_pm.emission_sphere_radius = 0.36
+		m_pm.direction = Vector3(0.0, 1.0, 0.0)
+		m_pm.spread = 28.0
+		m_pm.initial_velocity_min = 0.18
+		m_pm.initial_velocity_max = 0.45
+		m_pm.gravity = Vector3(0.0, 0.06, 0.0)
+		m_pm.scale_min = 0.65
+		m_pm.scale_max = 1.15
+		m_pm.color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
+		motes.process_material = m_pm
+		var m_qm := QuadMesh.new()
+		m_qm.size = Vector2(0.036, 0.036)
+		if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+			var m_sh := ShaderMaterial.new()
+			m_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+			m_sh.set_shader_parameter("tint_color", Vector3(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b))
+			m_sh.set_shader_parameter("opacity", 0.72)
+			m_sh.set_shader_parameter("softness", 2.4)
+			m_sh.set_shader_parameter("hot_core", 0.50)
+			m_qm.material = m_sh
+		else:
+			var m_mat := StandardMaterial3D.new()
+			m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m_mat.albedo_color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
+			m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m_qm.material = m_mat
+		motes.draw_pass_1 = m_qm
+		prop.add_child(motes)
 
-	if not glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(glb_path):
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 		GlbAssetLoader.mount_uniform_grounded(
 			prop,
 			glb_path,
@@ -1228,49 +1247,63 @@ static func add_kill_pit(parent: Node3D, node_name: String, pos: Vector3, size: 
 	pit.add_child(col)
 
 	var water := MeshInstance3D.new()
+	water.name = "TorrentWaterSurface"
 	var bm := BoxMesh.new()
-	bm.size = Vector3(size.x, 0.18, size.z)
+	bm.size = Vector3(size.x + 0.55, 0.24, size.z + 1.1)
 	water.mesh = bm
+	# Position water clearly visible inside the gutter chasm so road ends & rushing floodwater read unmistakably!
+	water.position = Vector3(0.0, size.y * 0.34, 0.05)
 	if ResourceLoader.exists("res://game/assets/vfx/gutter_torrent_water.gdshader"):
 		var smat := ShaderMaterial.new()
 		smat.shader = load("res://game/assets/vfx/gutter_torrent_water.gdshader")
 		water.material_override = smat
 	pit.add_child(water)
 
+	# Dedicated shadowless cool moonlight reflection glow illuminating the rushing torrent & flanking stone road lips
+	var water_glow := OmniLight3D.new()
+	water_glow.name = "WaterSurfaceReflectionLight"
+	water_glow.position = Vector3(0.0, size.y * 0.5 + 0.42, 0.65)
+	water_glow.light_color = Color(0.58, 0.80, 0.98)
+	water_glow.light_energy = 1.95
+	water_glow.omni_range = clampf(size.x * 0.85, 5.2, 22.0)
+	water_glow.omni_attenuation = 1.15
+	water_glow.shadow_enabled = false
+	pit.add_child(water_glow)
+
 	# Continuous monsoon gutter foam spray rising from rushing storm water
 	var foam := GPUParticles3D.new()
 	foam.name = "VFX_GutterFoamTorrent"
-	foam.position = Vector3(0.0, 0.16, 0.0)
-	foam.amount = clampi(int(size.x * 6.0), 12, 48)
-	foam.lifetime = 0.65
+	foam.position = Vector3(0.0, size.y * 0.34 + 0.18, 0.05)
+	foam.amount = clampi(int(size.x * 10.0), 18, 64)
+	foam.lifetime = 0.72
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var f_pm := ParticleProcessMaterial.new()
 	f_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	f_pm.emission_box_extents = Vector3(size.x * 0.45, 0.06, size.z * 0.35)
-	f_pm.direction = Vector3(0.25, 1.0, 0.35)
-	f_pm.spread = 38.0
-	f_pm.initial_velocity_min = 0.6
-	f_pm.initial_velocity_max = 1.65
+	f_pm.emission_box_extents = Vector3(size.x * 0.46, 0.06, size.z * 0.38)
+	f_pm.direction = Vector3(0.20, 1.0, 0.30)
+	f_pm.spread = 42.0
+	f_pm.initial_velocity_min = 0.75
+	f_pm.initial_velocity_max = 1.85
 	f_pm.gravity = Vector3(0.0, -4.5, 0.0)
-	f_pm.scale_min = 0.65
-	f_pm.scale_max = 1.25
-	f_pm.color = Color(0.76, 0.86, 0.94, 0.56)
+	f_pm.scale_min = 0.72
+	f_pm.scale_max = 1.35
+	f_pm.color = Color(0.84, 0.92, 1.0, 0.78)
 	foam.process_material = f_pm
 	var f_qm := QuadMesh.new()
-	f_qm.size = Vector2(0.065, 0.065)
+	f_qm.size = Vector2(0.075, 0.075)
 	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
 		var f_sh := ShaderMaterial.new()
 		f_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
-		f_sh.set_shader_parameter("tint_color", Vector3(0.76, 0.86, 0.94))
-		f_sh.set_shader_parameter("opacity", 0.56)
-		f_sh.set_shader_parameter("softness", 2.8)
-		f_sh.set_shader_parameter("hot_core", 0.15)
+		f_sh.set_shader_parameter("tint_color", Vector3(0.84, 0.92, 1.0))
+		f_sh.set_shader_parameter("opacity", 0.76)
+		f_sh.set_shader_parameter("softness", 2.4)
+		f_sh.set_shader_parameter("hot_core", 0.32)
 		f_qm.material = f_sh
 	else:
 		var f_mat := StandardMaterial3D.new()
 		f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		f_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		f_mat.albedo_color = Color(0.80, 0.90, 0.98, 0.55)
+		f_mat.albedo_color = Color(0.84, 0.92, 1.0, 0.74)
 		f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		f_qm.material = f_mat
 	foam.draw_pass_1 = f_qm
@@ -1372,7 +1405,7 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	var wheel_holder := Node3D.new()
 	wheel_holder.name = "WheelVisual"
 	var mounted_valve: Node3D = null
-	if not valve_glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(valve_glb_path):
+	if not valve_glb_path.is_empty() and ResourceLoader.exists(valve_glb_path):
 		mounted_valve = GlbAssetLoader.mount_uniform_grounded(
 			wheel_holder, valve_glb_path, 0.82, 0.0, Vector3(0.0, -0.41, 0.0),
 			{"name": "ValveGlb", "roughness": 0.42, "metallic": 0.55, "enable_rim": true}
@@ -1503,7 +1536,7 @@ static func add_carryable_prop(
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.42, 0.34, 0.34) if prop_kind == "heavy_block" else Vector3(0.30, 0.28, 0.30)
+	box.size = Vector3(0.30, 0.28, 0.30)
 	col.shape = box
 	item.add_child(col)
 
@@ -1511,15 +1544,10 @@ static func add_carryable_prop(
 	visual_root.name = "IntactVisual"
 	item.add_child(visual_root)
 
-	var resolved_glb := glb_path
-	if resolved_glb.is_empty() and prop_kind == "diya":
-		resolved_glb = "res://assets/stage01/s01_extinguished_clay_diya_clue_34.glb"
-
 	var mounted: Node3D = null
-	if not resolved_glb.is_empty() and GlbAssetLoader.exists_or_fallback(resolved_glb):
-		var gh := 0.38 if prop_kind == "heavy_block" else 0.32
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 		mounted = GlbAssetLoader.mount_uniform_grounded(
-			visual_root, resolved_glb, gh, 0.0, Vector3(0.0, -gh * 0.46, 0.0),
+			visual_root, glb_path, 0.34, 0.0, Vector3(0.0, -0.14, 0.0),
 			{"name": "CarryGlb", "roughness": 0.68, "enable_rim": true}
 		)
 
@@ -1531,33 +1559,12 @@ static func add_carryable_prop(
 		mat.rim_enabled = true
 		mat.rim = 0.45
 		mat.rim_tint = 0.72
-		if prop_kind == "heavy_block":
-			# Large iron-banded stone/concrete breaker block clearly meant to smash electric meters!
-			var hbm := BoxMesh.new()
-			hbm.size = Vector3(0.44, 0.30, 0.32)
-			mesh.mesh = hbm
-			mat.albedo_color = Color(0.34, 0.36, 0.39)
-			mat.roughness = 0.86
-			mat.metallic = 0.24
-			item.drop_sfx_id = "sfx_heavy_block_thud"
-			item.drop_noise_intensity = 1.0
-			item.drop_noise_radius = 28.0
-			var strap := MeshInstance3D.new()
-			var sbm := BoxMesh.new()
-			sbm.size = Vector3(0.46, 0.06, 0.34)
-			strap.mesh = sbm
-			var smat := StandardMaterial3D.new()
-			smat.albedo_color = Color(0.58, 0.28, 0.14)
-			smat.metallic = 0.72
-			smat.roughness = 0.45
-			strap.material_override = smat
-			visual_root.add_child(strap)
-		elif prop_kind == "brick":
+		if prop_kind == "brick":
 			var bm := BoxMesh.new()
 			bm.size = Vector3(0.32, 0.15, 0.19)
 			mesh.mesh = bm
 			mat.albedo_color = Color(0.68, 0.30, 0.20)
-			item.drop_sfx_id = "sfx_brick_thud_oneshot"
+			item.drop_sfx_id = "sfx_s1_shutter_creak_oneshot"
 			item.drop_noise_intensity = 0.90
 			item.drop_noise_radius = 22.0
 		elif prop_kind == "lota":
@@ -1585,17 +1592,13 @@ static func add_carryable_prop(
 		mesh.material_override = mat
 		visual_root.add_child(mesh)
 
+	# Subtle warm glint so throwable decoys read naturally in monsoon shadow
 	var glint := OmniLight3D.new()
 	glint.name = "CarryGlint"
-	glint.position = Vector3(0.0, 0.24, 0.18)
-	if prop_kind == "heavy_block":
-		glint.light_color = Color(0.62, 0.84, 1.0)
-		glint.light_energy = 0.48
-		glint.omni_range = 2.0
-	else:
-		glint.light_color = Color(1.0, 0.76, 0.40) if prop_kind != "brick" else Color(0.95, 0.56, 0.36)
-		glint.light_energy = 0.32
-		glint.omni_range = 1.6
+	glint.position = Vector3(0.0, 0.20, 0.16)
+	glint.light_color = Color(1.0, 0.76, 0.40) if prop_kind != "brick" else Color(0.95, 0.56, 0.36)
+	glint.light_energy = 0.36
+	glint.omni_range = 1.6
 	visual_root.add_child(glint)
 
 	parent.add_child(item)
@@ -1771,7 +1774,7 @@ static func add_tiled_deck_glb(
 		sheen.material_override = smat
 	body.add_child(sheen)
 
-	if GlbAssetLoader.exists_or_fallback(glb_path):
+	if ResourceLoader.exists(glb_path):
 		var count := maxi(1, int(ceil(span / tile_width)))
 		var actual_w := span / float(count)
 		for i in range(count):
@@ -1962,133 +1965,3 @@ static func add_spice_dust_vfx(
 	dust.draw_pass_1 = qm
 	parent.add_child(dust)
 	return dust
-
-static func add_hiding_spot(
-	parent: Node3D,
-	node_name: String,
-	pos: Vector3,
-	spot_label: String = "Shadow Alcove",
-	glb_path: String = "res://assets/stage01/s01_fallen_teal_shutter_34.glb",
-	target_height: float = 1.55,
-	yaw_deg: float = 16.0,
-	opts: Dictionary = {}
-) -> HidingSpot:
-	## Places a press-and-hold HidingSpot alcove where Chotu ducks out of sight from rats, dogs, cats & Giants!
-	var spot := HidingSpot.new()
-	spot.name = node_name
-	spot.spot_label = spot_label
-	spot.position = pos
-	spot.hide_anchor_offset = opts.get("hide_anchor_offset", opts.get("hide_offset", Vector3(0.0, 0.0, -0.32))) as Vector3
-	spot.exit_offset = opts.get("exit_offset", Vector3(0.0, 0.0, 0.75)) as Vector3
-
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = opts.get("trigger_size", Vector3(2.4, 2.0, 2.8)) as Vector3
-	col.shape = box
-	col.position = opts.get("trigger_offset", Vector3(0.0, 0.9, 0.55)) as Vector3
-	spot.add_child(col)
-
-	var cover_root := Node3D.new()
-	cover_root.name = "CoverVisual"
-	spot.add_child(cover_root)
-	if not glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(glb_path):
-		GlbAssetLoader.mount_uniform_grounded(
-			cover_root, glb_path, target_height, yaw_deg,
-			opts.get("model_offset", Vector3(0.0, 0.0, -0.10)) as Vector3,
-			{
-				"name": "HideCoverGlb",
-				"roughness": float(opts.get("roughness", 0.70)),
-				"enable_rim": true,
-				"tint": opts.get("tint", Color(0.84, 0.88, 0.92)) as Color,
-			}
-		)
-	else:
-		add_decor_box(cover_root, "HideCoverBox", Vector3(0.0, target_height * 0.5, -0.12), Vector3(1.5, target_height, 0.45), Color(0.20, 0.28, 0.30))
-
-	parent.add_child(spot)
-	return spot
-
-static func add_breakable_wall(
-	parent: Node3D,
-	node_name: String,
-	pos: Vector3,
-	wall_size: Vector3 = Vector3(3.6, 3.8, 0.65),
-	glb_path: String = GLB_LAKHORI_WALL
-) -> BreakableWall:
-	var wall := BreakableWall.new()
-	wall.name = node_name
-	wall.position = pos
-	wall.wall_size = wall_size
-	wall.glb_model_path = glb_path
-	parent.add_child(wall)
-	return wall
-
-static func add_breakable_meter_box(
-	parent: Node3D,
-	node_name: String,
-	pos: Vector3,
-	target_lights: Array[Node] = [],
-	spark_vfx: Node = null
-) -> BreakableMeterBox:
-	var meter := BreakableMeterBox.new()
-	meter.name = node_name
-	meter.position = pos
-	parent.add_child(meter)
-	for l in target_lights:
-		if l != null:
-			meter.target_light_paths.append(meter.get_path_to(l))
-	if spark_vfx != null:
-		meter.spark_vfx_path = meter.get_path_to(spark_vfx)
-	return meter
-
-static func add_stepped_stairs(
-	parent: Node3D,
-	node_name: String,
-	start_x: float,
-	start_y: float,
-	step_count: int = 3,
-	step_width: float = 1.45,
-	step_rise: float = 0.40,
-	depth_z: float = 3.1,
-	glb_path: String = "res://assets/stage01/s01_mossy_stone_steps_34.glb"
-) -> Node3D:
-	## Builds real tall stepped sandstone risers (0.38..0.44m each) so tiny Chotu must jump/climb each big step!
-	var holder := Node3D.new()
-	holder.name = node_name
-	parent.add_child(holder)
-
-	var total_w := float(step_count) * step_width
-	var total_h := float(step_count) * step_rise
-	var step_mat := StandardMaterial3D.new()
-	step_mat.albedo_color = Color(0.24, 0.25, 0.24)
-	step_mat.roughness = 0.78
-
-	for i in range(step_count):
-		var h := float(i + 1) * step_rise
-		var cx := start_x + (float(i) + 0.5) * step_width
-		var step := StaticBody3D.new()
-		step.name = "StepRiser_%02d" % i
-		step.collision_layer = 1
-		step.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
-		step.position = Vector3(cx, start_y + h * 0.5, 0.0)
-		var col := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(step_width + 0.06, h, depth_z)
-		col.shape = box
-		step.add_child(col)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(step_width + 0.04, h, depth_z)
-		mi.mesh = bm
-		mi.material_override = step_mat
-		step.add_child(mi)
-		holder.add_child(step)
-
-	if not glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(glb_path):
-		GlbAssetLoader.mount_box_fitted(
-			holder, glb_path, Vector3(total_w + 0.15, total_h + 0.06, depth_z + 0.10), -90.0,
-			Vector3(start_x + total_w * 0.5, start_y, -0.05),
-			{"name": "StepsVisualGlb", "align_bottom": true, "roughness": 0.68, "enable_rim": true}
-		)
-	return holder
-

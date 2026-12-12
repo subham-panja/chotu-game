@@ -1,262 +1,243 @@
 extends Control
-## Live 3D Old Delhi Monsoon Main Menu Diorama — Little Nightmares scale & AAA atmospheric editorial UI.
+## AAA Minimal Main Menu — Still cinematic key art of Chotu gazing up at the monsoon sky,
+## listening to his father's warning, paired with refined serif typography and clean navigation.
 
-const CHOTU_GLB := "res://assets/characters/chotu_front.glb"
-const COBBLE_GLB := "res://assets/stage01/s01_wet_cobble_gutter_slab_34.glb"
-const WALL_GLB := "res://assets/stage01/s01_lakhori_brick_wall_34.glb"
-const RICKSHAW_GLB := "res://assets/stage02/s02_delhi_auto_rickshaw_34.glb"
-const SACKS_GLB := "res://assets/stage01/s01_jute_sacks_34.glb"
-const CROW_GLB := "res://assets/enemies/crow_sentry_front.glb"
+const HOME_STILL_PATH := "res://game/assets/ui/home_chotu_still.png"
 
-var _diorama_cam: Camera3D
-var _cam_time: float = 0.0
-var _cam_base_pos: Vector3 = Vector3(-0.32, 1.24, 4.35)
-var _cam_look_target: Vector3 = Vector3(0.76, 0.88, -0.35)
 var _settings_overlay: Control = null
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_build_3d_diorama()
+	_build_still_backdrop()
 	_build_menu_overlay()
 
-func _build_3d_diorama() -> void:
-	var svc := SubViewportContainer.new()
-	svc.name = "DioramaContainer"
-	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	svc.stretch = true
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(svc)
+func _make_display_font(weight: int = 600, italic: bool = false) -> SystemFont:
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray([
+		"Cinzel",
+		"Cormorant Garamond",
+		"Playfair Display",
+		"Palatino Linotype",
+		"Georgia",
+		"Times New Roman",
+		"serif",
+	])
+	f.font_weight = weight
+	f.font_italic = italic
+	f.antialiasing = TextServer.FONT_ANTIALIASING_LCD
+	return f
 
-	var sv := SubViewport.new()
-	sv.name = "DioramaViewport"
-	sv.handle_input_locally = false
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	svc.add_child(sv)
+func _make_ui_font(weight: int = 400) -> SystemFont:
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray([
+		"Segoe UI",
+		"Inter",
+		"Helvetica Neue",
+		"Arial",
+		"sans-serif",
+	])
+	f.font_weight = weight
+	f.antialiasing = TextServer.FONT_ANTIALIASING_LCD
+	return f
 
-	var root := Node3D.new()
-	root.name = "MenuDioramaRoot"
-	sv.add_child(root)
+func _load_still_texture() -> Texture2D:
+	if ResourceLoader.exists(HOME_STILL_PATH):
+		var res := load(HOME_STILL_PATH)
+		if res is Texture2D:
+			return res as Texture2D
+	var abs_path := ProjectSettings.globalize_path(HOME_STILL_PATH)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.new()
+		if img.load(abs_path) == OK:
+			return ImageTexture.create_from_image(img)
+	return null
 
-	GrayboxStageFactory.setup_monsoon_environment(root)
-	GrayboxStageFactory.add_tiled_cobble_floor(root, "MenuCobbles", -6.0, 9.0, 0.0, 4.2, COBBLE_GLB)
-	GrayboxStageFactory.add_tiled_lakhori_walls(root, -7.0, 10.0, 0.0, -2.75, WALL_GLB, Color(0.84, 0.74, 0.68))
-	GrayboxStageFactory.add_alley_atmosphere_dressing(root, -6.0, 9.0, 0.0)
+func _build_still_backdrop() -> void:
+	var base_fill := ColorRect.new()
+	base_fill.name = "DarkBaseFill"
+	base_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_fill.color = Color(0.014, 0.020, 0.032, 1.0)
+	base_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(base_fill)
 
-	# Warm Old Delhi wrought-iron wall lantern + distant golden Haveli beacon
-	GrayboxStageFactory.add_warm_lantern(root, "MenuLantern", Vector3(1.15, 3.05, -2.18), Color(1.0, 0.68, 0.28), 3.1, 10.5)
-	GrayboxStageFactory.add_haveli_beacon_landmark(root, Vector3(4.4, 4.1, -6.6), 4.0, -12.0)
-
-	# Monumental Little Nightmares-scaled Auto-Rickshaw (2.65m) & wall-flush Jute Sacks (1.48m)
-	GrayboxStageFactory.add_glb_prop(
-		root, "MenuRickshaw", Vector3(3.45, 0.0, -0.78), RICKSHAW_GLB, 2.65, 72.0,
-		{"roughness": 0.44, "metallic": 0.25, "enable_rim": true}
-	)
-	GrayboxStageFactory.add_glb_prop(
-		root, "MenuSacks", Vector3(-0.35, 0.0, -2.18), SACKS_GLB, 1.48, 22.0,
-		{"roughness": 0.85}
-	)
-	GrayboxStageFactory.add_puddle(root, "MenuPuddle", 1.35, 0.0, 3.2)
-	GrayboxStageFactory.add_ground_mist_band(root, "MenuGroundMist", Vector3(1.5, 0.22, -0.4), Vector2(14.0, 4.6), 0.14)
-	GrayboxStageFactory.add_awning_rain_runoff(root, "MenuRickshawRunoff", Vector3(3.3, 2.55, -0.15), 2.35)
-
-	# Oversized ominous crow sentry watching from the rickshaw canopy
-	if ResourceLoader.exists(CROW_GLB):
-		var crow_holder := Node3D.new()
-		crow_holder.name = "MenuCrow"
-		crow_holder.position = Vector3(3.32, 2.62, -0.68)
-		root.add_child(crow_holder)
-		var crow_model := GlbAssetLoader.mount_uniform_grounded(
-			crow_holder, CROW_GLB, 0.86, -42.0, Vector3.ZERO,
-			{"name": "CrowMenuGlb", "roughness": 0.44, "enable_rim": true}
-		)
-		if crow_model:
-			var cap := _find_anim_player(crow_model)
-			if cap and cap.has_animation("idle"):
-				var canim := cap.get_animation("idle")
-				if canim:
-					canim.loop_mode = Animation.LOOP_LINEAR
-				cap.play("idle")
-
-	# Grounded alley cat prowling along the wet rear cobble curb & roosting pigeons by the jute sacks
-	var menu_cat := AlleyCat.new()
-	menu_cat.name = "MenuAlleyCat"
-	menu_cat.position = Vector3(1.7, 0.0, -1.85)
-	menu_cat.patrol_span_x = 1.7
-	menu_cat.patrol_speed = 1.25
-	menu_cat.ambient_prowl_only = true
-	root.add_child(menu_cat)
-
-	var menu_pigeons := PigeonFlock.new()
-	menu_pigeons.name = "MenuPigeons"
-	menu_pigeons.position = Vector3(0.45, 0.0, -1.48)
-	menu_pigeons.pigeon_count = 3
-	menu_pigeons.roost_y = 0.0
-	menu_pigeons.roost_span_x = 1.15
-	menu_pigeons.ambient_only = true
-	root.add_child(menu_pigeons)
-
-	# Tiny 0.66m Chotu idling in the monsoon rain — dwarfed by the towering Old Delhi lane!
-	var chotu_holder := Node3D.new()
-	chotu_holder.name = "MenuChotu"
-	chotu_holder.position = Vector3(1.22, 0.0, 0.28)
-	root.add_child(chotu_holder)
-	var chotu_model := GlbAssetLoader.mount_uniform_grounded(
-		chotu_holder, CHOTU_GLB, 0.66, -28.0, Vector3.ZERO,
-		{"name": "ChotuMenuGlb", "roughness": 0.56, "enable_rim": true}
-	)
-	if chotu_model:
-		var ap := _find_anim_player(chotu_model)
-		if ap and ap.has_animation("idle"):
-			var anim := ap.get_animation("idle")
-			if anim:
-				anim.loop_mode = Animation.LOOP_LINEAR
-			ap.play("idle")
-
-	_diorama_cam = Camera3D.new()
-	_diorama_cam.name = "DioramaCamera"
-	_diorama_cam.position = _cam_base_pos
-	_diorama_cam.fov = 34.0
-	_diorama_cam.current = true
-	root.add_child(_diorama_cam)
-	_diorama_cam.look_at(_cam_look_target, Vector3.UP)
+	var still_tex := _load_still_texture()
+	if still_tex != null:
+		var photo := TextureRect.new()
+		photo.name = "HomeChotuStillPhoto"
+		photo.texture = still_tex
+		photo.set_anchors_preset(Control.PRESET_FULL_RECT)
+		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(photo)
 
 func _build_menu_overlay() -> void:
-	# Smooth horizontal monsoon gradient scrim melting seamlessly into the 3D alley
-	var grad := Gradient.new()
-	grad.colors = PackedColorArray([
-		Color(0.015, 0.024, 0.042, 0.90),
-		Color(0.015, 0.024, 0.042, 0.66),
-		Color(0.015, 0.024, 0.042, 0.0)
+	# Subtle left-side scrim so the title and minimal navigation remain crisp over the still artwork
+	var left_grad := Gradient.new()
+	left_grad.colors = PackedColorArray([
+		Color(0.010, 0.015, 0.026, 0.86),
+		Color(0.010, 0.015, 0.026, 0.48),
+		Color(0.010, 0.015, 0.026, 0.0)
 	])
-	grad.offsets = PackedFloat32Array([0.0, 0.34, 0.64])
-	var gtex := GradientTexture2D.new()
-	gtex.gradient = grad
-	gtex.fill_from = Vector2(0.0, 0.5)
-	gtex.fill_to = Vector2(1.0, 0.5)
+	left_grad.offsets = PackedFloat32Array([0.0, 0.30, 0.56])
+	var left_gtex := GradientTexture2D.new()
+	left_gtex.gradient = left_grad
+	left_gtex.fill_from = Vector2(0.0, 0.5)
+	left_gtex.fill_to = Vector2(1.0, 0.5)
 
-	var scrim := TextureRect.new()
-	scrim.name = "LeftGradientScrim"
-	scrim.texture = gtex
-	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(scrim)
+	var left_scrim := TextureRect.new()
+	left_scrim.name = "LeftGradientScrim"
+	left_scrim.texture = left_gtex
+	left_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	left_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	left_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	left_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(left_scrim)
+
+	# Gentle bottom vignette feather to cradle the Father's narration quote
+	var bot_grad := Gradient.new()
+	bot_grad.colors = PackedColorArray([
+		Color(0.008, 0.012, 0.020, 0.0),
+		Color(0.008, 0.012, 0.020, 0.72)
+	])
+	bot_grad.offsets = PackedFloat32Array([0.0, 1.0])
+	var bot_gtex := GradientTexture2D.new()
+	bot_gtex.gradient = bot_grad
+	bot_gtex.fill_from = Vector2(0.5, 0.68)
+	bot_gtex.fill_to = Vector2(0.5, 1.0)
+
+	var bot_scrim := TextureRect.new()
+	bot_scrim.name = "BottomGradientScrim"
+	bot_scrim.texture = bot_gtex
+	bot_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bot_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bot_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	bot_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bot_scrim)
+
+	var title_font := _make_display_font(600, false)
+	var quote_font := _make_display_font(400, true)
+	var menu_font := _make_ui_font(500)
 
 	var left_col := VBoxContainer.new()
-	left_col.anchor_left = 0.062
-	left_col.anchor_top = 0.14
-	left_col.anchor_right = 0.40
-	left_col.anchor_bottom = 0.88
-	left_col.add_theme_constant_override("separation", 8)
+	left_col.name = "MainMenuColumn"
+	left_col.anchor_left = 0.068
+	left_col.anchor_top = 0.16
+	left_col.anchor_right = 0.38
+	left_col.anchor_bottom = 0.76
+	left_col.add_theme_constant_override("separation", 10)
 	add_child(left_col)
 
-	var eyebrow := Label.new()
-	eyebrow.text = "OLD DELHI MONSOON  ·  ACT I"
-	eyebrow.add_theme_color_override("font_color", Color(0.95, 0.72, 0.34, 0.90))
-	eyebrow.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
-	eyebrow.add_theme_constant_override("shadow_offset_y", 1)
-	eyebrow.add_theme_font_size_override("font_size", 13)
-	left_col.add_child(eyebrow)
-
 	var title := Label.new()
+	title.name = "GameTitleLabel"
 	title.text = "CHOTU"
-	title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.87))
-	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
-	title.add_theme_constant_override("shadow_offset_y", 3)
-	title.add_theme_font_size_override("font_size", 74)
+	title.add_theme_font_override("font", title_font)
+	title.add_theme_color_override("font_color", Color(0.97, 0.93, 0.85, 0.98))
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.92))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 4)
+	title.add_theme_constant_override("outline_size", 1)
+	title.add_theme_color_override("font_outline_color", Color(0.96, 0.76, 0.38, 0.24))
+	title.add_theme_font_size_override("font_size", 82)
 	left_col.add_child(title)
 
 	var rule := ColorRect.new()
-	rule.custom_minimum_size = Vector2(180, 1)
+	rule.custom_minimum_size = Vector2(168, 1)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rule.color = Color(0.95, 0.72, 0.32, 0.65)
+	rule.color = Color(0.95, 0.73, 0.34, 0.62)
 	left_col.add_child(rule)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 26)
+	spacer.custom_minimum_size = Vector2(0, 32)
 	left_col.add_child(spacer)
 
 	var continue_sid := StageProgressManager.get_continue_stage_id()
-	var unlocked_count := StageProgressManager.get_unlocked_count()
-	var play_label := "Play  —  Stage 01: The Flooded Back-Alley" if (unlocked_count == 1 and not StageProgressManager.is_stage_completed(1)) else ("Continue  —  Stage %02d" % continue_sid)
-
-	var first_btn := _add_btn(left_col, play_label, func() -> void:
+	var first_btn := _add_btn(left_col, "Continue", menu_font, func() -> void:
 		StageProgressManager.load_stage(continue_sid)
 	)
-	_add_btn(left_col, "Chapters  (%d / 10 Unlocked)" % unlocked_count, func() -> void:
+	_add_btn(left_col, "Chapters", menu_font, func() -> void:
 		get_tree().change_scene_to_file("res://game/ui/stage_select.tscn")
 	)
-	_add_btn(left_col, "Settings  (Graphics & Controller)", func() -> void:
+	_add_btn(left_col, "Settings", menu_font, func() -> void:
 		_open_settings_overlay()
 	)
-	_add_btn(left_col, "Quit", func() -> void:
+	_add_btn(left_col, "Quit", menu_font, func() -> void:
 		get_tree().quit()
 	)
 
-	var footer := Label.new()
-	footer.text = "HEADPHONES RECOMMENDED  ·  KEYBOARD OR CONTROLLER"
-	footer.anchor_left = 0.062
-	footer.anchor_top = 0.915
-	footer.anchor_right = 0.48
-	footer.anchor_bottom = 0.96
-	footer.add_theme_color_override("font_color", Color(0.72, 0.75, 0.80, 0.52))
-	footer.add_theme_font_size_override("font_size", 11)
-	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(footer)
+	# Father's haunting words echoing in the monsoon rain as Chotu gazes up at the sky
+	var narration_box := VBoxContainer.new()
+	narration_box.name = "FatherNarrationPanel"
+	narration_box.anchor_left = 0.068
+	narration_box.anchor_top = 0.77
+	narration_box.anchor_right = 0.56
+	narration_box.anchor_bottom = 0.945
+	narration_box.alignment = BoxContainer.ALIGNMENT_END
+	narration_box.add_theme_constant_override("separation", 6)
+	narration_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(narration_box)
+
+	var quote_lbl := Label.new()
+	quote_lbl.name = "FatherNarrationQuote"
+	quote_lbl.text = "\"Never hurt the small, Chotu... never crush what cannot fight back.\nFor one day, God will make you small too — and let the world walk over you.\""
+	quote_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quote_lbl.add_theme_font_override("font", quote_font)
+	quote_lbl.add_theme_color_override("font_color", Color(0.92, 0.88, 0.80, 0.86))
+	quote_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.92))
+	quote_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	quote_lbl.add_theme_font_size_override("font_size", 17)
+	quote_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	narration_box.add_child(quote_lbl)
+
+	var attrib_lbl := Label.new()
+	attrib_lbl.name = "FatherNarrationAttrib"
+	attrib_lbl.text = "— Father"
+	attrib_lbl.add_theme_font_override("font", title_font)
+	attrib_lbl.add_theme_color_override("font_color", Color(0.95, 0.74, 0.36, 0.78))
+	attrib_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	attrib_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	attrib_lbl.add_theme_font_size_override("font_size", 13)
+	attrib_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	narration_box.add_child(attrib_lbl)
 
 	if first_btn:
 		first_btn.grab_focus()
 
-func _process(delta: float) -> void:
-	if _diorama_cam:
-		_cam_time += delta
-		var drift := Vector3(sin(_cam_time * 0.32) * 0.14, sin(_cam_time * 0.48) * 0.04, 0.0)
-		_diorama_cam.position = _cam_base_pos + drift
-		_diorama_cam.look_at(_cam_look_target, Vector3.UP)
-
-func _find_anim_player(node: Node) -> AnimationPlayer:
-	if node is AnimationPlayer:
-		return node as AnimationPlayer
-	for c in node.get_children():
-		var found := _find_anim_player(c)
-		if found:
-			return found
-	return null
-
-func _add_btn(parent: Control, label_text: String, cb: Callable) -> Button:
+func _add_btn(parent: Control, label_text: String, font_res: Font, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = label_text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(360, 44)
+	b.custom_minimum_size = Vector2(260, 44)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var sb_norm := StyleBoxFlat.new()
 	sb_norm.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	sb_norm.border_color = Color(0.95, 0.72, 0.30, 0.0)
 	sb_norm.border_width_left = 2
-	sb_norm.content_margin_left = 14
-	sb_norm.content_margin_right = 12
+	sb_norm.content_margin_left = 12
+	sb_norm.content_margin_right = 16
 	sb_norm.content_margin_top = 8
 	sb_norm.content_margin_bottom = 8
 	b.add_theme_stylebox_override("normal", sb_norm)
 
 	var sb_hover := sb_norm.duplicate() as StyleBoxFlat
-	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.12)
+	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.13)
 	sb_hover.border_color = Color(0.98, 0.76, 0.34, 0.98)
-	sb_hover.content_margin_left = 20
+	sb_hover.content_margin_left = 18
 	b.add_theme_stylebox_override("hover", sb_hover)
 	b.add_theme_stylebox_override("focus", sb_hover)
 
 	var sb_pressed := sb_hover.duplicate() as StyleBoxFlat
-	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.22)
+	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.24)
 	b.add_theme_stylebox_override("pressed", sb_pressed)
 
-	b.add_theme_color_override("font_color", Color(0.84, 0.80, 0.73, 0.90))
+	b.add_theme_font_override("font", font_res)
+	b.add_theme_color_override("font_color", Color(0.86, 0.82, 0.75, 0.88))
 	b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88, 1.0))
 	b.add_theme_color_override("font_focus_color", Color(1.0, 0.96, 0.88, 1.0))
 	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.84, 0.48, 1.0))
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 19)
 	b.mouse_entered.connect(func() -> void: GullyAudioManager.play_ui("sfx_ui_menu_hover_oneshot"))
 	b.pressed.connect(func() -> void:
 		GullyAudioManager.play_ui("sfx_ui_menu_select_oneshot")

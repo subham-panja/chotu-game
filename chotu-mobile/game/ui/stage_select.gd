@@ -37,34 +37,27 @@ func _ready() -> void:
 	vbox.add_theme_constant_override("separation", 12)
 	margin.add_child(vbox)
 
-	var eyebrow := Label.new()
-	eyebrow.text = "ACT I  ·  OLD DELHI MONSOON  ·  %d OF 10 UNLOCKED" % StageProgressManager.get_unlocked_count()
-	eyebrow.add_theme_color_override("font_color", Color(0.95, 0.72, 0.34, 0.88))
-	eyebrow.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(eyebrow)
+	var display_font := SystemFont.new()
+	display_font.font_names = PackedStringArray(["Cinzel", "Cormorant Garamond", "Playfair Display", "Georgia", "Times New Roman", "serif"])
+	display_font.font_weight = 600
 
 	var header := Label.new()
 	header.text = "CHAPTERS"
+	header.add_theme_font_override("font", display_font)
 	header.add_theme_color_override("font_color", Color(0.97, 0.93, 0.85, 0.98))
-	header.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	header.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
 	header.add_theme_constant_override("shadow_offset_y", 2)
-	header.add_theme_font_size_override("font_size", 34)
+	header.add_theme_font_size_override("font_size", 40)
 	vbox.add_child(header)
 
 	var rule := ColorRect.new()
-	rule.custom_minimum_size = Vector2(220, 1)
+	rule.custom_minimum_size = Vector2(200, 1)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rule.color = Color(0.95, 0.72, 0.32, 0.58)
 	vbox.add_child(rule)
 
-	var sub := Label.new()
-	sub.text = "Pass each chapter to unlock the next alleyway deeper into Old Delhi."
-	sub.add_theme_color_override("font_color", Color(0.72, 0.76, 0.84, 0.78))
-	sub.add_theme_font_size_override("font_size", 13)
-	vbox.add_child(sub)
-
 	var top_gap := Control.new()
-	top_gap.custom_minimum_size = Vector2(0, 6)
+	top_gap.custom_minimum_size = Vector2(0, 10)
 	vbox.add_child(top_gap)
 
 	var grid := GridContainer.new()
@@ -74,7 +67,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	vbox.add_child(grid)
 
-	var frontier_sid := StageProgressManager.unlocked_stage_max
+	var frontier_sid := StageProgressManager.current_stage_id
 	for s in StageProgressManager.STAGES:
 		var sid: int = int(s["id"])
 		var stage_name := String(s["name"])
@@ -88,7 +81,7 @@ func _ready() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 		if unlocked:
-			var status_tag := "COMPLETED" if completed else ("CURRENT CHAPTER" if is_frontier else "UNLOCKED")
+			var status_tag := "COMPLETED" if completed else ("ACTIVE" if is_frontier else "PLAY")
 			b.text = "%02d   —   %s\n%s" % [sid, stage_name, status_tag]
 			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
