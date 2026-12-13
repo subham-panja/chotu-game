@@ -15,4 +15,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if _triggered or not body.is_in_group("player"):
 		return
 	_triggered = true
+	if body is CharacterBody3D:
+		(body as CharacterBody3D).velocity = Vector3.ZERO
+	body.set_physics_process(false)
 	GullyEventBus.stage_completed.emit(completed_stage_id)

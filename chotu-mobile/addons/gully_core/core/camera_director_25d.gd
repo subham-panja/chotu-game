@@ -4,11 +4,11 @@ extends Node3D
 ## micro-trauma shake, tension FOV tighten, and cinematic slow-mo death push-in.
 
 @export var target_path: NodePath
-@export var base_offset: Vector3 = Vector3(0.95, 1.52, 8.6)
-@export var base_fov: float = 36.0
-@export var pitch_degrees: float = -7.5
-@export var lead_ahead_x: float = 1.45
-@export var follow_speed: float = 3.8
+@export var base_offset: Vector3 = Vector3(0.65, 1.15, 5.75)
+@export var base_fov: float = 34.0
+@export var pitch_degrees: float = -8.5
+@export var lead_ahead_x: float = 0.85
+@export var follow_speed: float = 3.2
 @export var min_floor_y: float = -0.35
 
 var _target: Node3D
@@ -52,12 +52,12 @@ func _ready() -> void:
 func _setup_dof() -> void:
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = bool(PlatformBridge.settings.get("dof_enabled", true))
-	attrs.dof_blur_far_distance = 11.5
-	attrs.dof_blur_far_transition = 8.0
-	attrs.dof_blur_amount = 0.12
+	attrs.dof_blur_far_distance = 10.2
+	attrs.dof_blur_far_transition = 7.5
+	attrs.dof_blur_amount = 0.11
 	attrs.dof_blur_near_enabled = true
-	attrs.dof_blur_near_distance = 3.2
-	attrs.dof_blur_near_transition = 1.5
+	attrs.dof_blur_near_distance = 2.6
+	attrs.dof_blur_near_transition = 1.4
 	_camera.attributes = attrs
 
 func _physics_process(delta: float) -> void:
@@ -91,8 +91,8 @@ func _physics_process(delta: float) -> void:
 
 	var goal_pos := Vector3(
 		_target.global_position.x + lerpf(desired_offset.x, 0.0, _death_blend) + _current_lead,
-		maxf(min_floor_y + desired_offset.y, _target.global_position.y + lerpf(desired_offset.y, 1.18, _death_blend)),
-		lerpf(desired_offset.z, maxf(desired_offset.z - 2.25, 4.9), _death_blend)
+		maxf(min_floor_y + desired_offset.y, _target.global_position.y + lerpf(desired_offset.y, 0.96, _death_blend)),
+		lerpf(desired_offset.z, maxf(desired_offset.z - 1.65, 3.85), _death_blend)
 	)
 	global_position = global_position.lerp(goal_pos, clampf(follow_speed * real_dt, 0.0, 1.0))
 
@@ -148,7 +148,7 @@ func _on_player_respawned(spawn_pos: Vector3) -> void:
 	_camera.fov = base_fov
 	_camera.rotation_degrees = Vector3(pitch_degrees, 0.0, 0.0)
 	global_position = Vector3(
-		spawn_pos.x + base_offset.x + 1.0,
+		spawn_pos.x + base_offset.x + lead_ahead_x * 0.75,
 		maxf(min_floor_y + base_offset.y, spawn_pos.y + base_offset.y),
 		base_offset.z
 	)

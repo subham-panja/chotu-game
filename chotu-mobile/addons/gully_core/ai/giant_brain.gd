@@ -5,7 +5,7 @@ extends Node3D
 ## smashes through linked BreakableWalls, broadcasts horrific crimson-storm dread via GullyEventBus.giant_presence_changed,
 ## and respects HidingSpots & crawlspaces so stealth concealment genuinely saves Chotu.
 
-enum GiantState { LURK_ALLEY, EMERGE_APPROACH, WALL_SMASH, HUNT_SWEEP, RETREAT_ALLEY }
+enum GiantState { LURK_ALLEY, EMERGE_APPROACH, WALL_SMASH, HUNT_SWEEP, GRAB_AND_EAT, RETREAT_ALLEY }
 
 @export var sweep_span_x: float = 11.0
 @export var sweep_speed: float = 0.52
@@ -42,6 +42,10 @@ var _beam_cone_mat: ShaderMaterial
 var _beam_ground_light: OmniLight3D
 var _stomp_vfx: GPUParticles3D
 var _visual_root: Node3D
+var _grab_hand: Node3D = null
+var _grab_target_player: ChotuController25D = null
+var _grab_start_pos: Vector3 = Vector3.ZERO
+var _grab_bite_played: bool = false
 var _anim_player: AnimationPlayer
 var _anim_lookup: Dictionary = {}
 var _current_clip: String = ""
@@ -146,6 +150,57 @@ func _setup_giant_vfx() -> void:
 			eye.position = Vector3(sx, giant_height * 0.84, 0.85)
 			eye.material_override = eye_mat
 			_visual_root.add_child(eye)
+
+		# Sculpted colossal grabbing hand + dark sleeve for visceral Grab-and-Devour sequence
+		_grab_hand = Node3D.new()
+		_grab_hand.name = "GiantGrabHand"
+		_grab_hand.visible = false
+		var skin_mat := StandardMaterial3D.new()
+		skin_mat.albedo_color = Color(0.24, 0.20, 0.19)
+		skin_mat.roughness = 0.72
+		skin_mat.rim_enabled = true
+		skin_mat.rim = 0.35
+		var sleeve_mat := StandardMaterial3D.new()
+		sleeve_mat.albedo_color = Color(0.08, 0.09, 0.12)
+		sleeve_mat.roughness = 0.88
+		var palm := MeshInstance3D.new()
+		var pbm := BoxMesh.new()
+		pbm.size = Vector3(0.58, 0.24, 0.64)
+		palm.mesh = pbm
+		palm.position = Vector3(0.0, 0.28, -0.10)
+		palm.material_override = skin_mat
+		_grab_hand.add_child(palm)
+		var arm := MeshInstance3D.new()
+		var abm := CylinderMesh.new()
+		abm.top_radius = 0.34
+		abm.bottom_radius = 0.24
+		abm.height = 3.2
+		arm.mesh = abm
+		arm.position = Vector3(0.0, 1.45, -1.25)
+		arm.rotation_degrees = Vector3(-42.0, 0.0, 0.0)
+		arm.material_override = sleeve_mat
+		_grab_hand.add_child(arm)
+		for f_idx in range(4):
+			var finger := MeshInstance3D.new()
+			var fbm := CapsuleMesh.new()
+			fbm.radius = 0.068
+			fbm.height = 0.44
+			finger.mesh = fbm
+			var fx := lerpf(-0.22, 0.22, float(f_idx) / 3.0)
+			finger.position = Vector3(fx, 0.06, 0.22)
+			finger.rotation_degrees = Vector3(26.0, 0.0, fx * -18.0)
+			finger.material_override = skin_mat
+			_grab_hand.add_child(finger)
+		var thumb := MeshInstance3D.new()
+		var tbm := CapsuleMesh.new()
+		tbm.radius = 0.075
+		tbm.height = 0.38
+		thumb.mesh = tbm
+		thumb.position = Vector3(-0.30, 0.08, -0.06)
+		thumb.rotation_degrees = Vector3(12.0, 0.0, -38.0)
+		thumb.material_override = skin_mat
+		_grab_hand.add_child(thumb)
+		add_child(_grab_hand)
 
 	if _beam_node:
 		if ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
@@ -316,7 +371,57 @@ func _physics_process(delta: float) -> void:
 				var hunt_pos := Vector3(desired_x, _anchor_pos.y, _anchor_pos.z)
 				global_position = global_position.move_toward(hunt_pos, move_spd * delta)
 
+		GiantState.GRAB_AND_EAT:
+			_state_timer += delta
+			if _beam_node:
+				_beam_node.visible = false
+			if _grab_target_player == null or not is_instance_valid(_grab_target_player):
+				state = GiantState.RETREAT_ALLEY
+				if _grab_hand:
+					_grab_hand.visible = false
+			else:
+				var mouth_world := global_position + Vector3(0.0, giant_height * 0.72, 1.05)
+				if _visual_root:
+					_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+					# Giant hunches forward hungrily as it pulls Chotu to its jaws
+					var lean_t := clampf(_state_timer / 1.35, 0.0, 1.0)
+					_visual_root.rotation.x = lerpf(0.0, 0.26, sin(lean_t * PI * 0.85))
+				if _grab_hand:
+					_grab_hand.visible = true
+				if _state_timer < 0.42:
+					# Phase 1: Hand swoops down to snatch Chotu off the wet cobblestones
+					var swoop_t := clampf(_state_timer / 0.42, 0.0, 1.0)
+					var hand_start := _grab_start_pos + Vector3(0.0, 3.6, -1.8)
+					var hand_pos := hand_start.lerp(_grab_start_pos + Vector3(0.0, 0.24, 0.0), swoop_t * swoop_t)
+					if _grab_hand:
+						_grab_hand.global_position = hand_pos
+					_grab_target_player.global_position = _grab_start_pos
+				elif _state_timer < 1.38:
+					# Phase 2: Hand hoists flailing Chotu high into the air toward the Giant's glowing-eyed jaws!
+					var lift_t := clampf((_state_timer - 0.42) / 0.96, 0.0, 1.0)
+					var eased := lift_t * lift_t * (3.0 - 2.0 * lift_t)
+					var held_pos := (_grab_start_pos + Vector3(0.0, 0.24, 0.0)).lerp(mouth_world, eased)
+					held_pos.x += sin(_state_timer * 24.0) * 0.06 * (1.0 - lift_t)
+					if _grab_hand:
+						_grab_hand.global_position = held_pos
+					_grab_target_player.global_position = held_pos - Vector3(0.0, 0.24, 0.0)
+				else:
+					# Phase 3: Devour bite — violent trauma crunch & emit giant_devour death!
+					if not _grab_bite_played:
+						_grab_bite_played = true
+						_grab_target_player.visible = false
+						GullyAudioManager.play_sfx("sfx_giant_devour_bite_oneshot", mouth_world, true, 40.0)
+						GullyEventBus.camera_trauma_requested.emit(0.95, mouth_world)
+						GullyEventBus.player_died.emit(&"giant_devour", global_position)
+					if _grab_hand:
+						_grab_hand.global_position = mouth_world + Vector3(0.0, -0.35, -0.25)
+			GullyEventBus.giant_presence_changed.emit(1.0, global_position)
+			GullyChaosDirector.register_predator_pressure(get_instance_id(), 1.0)
+			return
+
 		GiantState.RETREAT_ALLEY:
+			if _visual_root:
+				_visual_root.rotation.x = lerpf(_visual_root.rotation.x, 0.0, clampf(delta * 5.0, 0.0, 1.0))
 			global_position = global_position.move_toward(_lurk_pos, move_spd * 0.95 * delta)
 			if _beam_node:
 				_beam_node.visible = absf(global_position.z - _lurk_pos.z) > 1.8
@@ -393,11 +498,12 @@ func _physics_process(delta: float) -> void:
 	var dist_x := absf(player.global_position.x - _beam_x)
 	var beam_active := (state == GiantState.HUNT_SWEEP and _beam_node != null and _beam_node.visible)
 	var in_beam := beam_active and dist_x <= beam_half_width and not player_hidden
+	var close_snatch := (state == GiantState.HUNT_SWEEP and dist_x_to_giant <= 1.85 and not player_hidden)
 	var proximity_p := maxf(_current_presence * 0.85, clampf(1.0 - (dist_x_to_giant / 28.0), 0.0, 0.85))
-	GullyChaosDirector.register_predator_pressure(get_instance_id(), 1.0 if in_beam else proximity_p)
+	GullyChaosDirector.register_predator_pressure(get_instance_id(), 1.0 if (in_beam or close_snatch) else proximity_p)
 
-	if in_beam:
-		_caught_timer += delta
+	if in_beam or close_snatch:
+		_caught_timer += delta * (1.65 if close_snatch else 1.0)
 		_play_anim("crouch_walk", 0.14, 0.88)
 		if _beam_cone_mat:
 			var t := clampf(_caught_timer / exposure_kill_sec, 0.0, 1.0)
@@ -405,7 +511,7 @@ func _physics_process(delta: float) -> void:
 			_beam_cone_mat.set_shader_parameter("intensity", lerpf(0.32, 0.58, t))
 		if _caught_timer >= exposure_kill_sec:
 			_caught_timer = 0.0
-			GullyEventBus.player_died.emit(&"giant_searchlight", global_position)
+			_begin_grab_and_eat(player)
 	else:
 		_caught_timer = maxf(0.0, _caught_timer - delta * 2.0)
 		if state != GiantState.WALL_SMASH:
@@ -416,6 +522,21 @@ func _physics_process(delta: float) -> void:
 		if _beam_cone_mat:
 			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.80, 0.44, 1.0))
 			_beam_cone_mat.set_shader_parameter("intensity", 0.30)
+
+func _begin_grab_and_eat(player: ChotuController25D) -> void:
+	if player == null or player.is_dead:
+		return
+	state = GiantState.GRAB_AND_EAT
+	_state_timer = 0.0
+	_grab_bite_played = false
+	_grab_target_player = player
+	_grab_start_pos = player.global_position
+	player.enter_giant_grab()
+	GullyAudioManager.play_sfx("sfx_giant_grab_chotu_oneshot", player.global_position, true, 36.0)
+	GullyEventBus.camera_trauma_requested.emit(0.55, player.global_position)
+	var settings_mgr := get_node_or_null("/root/GameSettingsManager")
+	if settings_mgr and settings_mgr.has_method("rumble"):
+		settings_mgr.rumble(0.70, 0.90, 0.45)
 
 func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
 	if tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick":
@@ -431,6 +552,14 @@ func reset_to_anchor() -> void:
 	_hidden_search_timer = 0.0
 	_emerge_horn_played = false
 	_wall_smashed = false
+	_grab_bite_played = false
+	if _grab_target_player != null and is_instance_valid(_grab_target_player):
+		_grab_target_player.visible = true
+	_grab_target_player = null
+	if _grab_hand:
+		_grab_hand.visible = false
+	if _visual_root:
+		_visual_root.rotation.x = 0.0
 	_current_presence = 0.0
 	_beam_x = _anchor_pos.x
 	if _beam_node:

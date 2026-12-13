@@ -14,6 +14,7 @@ uniform float giant_dread : hint_range(0.0, 1.0) = 0.0;
 uniform float rain_lens_strength : hint_range(0.0, 1.0) = 0.36;
 uniform float film_grain_strength : hint_range(0.0, 0.25) = 0.030;
 uniform float threat_side : hint_range(-1.0, 1.0) = 0.0;
+uniform float ambush_alert : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -35,6 +36,13 @@ vec2 lens_rain_offset(vec2 uv, float t) {
 	return d * mask * 0.018;
 }
 
+float heartbeat_pulse(float t, float rate_hz) {
+	float ph = fract(t * rate_hz);
+	float lub = exp(-pow((ph - 0.16) / 0.065, 2.0));
+	float dub = 0.72 * exp(-pow((ph - 0.34) / 0.055, 2.0));
+	return clamp(lub + dub, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 centered = uv - 0.5;
@@ -45,10 +53,11 @@ void fragment() {
 	vec2 refr = lens_rain_offset(uv, TIME) * edge_mask;
 	vec2 drop_uv = clamp(uv + refr, vec2(0.001), vec2(0.999));
 
-	// Subtle lens chromatic aberration (amplified during pursuit or Giant alleyway emergence)
-	float pulse = 0.5 + 0.5 * sin(TIME * (4.2 + max(tension, giant_dread) * 5.8));
-	float stress = max(tension, giant_dread * 0.92);
-	float ca_offset = (0.00055 + stress * 0.0052 + stress * pulse * 0.0015) * smoothstep(0.18, 0.76, dist);
+	// Subtle lens chromatic aberration (amplified during pursuit, ambush countdown, or Giant alleyway emergence)
+	float stress = max(max(tension, giant_dread * 0.94), ambush_alert * 0.90);
+	float pulse = 0.5 + 0.5 * sin(TIME * (4.2 + stress * 5.8));
+	float hb = heartbeat_pulse(TIME, mix(1.25, 2.25, max(ambush_alert, stress)));
+	float ca_offset = (0.00055 + stress * 0.0052 + stress * hb * 0.0022) * smoothstep(0.18, 0.76, dist);
 	float r = texture(screen_tex, clamp(drop_uv + vec2(ca_offset, 0.0), vec2(0.001), vec2(0.999))).r;
 	float g = texture(screen_tex, drop_uv).g;
 	float b = texture(screen_tex, clamp(drop_uv - vec2(ca_offset, 0.0), vec2(0.001), vec2(0.999))).b;
@@ -63,26 +72,31 @@ void fragment() {
 
 	// Giant Colossus Dread Horror Grade: drain warmth into cold dead slate + sinister blood-crimson edge
 	if (giant_dread > 0.01) {
-		vec3 dread_desat = mix(col, vec3(luma) * vec3(0.76, 0.80, 0.90), giant_dread * 0.52);
-		float dread_edge = smoothstep(0.24, 0.88, dist) * giant_dread * (0.48 + 0.16 * pulse);
-		col = mix(dread_desat, vec3(0.14, 0.015, 0.025), clamp(dread_edge, 0.0, 0.78));
+		vec3 dread_desat = mix(col, vec3(luma) * vec3(0.76, 0.80, 0.90), giant_dread * 0.54);
+		float dread_edge = smoothstep(0.24, 0.88, dist) * giant_dread * (0.48 + 0.18 * hb);
+		col = mix(dread_desat, vec3(0.16, 0.015, 0.025), clamp(dread_edge, 0.0, 0.80));
 	}
 
 	// Cool specular rim glint on lens rain droplets
 	col += vec3(0.42, 0.62, 0.88) * length(refr) * 6.5;
 
 	// Haunted atmospheric vignette + hiding shadow-cover frame + tension heartbeat
-	float base_vig = smoothstep(0.28, 0.88, dist) * (0.34 + hidden_veil * 0.42 + stress * (0.44 + 0.14 * pulse));
+	float base_vig = smoothstep(0.28, 0.88, dist) * (0.34 + hidden_veil * 0.44 + stress * (0.42 + 0.16 * hb));
 	vec3 cover_col = vec3(0.008, 0.014, 0.024);
-	vec3 hunted_col = vec3(0.16, 0.018, 0.026);
-	vec3 vig_col = mix(cover_col, hunted_col, clamp((stress - 0.48) * 1.8, 0.0, 1.0));
+	vec3 hunted_col = vec3(0.18, 0.018, 0.026);
+	vec3 vig_col = mix(cover_col, hunted_col, clamp((stress - 0.42) * 1.85, 0.0, 1.0));
 	col = mix(col, vig_col, clamp(base_vig, 0.0, 0.92));
 
-	// Directional screen-edge threat aura when a predator locks on from left or right
-	if (abs(threat_side) > 0.05 && stress > 0.25) {
-		float side_mask = threat_side > 0.0 ? smoothstep(0.58, 0.99, uv.x) : smoothstep(0.42, 0.01, uv.x);
-		float side_aura = side_mask * abs(threat_side) * stress * (0.14 + 0.10 * pulse);
-		col = mix(col, vec3(0.42, 0.09, 0.05), clamp(side_aura, 0.0, 0.34));
+	// Directional crimson screen-edge threat aura pointing from the exact side danger approaches (e.g. Right side Rat Swarm rush)
+	if (abs(threat_side) > 0.05 && (stress > 0.22 || ambush_alert > 0.05)) {
+		float side_grad = threat_side > 0.0 ? smoothstep(0.46, 0.99, uv.x) : smoothstep(0.54, 0.01, uv.x);
+		float side_core = threat_side > 0.0 ? smoothstep(0.76, 1.0, uv.x) : smoothstep(0.24, 0.0, uv.x);
+		float vert_focus = 1.0 - 0.28 * pow(abs(uv.y - 0.5) * 2.0, 2.0);
+		float intensity = max(stress * 0.72, ambush_alert);
+		float side_aura = side_grad * vert_focus * abs(threat_side) * intensity * (0.36 + 0.34 * hb);
+		vec3 crimson_glow = mix(vec3(0.58, 0.04, 0.03), vec3(0.92, 0.10, 0.06), side_core * (0.45 + 0.55 * hb));
+		col = mix(col, crimson_glow, clamp(side_aura, 0.0, 0.68));
+		col += vec3(0.32, 0.02, 0.015) * side_core * ambush_alert * hb * vert_focus;
 	}
 
 	// Organic 35mm cinema horror film grain

@@ -8,6 +8,9 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = "0.0.0.0";
 
 const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -66,10 +69,12 @@ function renderDashboard() {
   const glbCount = countFiles(godotDir, (n) => n.endsWith(".glb"));
   const conceptImgs = listFiles(conceptsDir, ROOT, (n) => /\.(png|jpg|jpeg|webp)$/i.test(n));
   const docFiles = listFiles(docsDir, ROOT, (n) => n.endsWith(".md"));
+  const hasGlbOpener = fs.existsSync(path.join(godotDir, "tools", "glb_opener.html"));
+  const hasKeyArt = fs.existsSync(path.join(godotDir, "game", "assets", "ui", "home_chotu_still.jpg"));
 
   const title = "Chotu Mobile — Godot 4.7 Graybox & Concept Studio";
   const desc =
-    "Godot 4.7+ 2.5D stealth-horror platformer graybox project (chotu-mobile) with all 10 Old Delhi stages, 8-bus SFX architecture, shaders, and single-view green-screen concept PNGs.";
+    "Godot 4.7+ 2.5D stealth-horror platformer project (chotu-mobile) with all 10 Old Delhi stages, 31 GLB 3D assets, shaders, and interactive GLB inspector.";
 
   const docItems = docFiles
     .map(
@@ -113,9 +118,18 @@ function renderDashboard() {
       line-height: 1.5;
     }
     header {
-      padding: 28px 32px 20px;
+      padding: 28px 32px 24px;
       border-bottom: 1px solid rgba(242, 184, 82, 0.22);
       background: linear-gradient(180deg, #111827 0%, #0a0d14 100%);
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
     }
     .eyebrow {
       font-size: 11px;
@@ -125,7 +139,27 @@ function renderDashboard() {
       margin: 0 0 6px;
     }
     h1 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
-    p.sub { margin: 0; color: #9aa4b6; max-width: 72ch; font-size: 14px; }
+    p.sub { margin: 0; color: #9aa4b6; max-width: 68ch; font-size: 14px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .btn {
+      display: inline-block;
+      padding: 9px 16px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      background: rgba(242, 184, 82, 0.16);
+      border: 1px solid rgba(242, 184, 82, 0.65);
+      color: #f8d486;
+    }
+    .btn:hover { background: rgba(242, 184, 82, 0.28); color: #fff4d6; }
+    .hero-thumb {
+      width: 280px;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid rgba(242, 184, 82, 0.28);
+    }
     main { padding: 24px 32px 48px; max-width: 1280px; margin: 0 auto; }
     .stats {
       display: grid;
@@ -196,9 +230,15 @@ function renderDashboard() {
 </head>
 <body>
   <header>
-    <p class="eyebrow">Godot 4.7+ Native Project Workspace</p>
-    <h1>Chotu Mobile</h1>
-    <p class="sub">Open <code>chotu-mobile/project.godot</code> in Godot 4.7+ to playtest the 2.5D Old Delhi stealth-horror game. Browse your documentation and concept art below.</p>
+    <div class="header-inner">
+      <div>
+        <p class="eyebrow">Godot 4.7+ Native Project Workspace</p>
+        <h1>Chotu Mobile</h1>
+        <p class="sub">Open <code>chotu-mobile/project.godot</code> in Godot 4.7+ to playtest the 2.5D Old Delhi stealth-horror game. Inspect all ${glbCount} 3D GLB assets or browse docs below.</p>
+        ${hasGlbOpener ? `<div class="actions"><a class="btn" href="/chotu-mobile/tools/glb_opener.html">Open 3D GLB Asset Inspector (${glbCount} models)</a></div>` : ""}
+      </div>
+      ${hasKeyArt ? `<img class="hero-thumb" src="/chotu-mobile/game/assets/ui/home_chotu_still.jpg" alt="Chotu Home Key Art" />` : ""}
+    </div>
   </header>
   <main>
     <section class="stats">
@@ -217,9 +257,22 @@ function renderDashboard() {
 </html>`;
 }
 
-function safeResolve(urlPath) {
-  const decoded = decodeURIComponent(urlPath.split("?")[0]).replace(/^\/+/, "");
-  if (!decoded.startsWith("assets_concept/") && !decoded.startsWith("docs/")) {
+const ALLOWED_PREFIXES = [
+  "assets_concept/",
+  "docs/",
+  "chotu-mobile/tools/",
+  "chotu-mobile/assets/",
+  "chotu-mobile/game/assets/ui/",
+];
+
+function safeResolve(pathname) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname).replace(/^\/+/, "");
+  } catch {
+    return null;
+  }
+  if (!ALLOWED_PREFIXES.some((prefix) => decoded.startsWith(prefix))) {
     return null;
   }
   const resolved = path.resolve(ROOT, decoded);
@@ -228,28 +281,76 @@ function safeResolve(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
-  const urlPath = req.url || "/";
-  if (urlPath === "/" || urlPath === "/index.html") {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(renderDashboard());
-    return;
+  try {
+    const parsedUrl = new URL(req.url || "/", `http://localhost:${PORT}`);
+    const pathname = parsedUrl.pathname;
+    const isHead = req.method === "HEAD";
+
+    if (pathname === "/" || pathname === "/index.html") {
+      const html = renderDashboard();
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": Buffer.byteLength(html),
+      });
+      res.end(isHead ? undefined : html);
+      return;
+    }
+
+    if (pathname === "/health") {
+      const body = JSON.stringify({ status: "ok" });
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": Buffer.byteLength(body),
+      });
+      res.end(isHead ? undefined : body);
+      return;
+    }
+
+    const filePath = safeResolve(pathname);
+    if (filePath && fs.existsSync(filePath)) {
+      const stat = fs.statSync(filePath);
+      if (stat.isFile()) {
+        const ext = path.extname(filePath).toLowerCase();
+        res.writeHead(200, {
+          "Content-Type": MIME[ext] || "application/octet-stream",
+          "Content-Length": stat.size,
+        });
+        if (isHead) {
+          res.end();
+          return;
+        }
+        const stream = fs.createReadStream(filePath);
+        stream.on("error", () => {
+          if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+          res.end("Read error");
+        });
+        stream.pipe(res);
+        return;
+      }
+    }
+
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(isHead ? undefined : "Not found");
+  } catch (err) {
+    console.error("Request error:", err);
+    if (!res.headersSent) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+    }
+    res.end("Internal server error");
   }
-  if (urlPath === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok" }));
-    return;
-  }
-  const filePath = safeResolve(urlPath);
-  if (filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
-    fs.createReadStream(filePath).pipe(res);
-    return;
-  }
-  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("Not found");
+});
+
+server.on("error", (err) => {
+  console.error("Server error:", err);
+  process.exit(1);
 });
 
 server.listen(PORT, HOST, () => {
   console.log(`Chotu Mobile workspace server listening on http://${HOST}:${PORT}`);
 });
+
+for (const sig of ["SIGTERM", "SIGINT"]) {
+  process.on(sig, () => {
+    server.close(() => process.exit(0));
+  });
+}

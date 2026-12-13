@@ -649,7 +649,7 @@ static func add_glb_prop(
 	yaw_deg: float = 0.0,
 	opts: Dictionary = {}
 ) -> Node3D:
-	var wants_solid := opts.has("solid_size") or bool(opts.get("auto_solid", false))
+	var wants_solid := opts.has("solid_size") or bool(opts.get("auto_solid", false)) or bool(opts.get("fit_solid_to_aabb", false))
 	var root_node: Node3D
 	if wants_solid:
 		var body := StaticBody3D.new()
@@ -686,7 +686,22 @@ static func add_glb_prop(
 		root_node.add_child(fallback)
 
 	if wants_solid:
-		if opts.has("solid_size"):
+		if bool(opts.get("fit_solid_to_aabb", false)) and model != null:
+			# Exact visual AABB box collider so Chotu can NEVER walk inside solid shops/stalls/vehicles
+			var aabb := GlbAssetLoader.compute_local_aabb(mount)
+			var margin_xz := float(opts.get("solid_margin_xz", 0.94))
+			var margin_y := float(opts.get("solid_margin_y", 0.96))
+			var col := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(
+				maxf(aabb.size.x * margin_xz, 0.30),
+				maxf(aabb.size.y * margin_y, 0.30),
+				maxf(aabb.size.z * margin_xz, 0.30)
+			)
+			col.position = aabb.get_center()
+			col.shape = shape
+			root_node.add_child(col)
+		elif opts.has("solid_size"):
 			var col := CollisionShape3D.new()
 			var shape := BoxShape3D.new()
 			var sz := opts["solid_size"] as Vector3
@@ -701,7 +716,7 @@ static func add_glb_prop(
 				var col := CollisionShape3D.new()
 				var shape := BoxShape3D.new()
 				var aabb := GlbAssetLoader.compute_local_aabb(mount)
-				var margin_xz := float(opts.get("solid_margin_xz", 0.86))
+				var margin_xz := float(opts.get("solid_margin_xz", 0.88))
 				shape.size = Vector3(
 					maxf(aabb.size.x * margin_xz, 0.26),
 					maxf(aabb.size.y * 0.94, 0.26),
@@ -1441,13 +1456,13 @@ static func add_exit_portal(parent: Node3D, stage_id: int, pos: Vector3) -> void
 	portal.position = pos
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.2, 4.0, 2.4)
+	box.size = Vector3(3.0, 4.6, 4.4)
 	col.shape = box
 	portal.add_child(col)
 
 	var glow := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.32, 3.2, 1.8)
+	bm.size = Vector3(0.32, 3.4, 2.4)
 	glow.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(1.0, 0.72, 0.30, 0.38)
@@ -1935,3 +1950,45 @@ static func add_spice_dust_vfx(
 	dust.draw_pass_1 = qm
 	parent.add_child(dust)
 	return dust
+
+static func add_hiding_spot(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	label: String,
+	hide_offset: Vector3 = Vector3(0.0, 0.0, -0.58),
+	exit_offset: Vector3 = Vector3(0.0, 0.0, 0.42),
+	trigger_size: Vector3 = Vector3(1.95, 1.9, 2.15)
+) -> HidingSpot:
+	## Dedicated press-and-hold stealth hiding alcove/shelter protecting Chotu from Rats, Dogs, Giants, Cats & Bandars.
+	var spot := HidingSpot.new()
+	spot.name = node_name
+	spot.position = pos
+	spot.spot_label = label
+	spot.hide_anchor_offset = hide_offset
+	spot.exit_offset = exit_offset
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = trigger_size
+	col.shape = box
+	col.position = Vector3(0.0, trigger_size.y * 0.5, 0.0)
+	spot.add_child(col)
+	parent.add_child(spot)
+	return spot
+
+static func add_breakable_wall(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	wall_size: Vector3 = Vector3(4.2, 4.4, 0.72),
+	glb_path: String = GLB_LAKHORI_WALL
+) -> BreakableWall:
+	## Destructible Old Delhi Lakhori brick wall that a hunting Giant Colossus smashes through with flying rubble.
+	var bw := BreakableWall.new()
+	bw.name = node_name
+	bw.position = pos
+	bw.wall_size = wall_size
+	bw.glb_model_path = glb_path
+	parent.add_child(bw)
+	return bw
+

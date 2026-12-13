@@ -9,11 +9,15 @@ enum SwarmState { IDLE_PACK, TELEGRAPH_HISS, CHARGE_WAVE, RETREAT_DRAIN, COOLDOW
 
 @export var surge_warn_distance: float = 12.5
 @export var charge_trigger_range: float = 13.5
-@export var charge_run_span: float = 10.5
-@export var charge_speed: float = 3.15
+@export var charge_run_span: float = 13.5
+@export var charge_speed: float = 4.25
 @export var retreat_z_offset: float = -2.35
-@export var rat_count: int = 9
+@export var rat_count: int = 11
 @export var ambient_scurry_only: bool = false
+@export var require_timed_hide: bool = false
+@export var hide_countdown_sec: float = 4.6
+@export var ambush_trigger_x: float = 60.0
+@export var ambush_charge_dir_x: float = -1.0
 @export var glb_model_path: String = "res://assets/enemies/rat_swarm_front.glb"
 
 var is_flushed: bool = false
@@ -28,7 +32,9 @@ var _scatter_blend: float = 0.0
 var _decoy_scatter_timer: float = 0.0
 var _charge_dir_x: float = -1.0
 var _charge_offset_x: float = 0.0
-var _charge_target_x: float = -10.5
+var _charge_target_x: float = -13.5
+var _countdown_broadcasting: bool = false
+var _heartbeat_timer: float = 0.0
 var _rats: Array[Dictionary] = []
 var _flush_splash_vfx: GPUParticles3D
 var _scurry_mist_vfx: GPUParticles3D
@@ -276,36 +282,66 @@ func _physics_process(delta: float) -> void:
 				_retreat_blend = lerpf(_retreat_blend, 0.0, clampf(delta * 3.8, 0.0, 1.0))
 				_charge_offset_x = lerpf(_charge_offset_x, 0.0, clampf(delta * 2.5, 0.0, 1.0))
 				global_position.x = _origin_pos.x + _charge_offset_x
+				if _countdown_broadcasting:
+					_countdown_broadcasting = false
+					GullyEventBus.survival_countdown_changed.emit(false, 0.0, hide_countdown_sec, 0.0, "")
 				if player != null:
 					var dx := player.global_position.x - _origin_pos.x
-					if absf(dx) <= charge_trigger_range and absf(dx) > 1.2 and not player_hidden:
-						_charge_dir_x = 1.0 if dx >= 0.0 else -1.0
-						_charge_target_x = _charge_dir_x * maxf(absf(dx) + 3.2, charge_run_span)
+					var triggered := false
+					if require_timed_hide:
+						triggered = (player.global_position.x >= ambush_trigger_x and player.global_position.x <= _origin_pos.x - 1.2 and not player_hidden)
+					else:
+						triggered = (absf(dx) <= charge_trigger_range and absf(dx) > 1.2 and not player_hidden)
+					if triggered:
+						_charge_dir_x = ambush_charge_dir_x if require_timed_hide else (1.0 if dx >= 0.0 else -1.0)
+						_charge_target_x = _charge_dir_x * maxf(absf(dx) + 4.8, charge_run_span)
 						state = SwarmState.TELEGRAPH_HISS
-						_state_timer = 1.35
-						GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 18.0)
-						GullyEventBus.camera_trauma_requested.emit(0.14, global_position)
+						_state_timer = hide_countdown_sec if require_timed_hide else 1.55
+						_heartbeat_timer = 0.0
+						GullyAudioManager.play_sfx("sfx_s1_rat_surge_warning_oneshot", global_position, true, 24.0)
+						GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 20.0)
+						GullyEventBus.camera_trauma_requested.emit(0.22, global_position)
 
 			SwarmState.TELEGRAPH_HISS:
 				_retreat_blend = lerpf(_retreat_blend, 0.0, clampf(delta * 6.0, 0.0, 1.0))
 				_state_timer -= delta
+				var threat_edge := -_charge_dir_x # Swarm rushing left (-1) comes from the RIGHT edge (+1)!
 				if _threat_glint:
-					_threat_glint.light_color = Color(1.0, 0.34, 0.18)
-					_threat_glint.light_energy = 0.55
+					_threat_glint.light_color = Color(1.0, 0.24, 0.14)
+					_threat_glint.light_energy = 0.72 + 0.28 * sin(_scurry_time * 9.0)
+				_heartbeat_timer -= delta
+				if _heartbeat_timer <= 0.0:
+					var urgency := 1.0 - clampf(_state_timer / maxf(hide_countdown_sec, 0.5), 0.0, 1.0)
+					_heartbeat_timer = lerpf(0.72, 0.34, urgency)
+					GullyAudioManager.play_sfx("sfx_chotu_heartbeat_threat_loop", player.global_position if player else global_position, false, 16.0)
+					GullyEventBus.camera_trauma_requested.emit(0.08 + urgency * 0.10, global_position)
+				if require_timed_hide:
+					_countdown_broadcasting = true
+					var prompt_txt := "STAY HIDDEN — SWARM INCOMING!" if player_hidden else "HIDE NOW — RAT SWARM FROM RIGHT!"
+					GullyEventBus.survival_countdown_changed.emit(true, maxf(_state_timer, 0.0), hide_countdown_sec, threat_edge, prompt_txt)
 				if _state_timer <= 0.0:
 					state = SwarmState.CHARGE_WAVE
 					if _flush_splash_vfx:
 						_flush_splash_vfx.restart()
 						_flush_splash_vfx.emitting = true
-					GullyAudioManager.play_sfx("sfx_rat_swarm_charge_wave", global_position, true, 20.0)
+					GullyAudioManager.play_sfx("sfx_rat_swarm_stampede_pass", global_position, true, 24.0)
+					GullyEventBus.camera_trauma_requested.emit(0.32, global_position)
 
 			SwarmState.CHARGE_WAVE:
 				_retreat_blend = 0.0
 				_charge_offset_x = move_toward(_charge_offset_x, _charge_target_x, charge_speed * delta)
 				global_position.x = _origin_pos.x + _charge_offset_x
+				if require_timed_hide:
+					_countdown_broadcasting = true
+					var threat_edge := -_charge_dir_x
+					var wave_prompt := "STAY HIDDEN — SWARM PASSING..." if player_hidden else "RAT SWARM STAMPEDE!"
+					GullyEventBus.survival_countdown_changed.emit(true, 0.0, hide_countdown_sec, threat_edge, wave_prompt)
 				if absf(_charge_offset_x - _charge_target_x) < 0.25:
 					state = SwarmState.RETREAT_DRAIN
-					_state_timer = 1.8
+					_state_timer = 1.6
+					if _countdown_broadcasting:
+						_countdown_broadcasting = false
+						GullyEventBus.survival_countdown_changed.emit(false, 0.0, hide_countdown_sec, 0.0, "")
 					if _flush_splash_vfx:
 						_flush_splash_vfx.restart()
 						_flush_splash_vfx.emitting = true
@@ -316,7 +352,7 @@ func _physics_process(delta: float) -> void:
 				global_position.x = _origin_pos.x + _charge_offset_x
 				if _retreat_blend > 0.92 and absf(_charge_offset_x) < 0.4:
 					state = SwarmState.COOLDOWN_SAFE
-					_state_timer = 7.0
+					_state_timer = 10.5 if require_timed_hide else 7.0
 
 			SwarmState.COOLDOWN_SAFE:
 				_retreat_blend = lerpf(_retreat_blend, 1.0, clampf(delta * 5.0, 0.0, 1.0))
@@ -453,6 +489,9 @@ func reset_to_anchor() -> void:
 	_scatter_blend = 0.0
 	_decoy_scatter_timer = 0.0
 	_charge_offset_x = 0.0
+	if _countdown_broadcasting:
+		_countdown_broadcasting = false
+		GullyEventBus.survival_countdown_changed.emit(false, 0.0, hide_countdown_sec, 0.0, "")
 	global_position = _origin_pos
 	for info in _rats:
 		var rat := info["node"] as Node3D
@@ -467,6 +506,9 @@ func _on_body_entered(body: Node3D) -> void:
 		var ch := body as ChotuController25D
 		if ch.is_hidden_in_spot or ch.is_in_crawlspace:
 			return
+	if _countdown_broadcasting:
+		_countdown_broadcasting = false
+		GullyEventBus.survival_countdown_changed.emit(false, 0.0, hide_countdown_sec, 0.0, "")
 	GullyEventBus.player_died.emit(&"rat_swarm", global_position)
 
 func _find_anim(root: Node) -> AnimationPlayer:

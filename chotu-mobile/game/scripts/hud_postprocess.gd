@@ -31,9 +31,27 @@ var _state_whisper_tween: Tween
 var _was_in_crawlspace: bool = false
 var _was_4d_zone: bool = false
 var _in_crawlspace: bool = false
+var _is_hidden_spot: bool = false
 var _hidden_veil_val: float = 0.0
 var _current_tension: float = 0.0
+var _giant_dread_target: float = 0.0
+var _giant_dread_val: float = 0.0
 var _threat_side_val: float = 0.0
+var _ambush_active: bool = false
+var _ambush_threat_side: float = 0.0
+var _ambush_alert_val: float = 0.0
+var _ambush_seconds_left: float = 0.0
+var _ambush_total_seconds: float = 1.0
+var _ambush_prompt_text: String = ""
+
+# Urgent Hide-or-Die survival countdown banner (upper-center, shown only during timed ambushes)
+var _countdown_wrap: CenterContainer
+var _countdown_panel: PanelContainer
+var _countdown_panel_style: StyleBoxFlat
+var _countdown_key_lbl: Label
+var _countdown_prompt_lbl: Label
+var _countdown_timer_lbl: Label
+var _countdown_bar_fill: ColorRect
 
 # Minimal bottom-right Diya autosave emblem
 var _autosave_box: HBoxContainer
@@ -108,6 +126,9 @@ func _ready() -> void:
 	GullyEventBus.interaction_hint_changed.connect(_on_interaction_hint)
 	GullyEventBus.story_whisper_requested.connect(_on_story_whisper)
 	GullyEventBus.movement_mode_changed.connect(_on_movement_mode_changed)
+	GullyEventBus.hide_state_changed.connect(_on_hide_state_changed)
+	GullyEventBus.giant_presence_changed.connect(_on_giant_presence_changed)
+	GullyEventBus.survival_countdown_changed.connect(_on_survival_countdown_changed)
 	var gsm := get_node_or_null("/root/GameSettingsManager")
 	if gsm:
 		if gsm.has_signal("settings_updated"):
@@ -123,28 +144,41 @@ func _process(delta: float) -> void:
 		var flash := clampf(GullyChaosDirector.lightning_timer * 2.5, 0.0, 1.0)
 		tmat.set_shader_parameter("lightning_flash", flash)
 
-		# Smooth diegetic shadow-cover veil when tucked inside a crawlspace
-		var target_veil := 1.0 if _in_crawlspace else 0.0
-		_hidden_veil_val = lerpf(_hidden_veil_val, target_veil, clampf(real_dt * 4.6, 0.0, 1.0))
+		# Smooth diegetic shadow-cover veil when tucked inside a crawlspace or HidingSpot
+		var target_veil := 1.0 if (_in_crawlspace or _is_hidden_spot) else 0.0
+		_hidden_veil_val = lerpf(_hidden_veil_val, target_veil, clampf(real_dt * 4.8, 0.0, 1.0))
 		tmat.set_shader_parameter("hidden_veil", _hidden_veil_val)
 
-		# Directional screen-edge threat aura pointing toward nearest stalking predator
-		var target_side := _compute_threat_side_target()
-		_threat_side_val = lerpf(_threat_side_val, target_side, clampf(real_dt * 5.2, 0.0, 1.0))
+		# Giant Colossus Dread Horror Grade (cold slate desat + crimson dread vignette)
+		_giant_dread_val = lerpf(_giant_dread_val, _giant_dread_target, clampf(real_dt * 3.4, 0.0, 1.0))
+		tmat.set_shader_parameter("giant_dread", _giant_dread_val)
+
+		# Timed ambush directional crimson heartbeat alert
+		var target_alert := 0.0
+		if _ambush_active:
+			var urgency := 1.0 - clampf(_ambush_seconds_left / maxf(_ambush_total_seconds, 0.1), 0.0, 1.0)
+			target_alert = (0.48 if _is_hidden_spot else 1.0) * lerpf(0.68, 1.0, urgency)
+		_ambush_alert_val = lerpf(_ambush_alert_val, target_alert, clampf(real_dt * 6.5, 0.0, 1.0))
+		tmat.set_shader_parameter("ambush_alert", _ambush_alert_val)
+
+		# Directional screen-edge threat aura pointing toward approaching ambush or nearest predator
+		var target_side := _ambush_threat_side if (_ambush_active and absf(_ambush_threat_side) > 0.05) else _compute_threat_side_target()
+		_threat_side_val = lerpf(_threat_side_val, target_side, clampf(real_dt * 6.0, 0.0, 1.0))
 		tmat.set_shader_parameter("threat_side", _threat_side_val)
 
 	_update_world_hint_projection(real_dt)
 	_update_stealth_crest(real_dt)
+	_update_countdown_banner_visuals()
 
 func _update_stealth_crest(real_dt: float) -> void:
 	if _stealth_diamond == null:
 		return
 	var target_col := Color(0.92, 0.84, 0.66, 0.72)
-	if _in_crawlspace:
-		target_col = Color(0.48, 0.88, 0.78, 0.90)
-	elif _current_tension > 0.25:
-		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.012)
-		target_col = Color(1.0, 0.42, 0.22, 0.95 * pulse)
+	if _in_crawlspace or _is_hidden_spot:
+		target_col = Color(0.48, 0.88, 0.78, 0.92)
+	elif _ambush_active or _current_tension > 0.25 or _giant_dread_val > 0.20:
+		var pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.015)
+		target_col = Color(1.0, 0.24, 0.18, 0.98 * pulse)
 	_stealth_diamond.color = _stealth_diamond.color.lerp(target_col, clampf(real_dt * 6.0, 0.0, 1.0))
 
 func _compute_threat_side_target() -> float:
@@ -226,6 +260,7 @@ func _build_overlays() -> void:
 	_build_chapter_crest_and_settings_btn()
 	_build_state_whisper()
 	_build_stage_intro_banner()
+	_build_survival_countdown_banner()
 	_build_autosave_emblem()
 	_build_world_interaction_hint()
 	_build_story_subtitle()
@@ -416,6 +451,128 @@ func _build_stage_intro_banner() -> void:
 	_stage_banner_box.add_child(rule_row)
 
 	_hud_root.add_child(_stage_banner_box)
+
+func _build_survival_countdown_banner() -> void:
+	_countdown_wrap = CenterContainer.new()
+	_countdown_wrap.name = "SurvivalCountdownBanner"
+	_countdown_wrap.anchor_left = 0.0
+	_countdown_wrap.anchor_right = 1.0
+	_countdown_wrap.anchor_top = 0.088
+	_countdown_wrap.anchor_bottom = 0.215
+	_countdown_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_countdown_wrap.visible = false
+
+	_countdown_panel = PanelContainer.new()
+	_countdown_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_countdown_panel_style = StyleBoxFlat.new()
+	_countdown_panel_style.bg_color = Color(0.09, 0.018, 0.022, 0.88)
+	_countdown_panel_style.border_color = Color(0.96, 0.22, 0.16, 0.95)
+	_countdown_panel_style.set_border_width_all(1)
+	_countdown_panel_style.border_width_left = 3
+	_countdown_panel_style.border_width_right = 3
+	_countdown_panel_style.set_corner_radius_all(4)
+	_countdown_panel_style.content_margin_left = 18
+	_countdown_panel_style.content_margin_right = 18
+	_countdown_panel_style.content_margin_top = 10
+	_countdown_panel_style.content_margin_bottom = 10
+	_countdown_panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
+	_countdown_panel_style.shadow_size = 10
+	_countdown_panel.add_theme_stylebox_override("panel", _countdown_panel_style)
+
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 7)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var top_row := HBoxContainer.new()
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_row.add_theme_constant_override("separation", 11)
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var keycap := _make_keycap("HOLD E / H")
+	_countdown_key_lbl = keycap.get_node("KeyGlyph") as Label
+	top_row.add_child(keycap)
+
+	_countdown_prompt_lbl = Label.new()
+	_countdown_prompt_lbl.text = "HIDE NOW — RAT SWARM FROM RIGHT!"
+	_countdown_prompt_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.86, 0.98))
+	_countdown_prompt_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	_countdown_prompt_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_countdown_prompt_lbl.add_theme_font_size_override("font_size", 15)
+	_countdown_prompt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(_countdown_prompt_lbl)
+
+	_countdown_timer_lbl = Label.new()
+	_countdown_timer_lbl.text = "4.6s"
+	_countdown_timer_lbl.custom_minimum_size = Vector2(52.0, 0.0)
+	_countdown_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_countdown_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.36, 0.24, 1.0))
+	_countdown_timer_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	_countdown_timer_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_countdown_timer_lbl.add_theme_font_size_override("font_size", 18)
+	_countdown_timer_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(_countdown_timer_lbl)
+
+	col.add_child(top_row)
+
+	var bar_bg := ColorRect.new()
+	bar_bg.custom_minimum_size = Vector2(340.0, 4.0)
+	bar_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar_bg.color = Color(0.04, 0.04, 0.06, 0.82)
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_countdown_bar_fill = ColorRect.new()
+	_countdown_bar_fill.anchor_left = 0.0
+	_countdown_bar_fill.anchor_top = 0.0
+	_countdown_bar_fill.anchor_bottom = 1.0
+	_countdown_bar_fill.anchor_right = 1.0
+	_countdown_bar_fill.color = Color(0.98, 0.24, 0.16, 0.98)
+	_countdown_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_bg.add_child(_countdown_bar_fill)
+	col.add_child(bar_bg)
+
+	_countdown_panel.add_child(col)
+	_countdown_wrap.add_child(_countdown_panel)
+	_hud_root.add_child(_countdown_wrap)
+
+func _update_countdown_banner_visuals() -> void:
+	if _countdown_wrap == null:
+		return
+	if not _ambush_active:
+		if _countdown_wrap.visible:
+			_countdown_wrap.visible = false
+		return
+	_countdown_wrap.visible = true
+	var frac := clampf(_ambush_seconds_left / maxf(_ambush_total_seconds, 0.1), 0.0, 1.0)
+	if _countdown_bar_fill:
+		_countdown_bar_fill.anchor_right = frac
+	var pulse := 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.018)
+	if _is_hidden_spot or _in_crawlspace:
+		if _countdown_panel_style:
+			_countdown_panel_style.bg_color = Color(0.025, 0.085, 0.078, 0.86)
+			_countdown_panel_style.border_color = Color(0.42, 0.88, 0.76, 0.92)
+		if _countdown_bar_fill:
+			_countdown_bar_fill.color = Color(0.42, 0.88, 0.76, 0.95)
+		if _countdown_prompt_lbl:
+			_countdown_prompt_lbl.text = "HIDDEN — STAY STILL UNTIL SWARM PASSES"
+			_countdown_prompt_lbl.add_theme_color_override("font_color", Color(0.76, 0.98, 0.90, 0.98))
+		if _countdown_timer_lbl:
+			_countdown_timer_lbl.text = ("%.1fs" % _ambush_seconds_left) if _ambush_seconds_left > 0.05 else "PASSING"
+			_countdown_timer_lbl.add_theme_color_override("font_color", Color(0.54, 0.94, 0.82, 0.98))
+	else:
+		if _countdown_panel_style:
+			_countdown_panel_style.bg_color = Color(0.11, 0.018, 0.022, 0.88)
+			_countdown_panel_style.border_color = Color(1.0, 0.22, 0.16, pulse)
+		if _countdown_bar_fill:
+			_countdown_bar_fill.color = Color(1.0, lerpf(0.16, 0.52, frac), 0.14, 0.98)
+		var dir_arrow := "  ►►" if _ambush_threat_side > 0.1 else ("◄◄  " if _ambush_threat_side < -0.1 else "")
+		if _countdown_prompt_lbl:
+			var base_msg := _ambush_prompt_text if not _ambush_prompt_text.is_empty() else "HIDE NOW — DANGER APPROACHING!"
+			_countdown_prompt_lbl.text = (base_msg + dir_arrow) if _ambush_threat_side >= 0.0 else (dir_arrow + base_msg)
+			_countdown_prompt_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.86, 0.98))
+		if _countdown_timer_lbl:
+			_countdown_timer_lbl.text = ("%.1fs" % _ambush_seconds_left) if _ambush_seconds_left > 0.05 else "NOW!"
+			_countdown_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.34, 0.22, pulse))
 
 func _make_brass_diamond(size_px: float) -> Control:
 	var wrap := Control.new()
@@ -923,6 +1080,26 @@ func _on_movement_mode_changed(is_4d: bool, zone_label: String) -> void:
 	else:
 		_show_state_whisper("NARROW GULLY", Color(0.74, 0.80, 0.88, 0.72), 1.35, 0.56)
 
+func _on_hide_state_changed(is_hidden: bool, spot_label: String) -> void:
+	_is_hidden_spot = is_hidden
+	if is_hidden:
+		var lbl := ("HIDDEN  ·  %s" % spot_label.to_upper()) if not spot_label.is_empty() else "HIDDEN IN SHADOW"
+		_show_state_whisper(lbl, Color(0.56, 0.92, 0.80, 0.94), 2.1, 0.88)
+
+func _on_giant_presence_changed(active: bool, dread_intensity: float) -> void:
+	_giant_dread_target = clampf(dread_intensity, 0.0, 1.0) if active else 0.0
+	if active and dread_intensity >= 0.42 and _giant_dread_val < 0.20:
+		_show_state_whisper("SOMETHING COLOSSAL IS HUNTING...", Color(0.98, 0.36, 0.28, 0.94), 2.6, 0.92)
+
+func _on_survival_countdown_changed(active: bool, seconds_left: float, total_seconds: float, threat_dir_x: float, action_prompt: String) -> void:
+	_ambush_active = active
+	_ambush_seconds_left = maxf(0.0, seconds_left)
+	_ambush_total_seconds = maxf(0.1, total_seconds)
+	_ambush_threat_side = clampf(threat_dir_x, -1.0, 1.0)
+	_ambush_prompt_text = action_prompt
+	if not active and _countdown_wrap:
+		_countdown_wrap.visible = false
+
 func _death_caption_for_cause(cause: StringName) -> String:
 	match cause:
 		&"dog_bite", &"dog_stalker":
@@ -935,6 +1112,8 @@ func _death_caption_for_cause(cause: StringName) -> String:
 			return "LOST IN THE DARK"
 		&"giant_searchlight":
 			return "SPOTTED IN THE SEARCHLIGHT"
+		&"giant_devour":
+			return "DEVOURED IN THE DARK"
 		&"alley_cat":
 			return "AMBUSHED FROM ABOVE"
 		&"rooftop_bandar":
@@ -947,6 +1126,12 @@ func _death_caption_for_cause(cause: StringName) -> String:
 			return "CLAIMED BY THE GULLY"
 
 func _on_player_died(cause: StringName, _pos: Vector3) -> void:
+	_ambush_active = false
+	_ambush_alert_val = 0.0
+	_giant_dread_target = 0.0
+	_is_hidden_spot = false
+	if _countdown_wrap:
+		_countdown_wrap.visible = false
 	if _death_shader_tween and _death_shader_tween.is_running():
 		_death_shader_tween.kill()
 	if _death_ui_tween and _death_ui_tween.is_running():
@@ -972,6 +1157,13 @@ func _on_player_died(cause: StringName, _pos: Vector3) -> void:
 		_death_shader_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("fade_to_black", v), 0.0, 1.0, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 
 func _on_player_respawned(_pos: Vector3) -> void:
+	_ambush_active = false
+	_ambush_alert_val = 0.0
+	_giant_dread_target = 0.0
+	_giant_dread_val = 0.0
+	_is_hidden_spot = false
+	if _countdown_wrap:
+		_countdown_wrap.visible = false
 	if _death_shader_tween and _death_shader_tween.is_running():
 		_death_shader_tween.kill()
 	if _death_ui_tween and _death_ui_tween.is_running():
@@ -1097,6 +1289,11 @@ func _refresh_dynamic_glyphs() -> void:
 		_ctrl_interact_key.text = interact_g
 	if _ctrl_throw_key:
 		_ctrl_throw_key.text = throw_g
+	if _countdown_key_lbl:
+		var hide_g := gsm.get_action_glyph(&"hide_cover") if gsm else "H"
+		if hide_g == "UNBOUND" or hide_g == "--":
+			hide_g = "H"
+		_countdown_key_lbl.text = "HOLD %s / %s" % [interact_g, hide_g]
 	if _depth_hint_key:
 		_depth_hint_key.text = "%s / %s" % [up_g, down_g]
 	if _death_footer_hint:

@@ -8,20 +8,26 @@ extends CharacterBody3D
 ##   ledge_hang, ledge_pull_up, ledge_settle_down, climb_hold, climb_up, climb_down, valve_turn.
 ## - Complete pooled Chotu VFXRig + live wet-cobble water ripple broadcaster.
 
-const WALK_SPEED := 1.22
-const CROUCH_SPEED := 0.70
-const SPRINT_SPEED := 2.25
-const GRAB_MOVE_SPEED := 0.70
-const HOLD_WALK_SPEED := 0.96
-const CLIMB_SPEED := 1.55
+# Atmospheric haunted stealth pacing — tuned 1:1 to tiny 0.66m Chotu's leg stride (ZERO sliding/gliding!)
+const WALK_SPEED := 0.86
+const CROUCH_SPEED := 0.50
+const SPRINT_SPEED := 1.78
+const GRAB_MOVE_SPEED := 0.52
+const HOLD_WALK_SPEED := 0.68
+const CLIMB_SPEED := 1.40
 
-const GROUND_ACCEL := 11.5
-const GROUND_DECEL := 16.5
-const AIR_ACCEL := 7.8
+# Measured native 1.0x animation ground coverage at 0.66m character height (m/s)
+const WALK_ANIM_STRIDE_SPEED := 0.41
+const CROUCH_ANIM_STRIDE_SPEED := 0.29
+const SPRINT_ANIM_STRIDE_SPEED := 0.86
 
-const GRAVITY := 21.5
-const JUMP_VELOCITY := 5.85 # Grounded miniature hop (~0.79m apex, proportional to 0.64m Chotu)
-const JUMP_RELEASE_MULT := 0.55
+const GROUND_ACCEL := 10.5
+const GROUND_DECEL := 16.0
+const AIR_ACCEL := 7.2
+
+const GRAVITY := 22.5
+const JUMP_VELOCITY := 4.55 # Small grounded child-sized hop (~0.46m apex, ~70% of Chotu's 0.64m height)
+const JUMP_RELEASE_MULT := 0.52
 const COYOTE_TIME := 0.14
 const JUMP_BUFFER_TIME := 0.15
 
@@ -75,6 +81,8 @@ var is_crouching: bool = false
 var is_sprinting: bool = false
 var is_in_puddle: bool = false
 var is_in_crawlspace: bool = false
+var is_hidden_in_spot: bool = false
+var is_grabbed_by_giant: bool = false
 var is_climbing: bool = false
 var is_hoisting_ledge: bool = false
 var is_dead: bool = false
@@ -97,6 +105,10 @@ var _carry_phase: CarryPhase = CarryPhase.NONE
 var _carry_timer: float = 0.0
 var _is_turning_valve: bool = false
 var _nearby_interactables: Array[Node] = []
+var _nearby_hiding_spots: Array[HidingSpot] = []
+var _active_hiding_spot: HidingSpot = null
+var _hide_hold_timer: float = 0.0
+var _hide_pre_pos: Vector3 = Vector3.ZERO
 var _active_cable: ClimbableCable = null
 var _external_wind_x: float = 0.0
 var _target_visual_yaw: float = 0.0
@@ -706,6 +718,96 @@ func unregister_interactable(node: Node) -> void:
 	if _grabbed_prop == node:
 		_release_grab()
 
+func register_hiding_spot(spot: HidingSpot) -> void:
+	if spot != null and not _nearby_hiding_spots.has(spot):
+		_nearby_hiding_spots.append(spot)
+
+func unregister_hiding_spot(spot: HidingSpot) -> void:
+	_nearby_hiding_spots.erase(spot)
+	if not is_hidden_in_spot and _active_hiding_spot == spot:
+		_active_hiding_spot = null
+		_hide_hold_timer = 0.0
+
+func _get_nearest_hiding_spot() -> HidingSpot:
+	var best: HidingSpot = null
+	var best_d := 2.65
+	for i in range(_nearby_hiding_spots.size() - 1, -1, -1):
+		var s := _nearby_hiding_spots[i]
+		if not is_instance_valid(s):
+			_nearby_hiding_spots.remove_at(i)
+			continue
+		var d := global_position.distance_to(s.global_position)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+func enter_giant_grab() -> void:
+	if is_dead:
+		return
+	is_grabbed_by_giant = true
+	if is_hidden_in_spot:
+		_exit_hiding_spot_immediately()
+	_release_grab()
+	if _carried_prop != null and is_instance_valid(_carried_prop):
+		_carried_prop.release_carry(global_position + Vector3(0.0, 0.25, 0.0), Vector3.ZERO)
+		_carried_prop = null
+	_carry_phase = CarryPhase.NONE
+	_ledge_phase = LedgePhase.NONE
+	_valve_phase = ValvePhase.NONE
+	is_climbing = false
+	velocity = Vector3.ZERO
+	if _collision_shape:
+		_collision_shape.set_deferred("disabled", true)
+	GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+
+func _exit_hiding_spot_immediately() -> void:
+	is_hidden_in_spot = false
+	_hide_hold_timer = 0.0
+	if _active_hiding_spot != null and is_instance_valid(_active_hiding_spot):
+		_active_hiding_spot.set_occupied(false)
+	_active_hiding_spot = null
+	if _collision_shape:
+		_collision_shape.disabled = false
+	GullyEventBus.hide_state_changed.emit(false, "")
+	_emit_exposure()
+
+func _process_hiding_state(delta: float) -> void:
+	velocity = Vector3.ZERO
+	if _active_hiding_spot == null or not is_instance_valid(_active_hiding_spot):
+		_exit_hiding_spot_immediately()
+		return
+	var target_pos := _active_hiding_spot.get_hide_world_position()
+	global_position = global_position.lerp(target_pos, clampf(delta * 10.0, 0.0, 1.0))
+	_target_visual_yaw = PI * 0.5 # Peek subtly outward toward the camera/alley while huddled in shadow
+	_apply_crouch_capsule(true)
+	is_crouching = true
+	_play_anim("crouch_walk", 0.14, 0.0)
+	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
+
+	var hold_btn := Input.is_action_pressed("hide_cover") or Input.is_action_pressed("interact")
+	var req := maxf(_active_hiding_spot.hold_exit_duration, 0.22)
+	if hold_btn:
+		_hide_hold_timer += delta
+		var pct := clampi(int(round((_hide_hold_timer / req) * 100.0)), 0, 100)
+		GullyEventBus.interaction_hint_changed.emit(true, "Exiting Cover (%d%%)" % pct, global_position + Vector3(0.0, 0.72, 0.0))
+		if _hide_hold_timer >= req:
+			var exit_pos := _active_hiding_spot.get_exit_world_position()
+			_active_hiding_spot.set_occupied(false)
+			_active_hiding_spot = null
+			is_hidden_in_spot = false
+			_hide_hold_timer = 0.0
+			global_position = Vector3(exit_pos.x, maxf(exit_pos.y, _hide_pre_pos.y), track_z_center if not is_4d_movement_active else clampf(exit_pos.z, z_bound_min, z_bound_max))
+			if _collision_shape:
+				_collision_shape.disabled = false
+			GullyAudioManager.play_sfx("sfx_chotu_hide_exit", global_position, true, 8.0)
+			GullyEventBus.hide_state_changed.emit(false, "")
+			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+			_emit_exposure()
+	else:
+		_hide_hold_timer = maxf(0.0, _hide_hold_timer - delta * 2.5)
+		GullyEventBus.interaction_hint_changed.emit(true, "Hold to Unhide", global_position + Vector3(0.0, 0.72, 0.0))
+
 func _on_tension_changed(tension: float, _tier: int) -> void:
 	if tension - _prev_tension >= 0.25 and tension >= 0.45:
 		_trigger_fear_flinch()
@@ -756,6 +858,18 @@ func _physics_process(delta: float) -> void:
 	var prev_yaw := _visual_root.rotation.y if _visual_root else 0.0
 	if _visual_root:
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_visual_yaw, clampf(turn_lerp_speed * delta, 0.0, 1.0))
+
+	# 0a. Grabbed & lifted by a hunting Giant Colossus — helpless flail until devoured!
+	if is_grabbed_by_giant:
+		velocity = Vector3.ZERO
+		_play_anim("jump", 0.08, 1.35)
+		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.AIR_FALL_FLAIL, 1.0, 0.0, 0.0)
+		return
+
+	# 0b. Safely tucked inside a HidingSpot alcove (invisible to Rats, Dogs, Giants, Cats, Bandars!)
+	if is_hidden_in_spot:
+		_process_hiding_state(delta)
+		return
 
 	# 1. Multi-phase Ledge Grab -> Hang -> Pull Body Up -> Settle Down!
 	if _ledge_phase != LedgePhase.NONE:
@@ -1344,6 +1458,35 @@ func _handle_interactions() -> void:
 			_carry_timer = 0.0
 		return
 
+	# Dedicated Press-and-Hold Hiding Spot check (works with [E] Interact or [H] Hide!)
+	var hide_spot := _get_nearest_hiding_spot()
+	if hide_spot != null and _grabbed_prop == null and _carried_prop == null and not is_climbing:
+		var hold_hide := Input.is_action_pressed("hide_cover") or Input.is_action_pressed("interact")
+		var req_enter := maxf(hide_spot.hold_enter_duration, 0.24)
+		if hold_hide:
+			_hide_hold_timer += get_physics_process_delta_time()
+			var pct := clampi(int(round((_hide_hold_timer / req_enter) * 100.0)), 0, 100)
+			GullyEventBus.interaction_hint_changed.emit(true, "Hiding in %s (%d%%)" % [hide_spot.spot_label, pct], hide_spot.global_position + Vector3(0.0, 0.85, 0.0))
+			if _hide_hold_timer >= req_enter:
+				_hide_pre_pos = global_position
+				_active_hiding_spot = hide_spot
+				hide_spot.set_occupied(true)
+				is_hidden_in_spot = true
+				_hide_hold_timer = 0.0
+				velocity = Vector3.ZERO
+				if _collision_shape:
+					_collision_shape.disabled = true
+				GullyAudioManager.play_sfx("sfx_chotu_hide_enter", global_position, true, 8.0)
+				GullyEventBus.hide_state_changed.emit(true, hide_spot.spot_label)
+				_emit_exposure()
+			return
+		else:
+			_hide_hold_timer = maxf(0.0, _hide_hold_timer - get_physics_process_delta_time() * 2.5)
+			GullyEventBus.interaction_hint_changed.emit(true, "Hold to Hide — %s" % hide_spot.spot_label, hide_spot.global_position + Vector3(0.0, 0.85, 0.0))
+			return
+	else:
+		_hide_hold_timer = 0.0
+
 	var nearest := _get_nearest_interactable()
 	if nearest:
 		var label := "Grab"
@@ -1757,9 +1900,10 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 
 	# Crate Grabbing + Front Push / Front Pull / Back-Facing Drag!
 	if _grabbed_prop != null:
+		var push_spd := clampf(absf(velocity.x) / 0.40, 0.65, 1.55)
 		if _drag_from_back:
 			if absf(input_x) > 0.08:
-				_play_anim("walk", 0.12, 0.82)
+				_play_anim("walk", 0.12, push_spd)
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DRAG_BACK_PULL, 0.0, 0.0)
 			else:
 				_play_anim("idle", 0.14, 0.65)
@@ -1767,7 +1911,7 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		else:
 			var push_dot := input_x * float(_drag_crate_side)
 			if absf(input_x) > 0.08:
-				_play_anim("walk", 0.12, 0.78 if push_dot >= 0.0 else -0.72)
+				_play_anim("walk", 0.12, push_spd if push_dot >= 0.0 else -push_spd * 0.92)
 				if push_dot >= 0.0:
 					_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_PUSH_WALK, 0.0, 0.0)
 				else:
@@ -1780,7 +1924,7 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	# Carrying / Holding Prop Idle + Holding Walk!
 	if _carried_prop != null:
 		if moving:
-			_play_anim("walk", 0.12, clampf(horiz_speed / HOLD_WALK_SPEED, 0.72, 1.15))
+			_play_anim("walk", 0.12, clampf(horiz_speed / WALK_ANIM_STRIDE_SPEED, 0.75, 2.05))
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_WALK, 0.0, turn_look, interest_look)
 		else:
 			_play_anim("idle", 0.16, 0.85)
@@ -1851,10 +1995,10 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	if _anim_player == null:
 		return
 
-	# Sync skeletal animation playback speed strictly to actual ground travel velocity (eliminates foot-gliding!)
+	# Sync skeletal leg cadence strictly 1:1 to true ground travel velocity vs clip stride (ZERO foot-sliding!)
 	if is_crouching:
 		if moving:
-			var crouch_rate := clampf(horiz_speed / CROUCH_SPEED, 0.45, 1.25)
+			var crouch_rate := clampf(horiz_speed / CROUCH_ANIM_STRIDE_SPEED, 0.55, 2.15)
 			_play_anim("crouch_walk", 0.14, crouch_rate)
 		else:
 			if _current_logical_anim != "crouch_hold":
@@ -1866,10 +2010,10 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 					_anim_player.speed_scale = 0.0
 					_current_logical_anim = "crouch_hold"
 	elif is_sprinting:
-		var sprint_rate := clampf(horiz_speed / SPRINT_SPEED, 0.68, 1.25)
+		var sprint_rate := clampf(horiz_speed / SPRINT_ANIM_STRIDE_SPEED, 0.75, 2.35)
 		_play_anim("sprint", 0.10, sprint_rate)
 	elif moving:
-		var walk_rate := clampf(horiz_speed / WALK_SPEED, 0.48, 1.28)
+		var walk_rate := clampf(horiz_speed / WALK_ANIM_STRIDE_SPEED, 0.55, 2.35)
 		_play_anim("walk", 0.12, walk_rate)
 	else:
 		_play_anim("idle", 0.18, 1.0)
@@ -1889,6 +2033,9 @@ func _play_anim(logical_name: String, blend: float = 0.12, speed_scale: float = 
 
 func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 	is_dead = true
+	is_grabbed_by_giant = false
+	if is_hidden_in_spot:
+		_exit_hiding_spot_immediately()
 	_release_grab()
 	if _carried_prop != null and is_instance_valid(_carried_prop):
 		_carried_prop.release_carry(global_position + Vector3(0.0, 0.25, 0.0), Vector3.ZERO)
@@ -1908,7 +2055,7 @@ func _on_player_died(_cause: StringName, killer_pos: Vector3) -> void:
 		_anim_player.speed_scale = 0.22
 	if _death_tween and _death_tween.is_running():
 		_death_tween.kill()
-	if _visual_root:
+	if _visual_root and _cause != &"giant_devour":
 		var away_dir := -facing_sign
 		if killer_pos != Vector3.ZERO and absf(killer_pos.x - global_position.x) > 0.05:
 			away_dir = 1 if (global_position.x >= killer_pos.x) else -1
@@ -1932,6 +2079,11 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	global_position = spawn_pos
 	velocity = Vector3.ZERO
 	is_dead = false
+	is_grabbed_by_giant = false
+	_exit_hiding_spot_immediately()
+	_nearby_hiding_spots.clear()
+	if _collision_shape:
+		_collision_shape.disabled = false
 	is_hoisting_ledge = false
 	_ledge_phase = LedgePhase.NONE
 	_valve_phase = ValvePhase.NONE
