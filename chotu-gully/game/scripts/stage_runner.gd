@@ -335,7 +335,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_kill_pit(self, "GutterGap_01", Vector3(15.55, -0.95, 0.0), Vector3(0.54, 0.68, 3.8), &"gutter_fall")
 	GrayboxStageFactory.add_glb_prop(
 		self, "StormGrate_GutterWall", Vector3(15.55, 0.0, -2.32), S01_GRATE, 2.25, 0.0,
-		{"roughness": 0.60, "metallic": 0.36, "enable_rim": true}
+		{"roughness": 0.60, "metallic": 0.36, "enable_rim": true, "fit_solid_to_aabb": true}
 	)
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_01B", 15.86, 111.5, 0.0, 3.8, S01_COBBLE)
 
@@ -345,7 +345,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Gutter", Vector3(15.6, 3.75, -2.08), Color(0.95, 0.72, 0.38), 2.2, 10.5)
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Bench", Vector3(24.8, 3.55, -2.08), Color(1.0, 0.64, 0.26), 2.4, 10.0)
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Shutter", Vector3(32.0, 3.55, -2.08), Color(1.0, 0.64, 0.26), 2.4, 10.0)
-	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Paan", Vector3(43.2, 4.15, -1.78), Color(1.0, 0.70, 0.28), 2.9, 12.5)
+	var paan_flood := GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Paan", Vector3(43.2, 4.15, -1.78), Color(1.0, 0.70, 0.28), 2.9, 12.5)
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Shelter", Vector3(63.2, 3.55, -2.02), Color(1.0, 0.68, 0.30), 2.6, 10.5)
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_DrainCold", Vector3(71.0, 3.45, -1.45), Color(0.42, 0.70, 0.96), 2.0, 9.5, false, false)
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Colossus", Vector3(84.2, 4.25, -2.02), Color(1.0, 0.56, 0.26), 2.8, 13.0)
@@ -395,8 +395,13 @@ func _build_stage_01() -> Vector3:
 	auto_hl.spot_angle = 30.0
 	s01_auto.add_child(auto_hl)
 	GrayboxStageFactory.add_hiding_spot(
-		self, "HideSpot_SpawnRickshaw", Vector3(10.6, 0.0, -0.55), "Rickshaw Shadow",
-		Vector3(0.0, 0.0, -0.62), Vector3(0.0, 0.0, 0.48), Vector3(2.1, 1.8, 2.2)
+		self, "HideSpot_SpawnRickshaw", Vector3(11.1, 0.0, -0.58), "Rickshaw Crate",
+		Vector3(0.0, 0.0, -0.52), Vector3(0.0, 0.0, 0.52), Vector3(2.1, 1.8, 2.2), "crate"
+	)
+	# Contextual 4D weave zone around Stage01_AutoRickshaw so Chotu can naturally sidestep around its solid front wheel!
+	GrayboxStageFactory.add_depth_walk_zone(
+		self, "DepthZone_S01_AutoWheel", "Auto-Rickshaw",
+		Vector3(8.2, 1.0, 0.0), Vector3(6.2, 2.6, 3.2), -0.95, 0.95, 0.0
 	)
 
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_01", 12.6, 0.0, 2.8)
@@ -498,10 +503,11 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 
-	# Beat 1.2B: Paan Courtyard (4D W/S Explore) + Exact-AABB Shuttered Paan Stall (ZERO ghost clipping!) + Active Hound!
+	# Beat 1.2B: Paan Courtyard (4D W/S Explore) + Full-Footprint Solid Shuttered Paan Stall (ZERO ghost walking!)
+	# + Walkable Stone Steps leading up to Stage 01 Animated Electric Meter Box + Active Hound!
 	GrayboxStageFactory.add_glb_prop(
-		self, "ShutteredPaanStall_Solid", Vector3(43.2, 0.0, -2.72), S01_PAAN, 3.65, 0.0,
-		{"roughness": 0.66, "fit_solid_to_aabb": true, "solid_margin_xz": 0.96}
+		self, "ShutteredPaanStall_Solid", Vector3(43.2, 0.0, -2.55), S01_PAAN, 3.65, 0.0,
+		{"roughness": 0.66, "fit_solid_to_aabb": true, "solid_margin_xz": 1.04}
 	)
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
@@ -524,18 +530,63 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 	GrayboxStageFactory.add_hiding_spot(
-		self, "HideSpot_PaanAlcove", Vector3(40.2, 0.0, -0.78), "Paan Stall Nook",
-		Vector3(0.0, 0.0, -0.62), Vector3(0.0, 0.0, 0.52), Vector3(2.0, 1.85, 2.1)
+		self, "HideSpot_PaanAlcove", Vector3(40.0, 0.0, -0.68), "Paan Stall Crate",
+		Vector3(0.0, 0.0, -0.52), Vector3(0.0, 0.0, 0.54), Vector3(2.0, 1.85, 2.1), "crate"
 	)
+
+	# Walkable stone steps climbing up to the Stage 01 Electric Meter Box so Chotu steps UP to chest height before opening door & cutting wire!
+	var s01_meter_ramp := GrayboxStageFactory.add_smooth_step_ramp(self, "S01_MeterStepsRamp", 46.15, 47.45, 0.0, 0.66, 1.10)
+	s01_meter_ramp.position.z = -1.62
+	var s01_meter_landing := StaticBody3D.new()
+	s01_meter_landing.name = "S01_MeterStepLanding"
+	s01_meter_landing.collision_layer = 1
+	s01_meter_landing.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+	s01_meter_landing.position = Vector3(48.05, 0.33, -1.62)
+	var s01_ml_col := CollisionShape3D.new()
+	var s01_ml_box := BoxShape3D.new()
+	s01_ml_box.size = Vector3(1.25, 0.66, 1.05)
+	s01_ml_col.shape = s01_ml_box
+	s01_meter_landing.add_child(s01_ml_col)
+	add_child(s01_meter_landing)
+	GrayboxStageFactory.add_glb_prop(
+		self, "S01_MeterStoneSteps_Visual", Vector3(47.35, 0.0, -1.62), S01_STEPS, 0.68, -90.0,
+		{"box_size": Vector3(2.55, 0.68, 1.08), "roughness": 0.72, "enable_rim": true}
+	)
+	var s01_meter_box := GrayboxStageFactory.add_inspectable_clue(
+		self,
+		"ElectricMeterBox_01",
+		Vector3(48.05, 0.68, -2.18),
+		"Cut Meter Wire",
+		"Wire snipped! The courtyard sodium lamp sparks dark — slip past the stray hound in shadow.",
+		S02_METER,
+		1.45,
+		0.0,
+		{
+			"inspected_label": "Reconnect Wire",
+			"sfx_id": "sfx_s2_valve_wheel_turn_oneshot",
+			"highlight_color": Color(0.55, 0.82, 1.0),
+			"highlight_energy": 1.1,
+			"roughness": 0.52,
+			"metallic": 0.4,
+			"solid_body": true,
+			"trigger_size": Vector3(1.9, 1.9, 1.6),
+			"trigger_offset": Vector3(0.0, 0.45, 0.62),
+		}
+	)
+	s01_meter_box.stand_y_offset = -0.02
+	s01_meter_box.stand_z_offset = 0.56
+	s01_meter_box.toggle_light_paths.append(s01_meter_box.get_path_to(paan_flood))
+	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_01", Vector3(48.05, 1.32, -1.82))
+
 	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryLota", Vector3(38.0, 0.16, 0.28), "Brass Lota", "lota")
 
 	# Active Stray Hound Stalker sleeping/prowling in the Paan Courtyard!
 	var s01_dog := DOG_SCENE.instantiate() as DogStalker
 	s01_dog.name = "DogStalker_S01"
-	s01_dog.position = Vector3(47.4, 0.0, -0.82)
+	s01_dog.position = Vector3(47.4, 0.0, -0.42)
 	s01_dog.patrol_min_x = 39.5
 	s01_dog.patrol_max_x = 54.5
-	s01_dog.patrol_min_z = -1.25
+	s01_dog.patrol_min_z = -0.95
 	s01_dog.patrol_max_z = 1.20
 	s01_dog.start_sleeping = true
 	s01_dog.ambient_only = false
@@ -555,10 +606,10 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 
-	# Contextual 4-Way Courtyard around the Diya, Paan Stall & Hound (W/S unlocks full 3D walk & turning!)
+	# Contextual 4-Way Courtyard around the Diya, Paan Stall, Meter Steps & Hound (W/S unlocks full 3D walk & turning!)
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_S01_PaanCourtyard", "Paan Courtyard",
-		Vector3(44.5, 1.2, 0.0), Vector3(17.5, 3.4, 4.0), -1.15, 1.28, 0.0
+		Vector3(44.5, 1.2, 0.0), Vector3(17.5, 3.6, 4.4), -1.78, 1.28, 0.0
 	)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_PaanCourtyard", Vector3(45.5, 1.4, 0.0), Vector3(17.0, 4.2, 3.4),
@@ -795,8 +846,13 @@ func _build_stage_02() -> Vector3:
 	headlight.spot_angle = 32.0
 	rickshaw_vis.add_child(headlight)
 	GrayboxStageFactory.add_hiding_spot(
-		self, "HideSpot_YardAuto", Vector3(121.2, 0.0, -0.55), "Rickshaw Shadow",
-		Vector3(0.0, 0.0, -0.62), Vector3(0.0, 0.0, 0.48), Vector3(2.1, 1.85, 2.1)
+		self, "HideSpot_YardAuto", Vector3(121.4, 0.0, -0.58), "Rickshaw Crate",
+		Vector3(0.0, 0.0, -0.52), Vector3(0.0, 0.0, 0.52), Vector3(2.1, 1.85, 2.1), "crate"
+	)
+	# Contextual 4D weave zone around DelhiAutoRickshaw_01 so Chotu can sidestep cleanly around its collidable front wheel!
+	GrayboxStageFactory.add_depth_walk_zone(
+		self, "DepthZone_S02_AutoWheel", "Auto-Rickshaw",
+		Vector3(118.0, 1.0, 0.0), Vector3(6.6, 2.6, 3.2), -0.95, 0.95, 0.0
 	)
 
 	GrayboxStageFactory.add_inspectable_clue(
@@ -817,30 +873,52 @@ func _build_stage_02() -> Vector3:
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_02A", 2, Vector3(118.0, 0.2, 0.0))
 
-	# Interactive Sparking Delhi Electric Meter Box bolted flush onto rear brick wall (reachable in 4D Yard!)
+	# Walkable stone steps leading up to the Stage 02 Electric Meter Box so Chotu climbs up to chest height before opening door & cutting wire!
+	var s02_meter_ramp := GrayboxStageFactory.add_smooth_step_ramp(self, "S02_MeterStepsRamp", 125.10, 126.40, 0.0, 0.68, 1.12)
+	s02_meter_ramp.position.z = -1.62
+	var s02_meter_landing := StaticBody3D.new()
+	s02_meter_landing.name = "S02_MeterStepLanding"
+	s02_meter_landing.collision_layer = 1
+	s02_meter_landing.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+	s02_meter_landing.position = Vector3(127.0, 0.34, -1.62)
+	var s02_ml_col := CollisionShape3D.new()
+	var s02_ml_box := BoxShape3D.new()
+	s02_ml_box.size = Vector3(1.28, 0.68, 1.08)
+	s02_ml_col.shape = s02_ml_box
+	s02_meter_landing.add_child(s02_ml_col)
+	add_child(s02_meter_landing)
+	GrayboxStageFactory.add_glb_prop(
+		self, "S02_MeterStoneSteps_Visual", Vector3(126.30, 0.0, -1.62), S01_STEPS, 0.70, -90.0,
+		{"box_size": Vector3(2.60, 0.70, 1.10), "roughness": 0.72, "enable_rim": true}
+	)
+
+	# Interactive Sparking Delhi Electric Meter Box bolted flush onto rear brick wall (with solid body & animated hinged door!)
 	var meter_box := GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"ElectricMeterBox_02",
-		Vector3(127.0, 0.72, -2.18),
-		"Cut Power",
-		"Fuse snapped! The harsh yard floodlight dies — shadows cover your approach.",
+		Vector3(127.0, 0.70, -2.18),
+		"Cut Meter Wire",
+		"Wire snipped! The harsh yard floodlight dies — shadows cover your approach.",
 		S02_METER,
-		2.05,
+		1.55,
 		0.0,
 		{
-			"inspected_label": "Restore Power",
+			"inspected_label": "Reconnect Wire",
 			"sfx_id": "sfx_s2_valve_wheel_turn_oneshot",
 			"highlight_color": Color(0.55, 0.82, 1.0),
 			"highlight_energy": 1.2,
 			"roughness": 0.52,
 			"metallic": 0.4,
-			"trigger_size": Vector3(2.2, 2.2, 2.2),
-			"trigger_offset": Vector3(0.0, 0.35, 1.05),
+			"solid_body": true,
+			"trigger_size": Vector3(2.0, 2.0, 1.7),
+			"trigger_offset": Vector3(0.0, 0.45, 0.62),
 		}
 	)
+	meter_box.stand_y_offset = -0.02
+	meter_box.stand_z_offset = 0.56
 	meter_box.toggle_light_paths.append(meter_box.get_path_to(yard_flood))
 	GrayboxStageFactory.add_warm_lantern(self, "MeterSparkLight", Vector3(127.0, 1.82, -1.78), Color(0.52, 0.84, 1.0), 1.4, 5.2, true, false)
-	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.78, -1.80))
+	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.42, -1.80))
 
 	# Wide Contextual 4-Way Yard covering Meter Box (X=127), Tin Cans (138), Dog Awning (154) & Veg Crate (165)!
 	GrayboxStageFactory.add_depth_walk_zone(
@@ -1013,8 +1091,8 @@ func _build_stage_02() -> Vector3:
 	GrayboxStageFactory.add_glb_push_crate(self, "RaddiCrate_02", Vector3(204.0, 0.50, 0.0), 197.0, 217.5, S02_RADDI)
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(212.0, 1.3, 0.0), Vector3(209.5, 1.45, -0.5), true, "", 0.0)
 	GrayboxStageFactory.add_glb_prop(
-		self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -2.72), S01_PAAN, 3.65, 0.0,
-		{"roughness": 0.68, "fit_solid_to_aabb": true, "solid_margin_xz": 0.96}
+		self, "OutskirtsPaanKiosk", Vector3(214.0, 0.0, -2.55), S01_PAAN, 3.65, 0.0,
+		{"roughness": 0.68, "fit_solid_to_aabb": true, "solid_margin_xz": 1.04}
 	)
 
 	# Retaining Wall Ledge Ascent -> Exit Portal + Solid Right Boundary Wall

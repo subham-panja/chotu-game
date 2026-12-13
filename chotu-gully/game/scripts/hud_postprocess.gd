@@ -10,6 +10,7 @@ extends CanvasLayer
 ## - Minimal rotating brass diya autosave emblem on checkpoint reached
 
 var _tension_rect: ColorRect
+var _post_buffer_copy: BackBufferCopy
 var _death_rect: ColorRect
 var _hud_root: Control
 
@@ -80,10 +81,13 @@ var _whisper_root: Control
 var _whisper_label: Label
 var _whisper_tween: Tween
 
-# Compact, always-readable bottom Gameplay Controls Strip + contextual [W/S] Explore badge
+# Ephemeral bottom Gameplay Controls Strip (shows briefly at stage start, then auto-hides cleanly)
 var _controls_bar_wrap: CenterContainer
 var _controls_bar_panel: PanelContainer
 var _controls_bar_tween: Tween
+var _controls_bar_dismissed: bool = false
+var _controls_bar_timer: float = 0.0
+var _controls_bar_move_acc: float = 0.0
 var _ctrl_move_key: Label
 var _ctrl_jump_key: Label
 var _ctrl_crouch_key: Label
@@ -183,6 +187,7 @@ func _process(delta: float) -> void:
 	_update_world_hint_projection(real_dt)
 	_update_stealth_crest(real_dt)
 	_update_countdown_banner_visuals()
+	_update_controls_bar_autohide(real_dt)
 	if _tut_auto_hide_timer > 0.0 and not get_tree().paused:
 		_tut_auto_hide_timer -= real_dt
 		if _tut_auto_hide_timer <= 0.0:
@@ -279,17 +284,19 @@ func _build_overlays() -> void:
 		_tension_rect.material = mat
 	add_child(_tension_rect)
 
-	# 1b. BackBufferCopy so DeathDesaturate reads the composited TensionLens frame cleanly
-	var bbc := BackBufferCopy.new()
-	bbc.name = "PostProcessBufferCopy"
-	bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	add_child(bbc)
+	# 1b. BackBufferCopy — disabled during normal gameplay to eliminate full-viewport GPU copy every frame!
+	_post_buffer_copy = BackBufferCopy.new()
+	_post_buffer_copy.name = "PostProcessBufferCopy"
+	_post_buffer_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_post_buffer_copy.visible = false
+	add_child(_post_buffer_copy)
 
-	# 2. Noir Black-and-White Death Desaturation + Film Grain + Fade-to-Black Curtain
+	# 2. Noir Black-and-White Death Desaturation + Film Grain + Fade-to-Black Curtain (only visible during death/respawn)
 	_death_rect = ColorRect.new()
 	_death_rect.name = "DeathDesaturate"
 	_death_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_death_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_death_rect.visible = false
 	var d_shader := load("res://game/assets/vfx/death_desaturate.gdshader") as Shader
 	if d_shader:
 		var dmat := ShaderMaterial.new()
@@ -1080,17 +1087,55 @@ func _build_controls_whisper() -> void:
 
 	_controls_bar_panel.add_child(row)
 	_controls_bar_wrap.add_child(_controls_bar_panel)
-	_controls_bar_wrap.modulate.a = 0.86
+	_controls_bar_wrap.modulate.a = 0.0
+	_controls_bar_wrap.visible = false
+	_controls_bar_dismissed = true
 	_hud_root.add_child(_controls_bar_wrap)
 
 func _show_first_stage_controls_whisper() -> void:
-	# Ensure the bottom gameplay controls bar stays visible on desktop/gamepad
-	if _controls_bar_wrap and not PlatformBridge.is_mobile_platform():
-		_controls_bar_wrap.visible = true
-		if _controls_bar_tween and _controls_bar_tween.is_running():
-			_controls_bar_tween.kill()
-		_controls_bar_tween = create_tween()
-		_controls_bar_tween.tween_property(_controls_bar_wrap, "modulate:a", 0.88, 0.45).set_trans(Tween.TRANS_SINE)
+	# Show the bottom controls bar ONLY on stage start for a few seconds, then fade it out and remove automatically!
+	if _controls_bar_wrap == null or PlatformBridge.is_mobile_platform():
+		return
+	_controls_bar_dismissed = false
+	_controls_bar_timer = 5.5
+	_controls_bar_move_acc = 0.0
+	_controls_bar_wrap.visible = true
+	_controls_bar_wrap.modulate.a = 0.0
+	if _controls_bar_tween and _controls_bar_tween.is_running():
+		_controls_bar_tween.kill()
+	_controls_bar_tween = create_tween()
+	_controls_bar_tween.tween_property(_controls_bar_wrap, "modulate:a", 0.86, 0.45).set_trans(Tween.TRANS_SINE)
+
+func _dismiss_controls_bar() -> void:
+	if _controls_bar_dismissed or _controls_bar_wrap == null:
+		return
+	_controls_bar_dismissed = true
+	_controls_bar_timer = 0.0
+	if _controls_bar_tween and _controls_bar_tween.is_running():
+		_controls_bar_tween.kill()
+	_controls_bar_tween = create_tween()
+	_controls_bar_tween.tween_property(_controls_bar_wrap, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+	_controls_bar_tween.tween_callback(func() -> void:
+		if _controls_bar_dismissed and _controls_bar_wrap != null:
+			_controls_bar_wrap.visible = false
+	)
+
+func _update_controls_bar_autohide(real_dt: float) -> void:
+	if _controls_bar_dismissed or _controls_bar_wrap == null or not _controls_bar_wrap.visible:
+		return
+	if get_tree().paused:
+		return
+	_controls_bar_timer -= real_dt
+	var active_input := (
+		absf(Input.get_axis("move_left", "move_right")) > 0.2
+		or Input.is_action_pressed("jump")
+		or Input.is_action_pressed("crouch")
+		or Input.is_action_pressed("interact")
+	)
+	if active_input:
+		_controls_bar_move_acc += real_dt
+	if _controls_bar_timer <= 0.0 or _controls_bar_move_acc >= 2.2:
+		_dismiss_controls_bar()
 
 func _build_death_overlay() -> void:
 	_death_overlay = Control.new()
@@ -1200,12 +1245,10 @@ func _on_story_whisper(text: String, duration: float) -> void:
 	var hold_sec := maxf(1.8, duration)
 	_whisper_tween = create_tween()
 	_whisper_tween.tween_property(_whisper_root, "modulate:a", 1.0, 0.38).set_trans(Tween.TRANS_SINE)
-	if _controls_bar_wrap:
-		_whisper_tween.parallel().tween_property(_controls_bar_wrap, "modulate:a", 0.14, 0.30).set_trans(Tween.TRANS_SINE)
+	if _controls_bar_wrap and _controls_bar_wrap.visible and not _controls_bar_dismissed:
+		_dismiss_controls_bar()
 	_whisper_tween.tween_interval(hold_sec)
 	_whisper_tween.tween_property(_whisper_root, "modulate:a", 0.0, 0.95).set_trans(Tween.TRANS_SINE)
-	if _controls_bar_wrap:
-		_whisper_tween.parallel().tween_property(_controls_bar_wrap, "modulate:a", 0.88, 0.65).set_trans(Tween.TRANS_SINE)
 
 func _on_exposure_changed(_exposure: float, in_crawlspace: bool) -> void:
 	_in_crawlspace = in_crawlspace
@@ -1303,7 +1346,10 @@ func _on_player_died(cause: StringName, _pos: Vector3) -> void:
 	_death_ui_tween.parallel().tween_property(_death_overlay, "modulate:a", 1.0, 0.90).set_delay(0.32).set_trans(Tween.TRANS_SINE)
 
 	# Slow, dramatic Black & White color drain -> brief cold hold -> smooth fade to black
+	if _post_buffer_copy:
+		_post_buffer_copy.visible = true
 	if _death_rect and _death_rect.material is ShaderMaterial:
+		_death_rect.visible = true
 		var mat := _death_rect.material as ShaderMaterial
 		_death_shader_tween = create_tween().set_ignore_time_scale(true)
 		_death_shader_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("desat_amount", v), 0.0, 1.0, 1.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1330,7 +1376,7 @@ func _on_player_respawned(_pos: Vector3) -> void:
 	_death_ui_tween.tween_property(_death_overlay, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 	_death_ui_tween.parallel().tween_property(_hud_root, "modulate:a", 1.0, 0.65).set_delay(0.20).set_trans(Tween.TRANS_SINE)
 
-	# Smoothly open from black and bleed monsoon color back into the world!
+	# Smoothly open from black and bleed monsoon color back into the world, then disable BackBufferCopy for full FPS!
 	if _death_rect and _death_rect.material is ShaderMaterial:
 		var mat := _death_rect.material as ShaderMaterial
 		_death_shader_tween = create_tween().set_ignore_time_scale(true)
@@ -1339,6 +1385,12 @@ func _on_player_respawned(_pos: Vector3) -> void:
 		_death_shader_tween.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("desat_amount", v), 1.0, 0.0, 0.92).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_death_shader_tween.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("vignette_amount", v), 0.90, 0.0, 0.85).set_trans(Tween.TRANS_SINE)
 		_death_shader_tween.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("grain_amount", v), 0.72, 0.0, 0.75).set_trans(Tween.TRANS_SINE)
+		_death_shader_tween.tween_callback(func() -> void:
+			if _death_rect:
+				_death_rect.visible = false
+			if _post_buffer_copy:
+				_post_buffer_copy.visible = false
+		)
 
 func _extract_hold_progress(raw_label: String) -> Dictionary:
 	var open_idx := raw_label.rfind("(")

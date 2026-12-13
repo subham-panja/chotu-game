@@ -1,191 +1,135 @@
 class_name HidingSpot
 extends Area3D
-## Dedicated Press-and-Hold Physical 3D Hiding Box / Wooden Crate / Brass Trunk / Shutter Alcove.
-## Automatically builds a real, solid-looking Old Delhi hiding shelter (never empty thin air!)
-## with open front entry, deep dark shadow interior, warm beckoning rim light, and diegetic
-## floating [HOLD E / H] HIDE prompt when Chotu approaches.
-
-@export var spot_label: String = "Wooden Hiding Crate"
-@export var box_style: String = "crate" # "crate", "trunk", "alcove"
-@export var hide_anchor_offset: Vector3 = Vector3(0.0, 0.0, -0.44)
-@export var exit_offset: Vector3 = Vector3(0.0, 0.0, 0.56)
-@export var hold_enter_duration: float = 0.42
-@export var hold_exit_duration: float = 0.36
+## Dedicated Press-and-Hold 3D GLB Hiding Shelter (Overturned Veg Crate / Brass Trunk / Jute Sacks).
+## Uses ONLY our real 3D GLB assets (zero procedural drawn BoxMesh planks!) with a solid
+## StaticBody3D collider so Chotu cannot ghost-walk through hiding props when passing by.
 
 const CRATE_GLB := "res://assets/stage02/s02_overturned_veg_crate_34.glb"
 const TRUNK_GLB := "res://assets/stage05/s05_brass_trunk_box_34.glb"
+const SACKS_GLB := "res://assets/stage01/s01_jute_sacks_34.glb"
+
+@export var spot_label: String = "Wooden Crate"
+@export var box_style: String = "crate" # "crate" | "trunk" | "alcove"
+@export var hide_anchor_offset: Vector3 = Vector3(0.0, 0.0, -0.46)
+@export var exit_offset: Vector3 = Vector3(0.0, 0.0, 0.56)
+@export var hold_enter_duration: float = 0.28
+@export var hold_exit_duration: float = 0.24
 
 var is_occupied: bool = false
-var _hint_beacon: MeshInstance3D = null
-var _box_root: Node3D = null
-var _interior_light: OmniLight3D = null
-var _prompt_label_3d: Label3D = null
-var _front_flap: Node3D = null
+var _visual_root: Node3D = null
+var _glb_model: Node3D = null
+var _solid_body: StaticBody3D = null
+var _solid_col: CollisionShape3D = null
+var _cue_light: OmniLight3D = null
+var _base_cue_energy: float = 0.55
 var _pulse_time: float = 0.0
 
 func _ready() -> void:
+	collision_layer = 1 << 4 # Layer 5: TriggerZone
+	collision_mask = 1 << 1  # Layer 2: Player
 	add_to_group("hiding_spot")
-	add_to_group("resettable_prop")
-	collision_layer = 1 << 4 # TriggerZone
-	collision_mask = 1 << 1  # Player
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	_build_physical_hiding_box()
-	_build_diegetic_shadow_cue()
+	_build_glb_shelter()
 
-func _build_physical_hiding_box() -> void:
-	_box_root = Node3D.new()
-	_box_root.name = "PhysicalHidingShelter"
-	_box_root.position = Vector3(0.0, 0.0, hide_anchor_offset.z)
-	add_child(_box_root)
+func _build_glb_shelter() -> void:
+	if _visual_root != null:
+		return
+	_visual_root = Node3D.new()
+	_visual_root.name = "HidingGlbShelter"
+	_visual_root.position = Vector3(hide_anchor_offset.x, 0.0, hide_anchor_offset.z - 0.14)
+	add_child(_visual_root)
 
-	# Build a sturdy, unmistakable Old Delhi hollow wooden crate / trunk shelter
-	# that Chotu visibly crawls/ducks INSIDE (back + left + right + roof + open front slats).
-	var is_trunk := (box_style == "trunk")
-	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color(0.24, 0.16, 0.10) if not is_trunk else Color(0.22, 0.17, 0.11)
-	wood_mat.roughness = 0.78 if not is_trunk else 0.56
-	wood_mat.metallic = 0.05 if not is_trunk else 0.38
-	wood_mat.rim_enabled = true
-	wood_mat.rim = 0.35
+	# Choose authentic GLB asset for the hiding spot style (NEVER drawn procedural BoxMesh planks!)
+	var chosen_glb := CRATE_GLB
+	var target_h := 1.08
+	var yaw_deg := 0.0
+	var roughness := 0.78
+	var metallic := 0.08
+	if box_style == "trunk":
+		chosen_glb = TRUNK_GLB
+		target_h = 1.04
+		yaw_deg = 8.0
+		roughness = 0.46
+		metallic = 0.52
+	elif box_style == "alcove":
+		chosen_glb = SACKS_GLB if ResourceLoader.exists(SACKS_GLB) else CRATE_GLB
+		target_h = 1.16
+		yaw_deg = -14.0
+		roughness = 0.86
+		metallic = 0.04
+	else:
+		chosen_glb = CRATE_GLB
+		target_h = 1.08
+		yaw_deg = 6.0
+		roughness = 0.78
+		metallic = 0.06
 
-	var trim_mat := StandardMaterial3D.new()
-	trim_mat.albedo_color = Color(0.62, 0.44, 0.18) if is_trunk else Color(0.16, 0.11, 0.07)
-	trim_mat.roughness = 0.44 if is_trunk else 0.85
-	trim_mat.metallic = 0.65 if is_trunk else 0.15
+	if not ResourceLoader.exists(chosen_glb):
+		chosen_glb = CRATE_GLB if ResourceLoader.exists(CRATE_GLB) else SACKS_GLB
 
-	var dark_void_mat := StandardMaterial3D.new()
-	dark_void_mat.albedo_color = Color(0.025, 0.028, 0.040)
-	dark_void_mat.roughness = 0.96
+	var mount := Node3D.new()
+	mount.name = "ModelMount"
+	_visual_root.add_child(mount)
 
-	var w := 1.28
-	var h := 1.12
-	var d := 0.96
-	var t := 0.07
-
-	# Back wall
-	_add_box_part(_box_root, "BackPanel", Vector3(w, h, t), Vector3(0.0, h * 0.5, -d * 0.5), wood_mat)
-	# Dark interior shadow liner so opening reads as a deep hollow hiding space
-	_add_box_part(_box_root, "InteriorShadow", Vector3(w - 0.14, h - 0.12, 0.04), Vector3(0.0, h * 0.5, -d * 0.5 + 0.06), dark_void_mat)
-	# Left & right walls
-	_add_box_part(_box_root, "LeftWall", Vector3(t, h, d), Vector3(-w * 0.5 + t * 0.5, h * 0.5, 0.0), wood_mat)
-	_add_box_part(_box_root, "RightWall", Vector3(t, h, d), Vector3(w * 0.5 - t * 0.5, h * 0.5, 0.0), wood_mat)
-	# Top lid / roof with slight overhang
-	_add_box_part(_box_root, "TopRoof", Vector3(w + 0.10, 0.09, d + 0.12), Vector3(0.0, h + 0.03, 0.02), wood_mat)
-	# Floor slat
-	_add_box_part(_box_root, "FloorSlat", Vector3(w - 0.04, 0.05, d - 0.04), Vector3(0.0, 0.025, 0.0), wood_mat)
-
-	# Decorative corner battens / brass straps for AAA silhouette fidelity
-	for sx in [-1.0, 1.0]:
-		_add_box_part(_box_root, "CornerPost", Vector3(0.09, h + 0.04, 0.09), Vector3(sx * (w * 0.5 - 0.02), h * 0.5, d * 0.5 - 0.02), trim_mat)
-	_add_box_part(_box_root, "TopFrontTrim", Vector3(w + 0.06, 0.08, 0.08), Vector3(0.0, h - 0.02, d * 0.5 - 0.02), trim_mat)
-
-	# Hinged burlap/slat front flap that partially lowers when Chotu tucks inside!
-	_front_flap = Node3D.new()
-	_front_flap.name = "FrontHideFlap"
-	_front_flap.position = Vector3(0.0, h - 0.06, d * 0.5)
-	_box_root.add_child(_front_flap)
-	var flap_mat := StandardMaterial3D.new()
-	flap_mat.albedo_color = Color(0.28, 0.22, 0.15)
-	flap_mat.roughness = 0.92
-	_add_box_part(_front_flap, "FlapPlank", Vector3(w - 0.16, 0.34, 0.04), Vector3(0.0, -0.17, 0.0), flap_mat)
-	_front_flap.rotation_degrees.x = -58.0 # Open inviting entry when unoccupied
-
-	# Subtle GLB prop accent tucked right beside the crate so it blends seamlessly with Old Delhi art
-	var accent_path := TRUNK_GLB if is_trunk else CRATE_GLB
-	if ResourceLoader.exists(accent_path):
-		GlbAssetLoader.mount_uniform_grounded(
-			_box_root, accent_path, 0.72, 18.0 if not is_trunk else -12.0,
-			Vector3(w * 0.5 + 0.42, 0.0, -0.10),
-			{"name": "ShelterAccentGlb", "roughness": 0.72, "enable_rim": true}
+	if ResourceLoader.exists(chosen_glb):
+		_glb_model = GlbAssetLoader.mount_uniform_grounded(
+			mount,
+			chosen_glb,
+			target_h,
+			yaw_deg,
+			Vector3.ZERO,
+			{
+				"name": "HidingBoxGlb",
+				"roughness": roughness,
+				"metallic": metallic,
+				"enable_rim": true,
+				"cast_shadow": true,
+			}
 		)
 
-	# Warm low amber interior glow so players IMMEDIATELY spot hiding crates in dark rain
-	_interior_light = OmniLight3D.new()
-	_interior_light.name = "HidingBoxBeaconLight"
-	_interior_light.position = Vector3(0.0, 0.45, 0.18)
-	_interior_light.light_color = Color(0.95, 0.72, 0.34)
-	_interior_light.light_energy = 0.55
-	_interior_light.omni_range = 2.6
-	_box_root.add_child(_interior_light)
+	# Solid StaticBody3D matching the GLB footprint so Chotu NEVER ghost-walks through hiding crates/trunks!
+	# (Temporarily disabled while Chotu is actively tucked inside hiding, re-enabled on unhide.)
+	_solid_body = StaticBody3D.new()
+	_solid_body.name = "HidingBoxSolidCollider"
+	_solid_body.collision_layer = 1
+	_solid_body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+	_solid_col = CollisionShape3D.new()
+	var sbox := BoxShape3D.new()
+	if _glb_model != null:
+		var aabb := GlbAssetLoader.compute_local_aabb(mount)
+		sbox.size = Vector3(
+			clampf(aabb.size.x * 0.90, 0.72, 1.65),
+			clampf(aabb.size.y * 0.94, 0.65, 1.35),
+			clampf(aabb.size.z * 0.86, 0.56, 1.35)
+		)
+		_solid_col.position = aabb.get_center()
+	else:
+		sbox.size = Vector3(1.12, 0.96, 0.84)
+		_solid_col.position = Vector3(0.0, 0.48, 0.0)
+	_solid_col.shape = sbox
+	_solid_body.add_child(_solid_col)
+	_visual_root.add_child(_solid_body)
 
-func _add_box_part(parent: Node3D, part_name: String, sz: Vector3, pos: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = part_name
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
-
-func _build_diegetic_shadow_cue() -> void:
-	_hint_beacon = MeshInstance3D.new()
-	_hint_beacon.name = "HideCueRing"
-	_hint_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.34
-	tm.outer_radius = 0.40
-	tm.rings = 16
-	tm.ring_segments = 6
-	_hint_beacon.mesh = tm
-	_hint_beacon.position = Vector3(0.0, 0.03, 0.24)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.92, 0.72, 0.34, 0.46)
-	mat.emission_enabled = true
-	mat.emission = Color(0.98, 0.72, 0.30)
-	mat.emission_energy_multiplier = 0.85
-	_hint_beacon.material_override = mat
-	add_child(_hint_beacon)
-
-	# Crisp diegetic 3D world callout right above the hiding crate when Chotu nears it
-	_prompt_label_3d = Label3D.new()
-	_prompt_label_3d.name = "HideWorldPrompt"
-	_prompt_label_3d.text = "[HOLD E / H]  HIDE"
-	_prompt_label_3d.position = Vector3(0.0, 1.48, hide_anchor_offset.z + 0.35)
-	_prompt_label_3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_prompt_label_3d.no_depth_test = true
-	_prompt_label_3d.font_size = 28
-	_prompt_label_3d.pixel_size = 0.0055
-	_prompt_label_3d.outline_size = 8
-	_prompt_label_3d.modulate = Color(0.98, 0.86, 0.56, 0.0)
-	_prompt_label_3d.outline_modulate = Color(0.04, 0.05, 0.08, 0.0)
-	add_child(_prompt_label_3d)
+	# Subtle warm diegetic rim cue light so players immediately recognize safe cover in the monsoon dark
+	_cue_light = OmniLight3D.new()
+	_cue_light.name = "ShelterCueLight"
+	_cue_light.position = Vector3(0.0, 0.48, 0.54)
+	_cue_light.light_color = Color(1.0, 0.72, 0.34)
+	_cue_light.light_energy = _base_cue_energy
+	_cue_light.omni_range = 2.15
+	_cue_light.omni_attenuation = 1.6
+	_cue_light.shadow_enabled = false
+	_visual_root.add_child(_cue_light)
 
 func _process(delta: float) -> void:
 	_pulse_time += delta
-	if _hint_beacon and _hint_beacon.material_override is StandardMaterial3D:
-		var mat := _hint_beacon.material_override as StandardMaterial3D
+	if _cue_light != null:
 		if is_occupied:
-			mat.albedo_color.a = 0.08
+			_cue_light.light_energy = lerpf(_cue_light.light_energy, 0.16, clampf(delta * 6.0, 0.0, 1.0))
 		else:
-			mat.albedo_color.a = 0.30 + 0.16 * sin(_pulse_time * 3.0)
-
-	if _front_flap:
-		var target_flap_deg := -8.0 if is_occupied else -58.0
-		_front_flap.rotation_degrees.x = lerpf(_front_flap.rotation_degrees.x, target_flap_deg, clampf(delta * 7.5, 0.0, 1.0))
-
-	if _interior_light:
-		var target_e := 0.18 if is_occupied else (0.52 + 0.12 * sin(_pulse_time * 2.4))
-		_interior_light.light_energy = lerpf(_interior_light.light_energy, target_e, clampf(delta * 5.0, 0.0, 1.0))
-
-	if _prompt_label_3d:
-		var players := get_tree().get_nodes_in_group("player")
-		var target_a := 0.0
-		if not players.is_empty() and players[0] is Node3D:
-			var d := global_position.distance_to((players[0] as Node3D).global_position)
-			if is_occupied:
-				_prompt_label_3d.text = "[HOLD E / H]  EXIT BOX"
-				target_a = 0.88
-			elif d < 5.0:
-				_prompt_label_3d.text = "[HOLD E / H]  HIDE IN BOX"
-				target_a = clampf(1.0 - ((d - 2.2) / 2.8), 0.0, 0.96)
-		var cur_a := lerpf(_prompt_label_3d.modulate.a, target_a, clampf(delta * 6.5, 0.0, 1.0))
-		_prompt_label_3d.modulate.a = cur_a
-		_prompt_label_3d.outline_modulate.a = cur_a * 0.92
-		_prompt_label_3d.position.y = 1.46 + sin(_pulse_time * 2.8) * 0.04
+			var target_e := _base_cue_energy + sin(_pulse_time * 2.4) * 0.14
+			_cue_light.light_energy = lerpf(_cue_light.light_energy, target_e, clampf(delta * 5.0, 0.0, 1.0))
 
 func get_hide_world_position() -> Vector3:
 	return global_position + hide_anchor_offset
@@ -193,14 +137,20 @@ func get_hide_world_position() -> Vector3:
 func get_exit_world_position() -> Vector3:
 	return global_position + exit_offset
 
-func get_interact_label() -> String:
-	return "Hold to Exit Box" if is_occupied else ("Hold to Hide — " + spot_label)
-
 func set_occupied(occupied: bool) -> void:
 	is_occupied = occupied
-
-func reset_prop() -> void:
-	is_occupied = false
+	if _solid_col != null:
+		_solid_col.set_deferred("disabled", occupied)
+	# Subtle tactile settle/rock on the real GLB crate when Chotu slips inside or climbs out!
+	if _glb_model != null:
+		var tw := create_tween()
+		if occupied:
+			tw.tween_property(_glb_model, "rotation_degrees:z", 3.2, 0.10).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_glb_model, "rotation_degrees:z", -1.6, 0.10).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_glb_model, "rotation_degrees:z", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
+		else:
+			tw.tween_property(_glb_model, "rotation_degrees:z", -2.6, 0.10).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_glb_model, "rotation_degrees:z", 0.0, 0.16).set_trans(Tween.TRANS_SINE)
 
 func _on_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player") and body.has_method("register_hiding_spot"):

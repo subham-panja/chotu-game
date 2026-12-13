@@ -266,9 +266,9 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		DogState.SLEEPING:
-			velocity.x = 0.0
-			velocity.z = 0.0
-			_play_anim("idle", 0.25, 0.45)
+			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+			_play_anim("idle", 0.28, 0.45)
 			var is_dark := _is_yard_dark()
 			var wake_dist := 1.45 if is_dark else 1.85
 			var in_cover := false
@@ -284,34 +284,34 @@ func _physics_process(delta: float) -> void:
 		DogState.CURIOUS:
 			_move_toward_pos(_target_pos, walk_speed, delta)
 			var hspd := Vector2(velocity.x, velocity.z).length()
-			if hspd > 0.14:
-				_play_anim("walk", 0.14, clampf(hspd / 1.85, 0.38, 1.45))
+			if hspd > 0.16:
+				_play_anim("walk", 0.18, clampf(hspd / 1.48, 0.58, 1.18))
 			else:
-				_play_anim("idle", 0.18, 0.85)
+				_play_anim("idle", 0.22, 0.85)
 			if can_see:
 				_enter_alerted(player.global_position)
 			elif _horiz_dist(global_position, _target_pos) < 0.95:
 				_state_timer -= delta
-				velocity.x = 0.0
-				velocity.z = 0.0
-				_play_anim("idle", 0.18, 1.05)
+				velocity.x = move_toward(velocity.x, 0.0, 7.5 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 7.5 * delta)
+				_play_anim("idle", 0.22, 0.95)
 				if _state_timer <= 0.0:
 					state = DogState.RECOVERING
 		DogState.ALERTED:
-			velocity.x = 0.0
-			velocity.z = 0.0
+			velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 			_face_target(player.global_position)
-			_play_anim("attack", 0.10, 0.72)
+			_play_anim("attack", 0.14, 0.72)
 			_state_timer -= delta
 			if _state_timer <= 0.0:
 				state = DogState.HUNTING if can_see else DogState.STALKING
 		DogState.STALKING:
-			_move_toward_pos(_target_pos, walk_speed * 1.25, delta)
+			_move_toward_pos(_target_pos, walk_speed * 1.18, delta)
 			var hspd_stalk := Vector2(velocity.x, velocity.z).length()
-			if hspd_stalk > 0.14:
-				_play_anim("sneak", 0.14, clampf(hspd_stalk / 1.95, 0.42, 1.45))
+			if hspd_stalk > 0.16:
+				_play_anim("sneak", 0.18, clampf(hspd_stalk / 1.56, 0.60, 1.20))
 			else:
-				_play_anim("idle", 0.18, 0.85)
+				_play_anim("idle", 0.22, 0.85)
 			if can_see:
 				state = DogState.HUNTING
 				GullyAudioManager.play_sfx("sfx_dog_stalker_bark_aggro_oneshot", global_position, true, 20.0)
@@ -327,24 +327,24 @@ func _physics_process(delta: float) -> void:
 				_lost_sight_timer += delta
 			_move_toward_pos(_target_pos, chase_speed, delta)
 			var hspd_hunt := Vector2(velocity.x, velocity.z).length()
-			if hspd_hunt > 0.20:
-				var run_rate := clampf(hspd_hunt / 3.75, 0.65, 1.38)
-				_play_anim("run", 0.08, run_rate)
+			if hspd_hunt > 0.22:
+				var run_rate := clampf(hspd_hunt / 3.95, 0.72, 1.24)
+				_play_anim("run", 0.12, run_rate)
 			else:
-				_play_anim("idle", 0.14, 0.95)
+				_play_anim("idle", 0.18, 0.92)
 			if _lost_sight_timer >= 2.8:
 				state = DogState.RECOVERING
 		DogState.RECOVERING:
 			_move_toward_pos(_anchor_pos, walk_speed, delta)
 			var hspd_rec := Vector2(velocity.x, velocity.z).length()
-			if hspd_rec > 0.14:
-				_play_anim("walk", 0.16, clampf(hspd_rec / 1.85, 0.38, 1.35))
+			if hspd_rec > 0.16:
+				_play_anim("walk", 0.20, clampf(hspd_rec / 1.48, 0.58, 1.15))
 			else:
-				_play_anim("idle", 0.20, 0.85)
+				_play_anim("idle", 0.24, 0.85)
 			if _horiz_dist(global_position, _anchor_pos) < 0.65:
 				state = DogState.SLEEPING if start_sleeping else DogState.STALKING
-				velocity.x = 0.0
-				velocity.z = 0.0
+				velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 				if start_sleeping:
 					_face_dir(Vector3(-1.0, 0.0, 0.0))
 
@@ -363,25 +363,28 @@ func _physics_process(delta: float) -> void:
 
 func _process_ambient_dog(player: Node3D, delta: float) -> void:
 	if start_sleeping:
-		velocity.x = 0.0
-		velocity.z = 0.0
-		_play_anim("idle", 0.25, 0.48)
+		velocity.x = move_toward(velocity.x, 0.0, 7.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 7.0 * delta)
+		_play_anim("idle", 0.28, 0.48)
 		if player and global_position.distance_to(player.global_position) < 6.0:
 			_face_target(player.global_position)
 		return
 	var goal_x := patrol_max_x if _ambient_dir > 0.0 else patrol_min_x
 	if absf(global_position.x - goal_x) < 0.6:
 		_ambient_dir = -_ambient_dir
-		_state_timer = 1.6
+		_state_timer = 1.9
 	if _state_timer > 0.0:
 		_state_timer -= delta
-		velocity.x = 0.0
-		velocity.z = 0.0
-		_play_anim("idle", 0.2, 0.85)
+		velocity.x = move_toward(velocity.x, 0.0, 6.5 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 6.5 * delta)
+		_play_anim("idle", 0.24, 0.85)
 	else:
-		_move_toward_pos(Vector3(goal_x, global_position.y, _anchor_pos.z), walk_speed * 0.72, delta)
+		_move_toward_pos(Vector3(goal_x, global_position.y, _anchor_pos.z), walk_speed * 0.74, delta)
 		var amb_spd := Vector2(velocity.x, velocity.z).length()
-		_play_anim("walk", 0.18, clampf(amb_spd / 1.85, 0.35, 1.15))
+		if amb_spd > 0.16:
+			_play_anim("walk", 0.20, clampf(amb_spd / 1.48, 0.56, 1.08))
+		else:
+			_play_anim("idle", 0.22, 0.85)
 		_step_acc += absf(velocity.x) * delta
 		if _step_acc >= 1.55:
 			_step_acc = 0.0
@@ -391,8 +394,10 @@ func _process_ambient_dog(player: Node3D, delta: float) -> void:
 
 func _update_visual_posture(delta: float) -> void:
 	_motion_time += delta
+	var yaw_err := 0.0
 	if _visual_root:
-		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_yaw, clampf(delta * 10.0, 0.0, 1.0))
+		yaw_err = angle_difference(_visual_root.rotation.y, _target_yaw)
+		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _target_yaw, clampf(delta * 6.8, 0.0, 1.0))
 		if _body_col:
 			_body_col.rotation.y = _visual_root.rotation.y
 		if _kill_zone:
@@ -402,30 +407,34 @@ func _update_visual_posture(delta: float) -> void:
 	var eye_energy := 0.0
 	var crouch_scale_y := 1.0
 	var pitch_deg := 0.0
+	var hspd := Vector2(velocity.x, velocity.z).length()
+	var gait_bob := sin(_motion_time * (9.5 if state == DogState.HUNTING else 5.8)) * clampf(hspd * 0.65, 0.0, 1.8)
+	var bank_deg := clampf(-yaw_err * 9.0 * clampf(hspd / 2.2, 0.0, 1.0), -6.5, 6.5)
 
 	if ambient_only:
-		crouch_scale_y = (0.82 + sin(_motion_time * 1.8) * 0.025) if start_sleeping else 1.0
+		crouch_scale_y = (0.82 + sin(_motion_time * 1.8) * 0.022) if start_sleeping else 1.0
 		eye_energy = 0.08
 	else:
 		match state:
 			DogState.SLEEPING:
-				crouch_scale_y = 0.80 + sin(_motion_time * 1.9) * 0.025
+				crouch_scale_y = 0.80 + sin(_motion_time * 1.9) * 0.022
 				eye_energy = 0.0
 			DogState.CURIOUS, DogState.RECOVERING:
 				eye_col = Color(1.0, 0.72, 0.24)
 				eye_energy = 0.28
 			DogState.STALKING:
-				crouch_scale_y = 0.90
+				crouch_scale_y = 0.91
 				eye_col = Color(1.0, 0.48, 0.16)
 				eye_energy = 0.44
 			DogState.ALERTED, DogState.HUNTING:
-				pitch_deg = -4.0 if state == DogState.HUNTING else 3.0
+				pitch_deg = -3.4 if state == DogState.HUNTING else 2.6
 				eye_col = Color(1.0, 0.24, 0.14)
 				eye_energy = 0.75
 
 	if _mounted_model:
-		_mounted_model.scale.y = lerpf(_mounted_model.scale.y, crouch_scale_y, clampf(delta * 7.0, 0.0, 1.0))
-		_mounted_model.rotation_degrees.z = lerpf(_mounted_model.rotation_degrees.z, pitch_deg, clampf(delta * 8.0, 0.0, 1.0))
+		_mounted_model.scale.y = lerpf(_mounted_model.scale.y, crouch_scale_y, clampf(delta * 6.5, 0.0, 1.0))
+		_mounted_model.rotation_degrees.z = lerpf(_mounted_model.rotation_degrees.z, pitch_deg + gait_bob, clampf(delta * 7.5, 0.0, 1.0))
+		_mounted_model.rotation_degrees.x = lerpf(_mounted_model.rotation_degrees.x, bank_deg, clampf(delta * 6.5, 0.0, 1.0))
 	if _eye_light:
 		_eye_light.light_color = eye_col
 		_eye_light.light_energy = lerpf(_eye_light.light_energy, eye_energy, clampf(delta * 10.0, 0.0, 1.0))
@@ -489,18 +498,22 @@ func _can_see_player(player: Node3D, dist: float) -> bool:
 
 	return true
 
-func _move_toward_pos(tpos: Vector3, spd: float, _delta: float) -> void:
+func _move_toward_pos(tpos: Vector3, spd: float, delta: float) -> void:
 	var clamped_x := clampf(tpos.x, patrol_min_x, patrol_max_x)
 	var clamped_z := clampf(tpos.z, patrol_min_z, patrol_max_z)
 	var diff := Vector3(clamped_x - global_position.x, 0.0, clamped_z - global_position.z)
-	if diff.length() < 0.25:
-		velocity.x = 0.0
-		velocity.z = 0.0
+	var dist := diff.length()
+	if dist < 0.25:
+		velocity.x = move_toward(velocity.x, 0.0, 8.5 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 8.5 * delta)
 		return
-	var dir := diff.normalized()
+	var dir := diff / dist
 	_face_dir(dir)
-	velocity.x = dir.x * spd
-	velocity.z = dir.z * spd
+	# Ease naturally into target & smoothly accelerate so paws never slide or snap
+	var approach := clampf(dist / 0.85, 0.35, 1.0)
+	var accel := 9.2 if state == DogState.HUNTING else 5.8
+	velocity.x = move_toward(velocity.x, dir.x * spd * approach, accel * delta)
+	velocity.z = move_toward(velocity.z, dir.z * spd * approach, accel * delta)
 
 func _face_target(tpos: Vector3) -> void:
 	var diff := Vector3(tpos.x - global_position.x, 0.0, tpos.z - global_position.z)

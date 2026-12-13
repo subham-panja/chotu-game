@@ -14,30 +14,24 @@ static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.20, 0.28, 0.42)
 	env.ambient_light_energy = 1.18
-	# Godot 4.8 Forward+ cinematic AgX tonemapping + SSIL + SSAO + Volumetric Monsoon Fog
+	# Godot 4.8 Forward+ cinematic AgX tonemapping + balanced SSAO + Atmospheric Monsoon Fog
+	# (SSIL & full-frustum volumetric froxels disabled to guarantee smooth 60 FPS with zero frame lag)
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.24
 	env.tonemap_white = 5.2
 	env.ssao_enabled = true
-	env.ssao_radius = 0.85
-	env.ssao_intensity = 1.45
-	env.ssao_power = 1.45
-	env.ssil_enabled = true
-	env.ssil_radius = 3.2
-	env.ssil_intensity = 0.55
+	env.ssao_radius = 0.65
+	env.ssao_intensity = 1.15
+	env.ssao_power = 1.35
+	env.ssil_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.075, 0.112, 0.175)
-	env.fog_density = 0.011
-	env.fog_aerial_perspective = 0.30
-	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.014
-	env.volumetric_fog_albedo = Color(0.22, 0.30, 0.45)
-	env.volumetric_fog_emission = Color(0.025, 0.038, 0.062)
-	env.volumetric_fog_anisotropy = 0.62
-	env.volumetric_fog_length = 42.0
+	env.fog_light_color = Color(0.085, 0.125, 0.195)
+	env.fog_density = 0.015
+	env.fog_aerial_perspective = 0.35
+	env.volumetric_fog_enabled = false
 	env.glow_enabled = true
-	env.glow_intensity = 0.42
-	env.glow_bloom = 0.08
+	env.glow_intensity = 0.38
+	env.glow_bloom = 0.07
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -91,6 +85,7 @@ static func add_warm_lantern(
 	if show_bulb:
 		var bulb := MeshInstance3D.new()
 		bulb.name = "BulbVisual"
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var sph := SphereMesh.new()
 		sph.radius = 0.11
 		sph.height = 0.22
@@ -105,6 +100,7 @@ static func add_warm_lantern(
 
 		var hood := MeshInstance3D.new()
 		hood.name = "LanternHood"
+		hood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.05
 		cone.bottom_radius = 0.24
@@ -123,6 +119,7 @@ static func add_warm_lantern(
 			var wall_dist := clampf(absf(-2.65 - pos.z), 0.35, 1.85)
 			var arm := MeshInstance3D.new()
 			arm.name = "WallBracketArm"
+			arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var am := BoxMesh.new()
 			am.size = Vector3(0.05, 0.05, wall_dist)
 			arm.mesh = am
@@ -132,6 +129,7 @@ static func add_warm_lantern(
 
 			var plate := MeshInstance3D.new()
 			plate.name = "WallBracketPlate"
+			plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var plm := BoxMesh.new()
 			plm.size = Vector3(0.18, 0.36, 0.06)
 			plate.mesh = plm
@@ -141,6 +139,7 @@ static func add_warm_lantern(
 
 			var brace := MeshInstance3D.new()
 			brace.name = "WallBracketBrace"
+			brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var brm := BoxMesh.new()
 			brm.size = Vector3(0.035, 0.035, wall_dist * 0.85)
 			brace.mesh = brm
@@ -156,58 +155,17 @@ static func add_warm_lantern(
 			vc.top_radius = 0.16
 			vc.bottom_radius = clampf(light_range * 0.24, 1.4, 2.8)
 			vc.height = clampf(pos.y - 0.1, 2.2, 4.4)
-			vc.radial_segments = 14
+			vc.radial_segments = 12
 			cone_mesh.mesh = vc
 			cone_mesh.position = Vector3(0.0, -vc.height * 0.5, 0.0)
 			cone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var sm := ShaderMaterial.new()
 			sm.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 			sm.set_shader_parameter("shaft_color", Color(color.r, color.g, color.b, 1.0))
-			sm.set_shader_parameter("intensity", clampf(energy * 0.045, 0.07, 0.14))
-			sm.set_shader_parameter("dust_speed", 0.28)
+			sm.set_shader_parameter("intensity", clampf(energy * 0.042, 0.06, 0.13))
+			sm.set_shader_parameter("dust_speed", 0.25)
 			cone_mesh.material_override = sm
 			holder.add_child(cone_mesh)
-
-		if not spark_mode:
-			var moths := GPUParticles3D.new()
-			moths.name = "VFX_LanternMoths"
-			moths.position = Vector3(0.0, -0.18, 0.0)
-			moths.amount = 7
-			moths.lifetime = 1.7
-			moths.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var m_pm := ParticleProcessMaterial.new()
-			m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-			m_pm.emission_sphere_radius = 0.52
-			m_pm.direction = Vector3(0.0, 0.3, 0.0)
-			m_pm.spread = 180.0
-			m_pm.initial_velocity_min = 0.16
-			m_pm.initial_velocity_max = 0.48
-			m_pm.gravity = Vector3(0.0, 0.04, 0.0)
-			m_pm.orbit_velocity_min = 0.35
-			m_pm.orbit_velocity_max = 0.90
-			m_pm.scale_min = 0.65
-			m_pm.scale_max = 1.15
-			m_pm.color = Color(color.r, color.g, color.b, 0.82)
-			moths.process_material = m_pm
-			var m_qm := QuadMesh.new()
-			m_qm.size = Vector2(0.028, 0.028)
-			if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
-				var m_sh := ShaderMaterial.new()
-				m_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
-				m_sh.set_shader_parameter("tint_color", Vector3(color.r, color.g, color.b))
-				m_sh.set_shader_parameter("opacity", 0.72)
-				m_sh.set_shader_parameter("softness", 2.2)
-				m_sh.set_shader_parameter("hot_core", 0.45)
-				m_qm.material = m_sh
-			else:
-				var m_mat := StandardMaterial3D.new()
-				m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-				m_mat.albedo_color = Color(1.0, 0.88, 0.62, 0.78)
-				m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				m_qm.material = m_mat
-			moths.draw_pass_1 = m_qm
-			holder.add_child(moths)
 
 	parent.add_child(holder)
 	return light
@@ -366,11 +324,13 @@ static func add_tiled_lakhori_walls(
 					"align_bottom": true,
 					"roughness": 0.78,
 					"tint": Color(tint.r * shade, tint.g * shade, tint.b * shade),
+					"cast_shadow": false,
 				}
 			)
 			# Old Delhi upper haveli masonry story + overhanging sandstone cornice
 			var upper := MeshInstance3D.new()
 			upper.name = "UpperMasonry_%02d" % idx
+			upper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var ubm := BoxMesh.new()
 			ubm.size = Vector3(tile_w + 0.08, 6.8, 1.2)
 			upper.mesh = ubm
@@ -380,6 +340,7 @@ static func add_tiled_lakhori_walls(
 
 			var cornice := MeshInstance3D.new()
 			cornice.name = "Cornice_%02d" % idx
+			cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var cbm := BoxMesh.new()
 			cbm.size = Vector3(tile_w + 0.12, 0.26, 0.72)
 			cornice.mesh = cbm
@@ -859,6 +820,44 @@ static func add_glb_crawlspace(
 	zcol.shape = zbox
 	zone.add_child(zcol)
 	parent.add_child(zone)
+
+	# Physical solid front & rear wheel colliders for Auto-Rickshaws so Chotu NEVER ghosts straight through the front tire!
+	# Chotu must step laterally left/right around the front wheel like a real human (via 4D W/S or natural shoulder sidestep).
+	var lower_glb := glb_path.to_lower()
+	var wants_wheels := bool(opts.get("vehicle_wheels", lower_glb.contains("auto_rickshaw")))
+	if wants_wheels:
+		var front_sign := 1.0 if yaw_deg >= 0.0 else -1.0
+		var front_wheel_x := center_x + center_offset_x + front_sign * maxf(real_w * 0.39, 1.05)
+		var front_wheel := StaticBody3D.new()
+		front_wheel.name = node_name + "_FrontWheel"
+		front_wheel.add_to_group("vehicle_wheel")
+		front_wheel.collision_layer = 1
+		front_wheel.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+		front_wheel.position = Vector3(front_wheel_x, floor_y + clearance_y * 0.52, roof_center_z)
+		var fw_col := CollisionShape3D.new()
+		var fw_box := BoxShape3D.new()
+		fw_box.size = Vector3(0.46, clearance_y + 0.06, 0.32)
+		fw_col.shape = fw_box
+		front_wheel.add_child(fw_col)
+		parent.add_child(front_wheel)
+
+		# Rear left & right tires flanking the wide open underside chassis crawl tunnel
+		var rear_wheel_x := center_x + center_offset_x - front_sign * maxf(real_w * 0.36, 0.96)
+		var rear_half_z := clampf(roof_depth * 0.42, 0.52, 0.78)
+		for side_z in [-1.0, 1.0]:
+			var rw := StaticBody3D.new()
+			rw.name = "%s_RearWheel_%s" % [node_name, "L" if side_z < 0.0 else "R"]
+			rw.add_to_group("vehicle_wheel")
+			rw.collision_layer = 1
+			rw.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+			rw.position = Vector3(rear_wheel_x, floor_y + clearance_y * 0.52, roof_center_z + side_z * rear_half_z)
+			var rw_col := CollisionShape3D.new()
+			var rw_box := BoxShape3D.new()
+			rw_box.size = Vector3(0.48, clearance_y + 0.06, 0.24)
+			rw_col.shape = rw_box
+			rw.add_child(rw_col)
+			parent.add_child(rw)
+
 	return visual
 
 static func add_smooth_step_ramp(
@@ -1046,14 +1045,30 @@ static func add_inspectable_clue(
 		prop.add_child(motes)
 
 	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
-		GlbAssetLoader.mount_uniform_grounded(
-			prop,
+		var mount_prop := Node3D.new()
+		mount_prop.name = "ModelMount"
+		prop.add_child(mount_prop)
+		var m_inst := GlbAssetLoader.mount_uniform_grounded(
+			mount_prop,
 			glb_path,
 			target_height,
 			yaw_deg,
 			opts.get("model_offset", Vector3.ZERO) as Vector3,
 			opts
 		)
+		if bool(opts.get("solid_body", false)) and m_inst != null:
+			var sbody := StaticBody3D.new()
+			sbody.name = "SolidPropCollider"
+			sbody.collision_layer = 1
+			sbody.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+			var aabb := GlbAssetLoader.compute_local_aabb(mount_prop)
+			var scol := CollisionShape3D.new()
+			var sbox := BoxShape3D.new()
+			sbox.size = Vector3(maxf(aabb.size.x * 0.92, 0.34), maxf(aabb.size.y * 0.96, 0.40), maxf(aabb.size.z * 0.90, 0.26))
+			scol.position = aabb.get_center()
+			scol.shape = sbox
+			sbody.add_child(scol)
+			prop.add_child(sbody)
 
 	parent.add_child(prop)
 	return prop
@@ -2039,7 +2054,7 @@ static func add_z_axis_side_alley(
 	var start_z := -2.65
 	var end_z := start_z - depth_z
 
-	# 1. Receding wet cobblestone alley floor strip extending deep into -Z
+	# 1. Receding wet cobblestone alley floor strip grounded cleanly flush at Y = 0.0!
 	var floor_tiles := maxi(3, int(ceil(depth_z / 3.4)))
 	var tile_d := depth_z / float(floor_tiles)
 	for i in range(floor_tiles):
@@ -2050,12 +2065,14 @@ static func add_z_axis_side_alley(
 				GLB_COBBLE_SLAB,
 				Vector3(width_x + 0.6, 0.42, tile_d + 0.14),
 				90.0,
-				Vector3(0.0, -0.21, z_mid),
+				Vector3(0.0, 0.0, z_mid),
 				{
 					"name": "ZAlleyCobble_%d" % i,
+					"align_top": true,
 					"roughness": 0.34,
 					"metallic": 0.08,
-					"tint": Color(0.76, 0.78, 0.82),
+					"tint": Color(0.80, 0.82, 0.86),
+					"cast_shadow": false,
 				}
 			)
 
@@ -2063,23 +2080,23 @@ static func add_z_axis_side_alley(
 	var drain := MeshInstance3D.new()
 	drain.name = "ZAlleyWetDrain"
 	var dm := BoxMesh.new()
-	dm.size = Vector3(0.62, 0.03, depth_z)
+	dm.size = Vector3(0.68, 0.03, depth_z)
 	drain.mesh = dm
 	drain.position = Vector3(0.0, 0.015, (start_z + end_z) * 0.5)
 	drain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.04, 0.07, 0.11)
-	dmat.roughness = 0.09
-	dmat.metallic = 0.22
+	dmat.albedo_color = Color(0.05, 0.09, 0.14)
+	dmat.roughness = 0.08
+	dmat.metallic = 0.26
 	drain.material_override = dmat
 	alley.add_child(drain)
 
-	# 2. Left & Right perpendicular Z-axis Lakhori brick walls receding deep into Old Delhi!
+	# 2. Left & Right perpendicular Z-axis Lakhori brick walls grounded cleanly at Y = 0.0!
 	var wall_seg_len := 3.6
 	var seg_count := maxi(3, int(ceil(depth_z / wall_seg_len)))
 	var actual_seg := depth_z / float(seg_count)
 	var upper_mat := StandardMaterial3D.new()
-	upper_mat.albedo_color = Color(wall_tint.r * 0.24, wall_tint.g * 0.24, wall_tint.b * 0.27)
+	upper_mat.albedo_color = Color(wall_tint.r * 0.26, wall_tint.g * 0.26, wall_tint.b * 0.30)
 	upper_mat.roughness = 0.88
 
 	const GLB_UPPER_FACADE := "res://assets/stage06/s06_upper_colonial_facade_34.glb"
@@ -2098,30 +2115,35 @@ static func add_z_axis_side_alley(
 					GLB_LAKHORI_WALL,
 					Vector3(actual_seg + 0.16, 4.65, 0.72),
 					rot_y,
-					Vector3(wall_x, 2.32, seg_z),
+					Vector3(wall_x, 0.0, seg_z),
 					{
 						"name": "ZWall_%s_%d" % ["L" if side < 0.0 else "R", i],
-						"roughness": 0.84,
-						"tint": wall_tint.darkened(float(i) * 0.08),
+						"align_bottom": true,
+						"roughness": 0.82,
+						"tint": wall_tint.darkened(float(i) * 0.07),
+						"cast_shadow": false,
 					}
 				)
-			# Upper second-story Old Delhi colonial facade GLB (falls back cleanly if unavailable)
-			if has_upper_glb:
+			# Upper second-story Old Delhi colonial facade GLB seated directly atop lower wall at Y = 4.55!
+			if has_upper_glb and i < 2:
 				GlbAssetLoader.mount_box_fitted(
 					alley,
 					GLB_UPPER_FACADE,
 					Vector3(actual_seg + 0.16, 4.0, 0.95),
 					rot_y,
-					Vector3(wall_x - side * 0.14, 6.45, seg_z),
+					Vector3(wall_x - side * 0.14, 4.55, seg_z),
 					{
 						"name": "ZWallUpperGlb_%s_%d" % ["L" if side < 0.0 else "R", i],
+						"align_bottom": true,
 						"roughness": 0.84,
-						"tint": wall_tint.darkened(0.18 + float(i) * 0.07),
+						"tint": wall_tint.darkened(0.16 + float(i) * 0.07),
+						"cast_shadow": false,
 					}
 				)
 			else:
 				var upper := MeshInstance3D.new()
 				upper.name = "ZWallUpper_%s_%d" % ["L" if side < 0.0 else "R", i]
+				upper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var um := BoxMesh.new()
 				um.size = Vector3(0.85, 3.8, actual_seg + 0.12)
 				upper.mesh = um
@@ -2132,6 +2154,7 @@ static func add_z_axis_side_alley(
 		# Overhanging carved cornice / balcony beam framing the narrow alley sky
 		var cornice := MeshInstance3D.new()
 		cornice.name = "ZAlleyCornice_%s" % ("L" if side < 0.0 else "R")
+		cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var cm := BoxMesh.new()
 		cm.size = Vector3(0.68, 0.24, depth_z)
 		cornice.mesh = cm
@@ -2143,83 +2166,89 @@ static func add_z_axis_side_alley(
 	if ResourceLoader.exists(GLB_SIGN_BRACKET):
 		GlbAssetLoader.mount_uniform_grounded(
 			alley, GLB_SIGN_BRACKET, 1.35, 90.0,
-			Vector3(-half_w + 0.55, 3.05, start_z - 2.9),
-			{"name": "ZAlleySignBracket", "roughness": 0.72}
+			Vector3(-half_w + 0.55, 2.85, start_z - 2.6),
+			{"name": "ZAlleySignBracket", "roughness": 0.72, "cast_shadow": false}
 		)
 	if ResourceLoader.exists(GLB_SARI_CURTAINS):
 		GlbAssetLoader.mount_uniform_grounded(
-			alley, GLB_SARI_CURTAINS, 2.25, 0.0,
-			Vector3(0.0, 2.95, start_z - 4.8),
-			{"name": "ZAlleyHangingSaris", "roughness": 0.82, "tint": Color(0.68, 0.64, 0.72)}
+			alley, GLB_SARI_CURTAINS, 2.15, 0.0,
+			Vector3(0.0, 2.75, start_z - 4.4),
+			{"name": "ZAlleyHangingSaris", "roughness": 0.82, "tint": Color(0.72, 0.68, 0.76), "cast_shadow": false}
 		)
 
-	# 3. Hero Z-axis rat_drain_archway GLB framing the mouth (and optional deeper second archway for tunnel perspective!)
+	# 3. Hero Z-axis rat_drain_archway GLB GROUNDED at Y = 0.0 right at the alley mouth so it is unmistakably visible!
 	if place_archway and ResourceLoader.exists(GLB_ARCH):
 		GlbAssetLoader.mount_box_fitted(
 			alley,
 			GLB_ARCH,
-			Vector3(width_x + 0.45, 4.35, 1.35),
+			Vector3(width_x + 0.55, 4.45, 1.45),
 			0.0,
-			Vector3(0.0, 2.18, start_z - 0.55),
+			Vector3(0.0, 0.0, start_z + 0.18),
 			{
 				"name": "ZAlleyEntranceArchway",
-				"roughness": 0.74,
-				"tint": Color(0.86, 0.84, 0.86),
+				"align_bottom": true,
+				"roughness": 0.70,
+				"tint": Color(0.92, 0.90, 0.92),
 				"enable_rim": true,
+				"cast_shadow": false,
 			}
 		)
 		if second_arch and depth_z >= 10.0:
 			GlbAssetLoader.mount_box_fitted(
 				alley,
 				GLB_ARCH,
-				Vector3(width_x + 0.25, 4.25, 1.25),
+				Vector3(width_x + 0.30, 4.35, 1.30),
 				0.0,
-				Vector3(0.0, 2.12, start_z - 6.6),
+				Vector3(0.0, 0.0, start_z - 5.8),
 				{
 					"name": "ZAlleyDeepArchway",
-					"roughness": 0.78,
-					"tint": Color(0.68, 0.70, 0.76),
+					"align_bottom": true,
+					"roughness": 0.76,
+					"tint": Color(0.76, 0.78, 0.84),
+					"cast_shadow": false,
 				}
 			)
 
-	# 4. Distant back-end alley wall & mysterious glowing doorway/window deep in the -Z fog
+	# 4. Distant back-end alley wall grounded at Y = 0.0 & mysterious glowing doorway/window deep in the -Z fog
 	if ResourceLoader.exists(GLB_LAKHORI_WALL):
 		GlbAssetLoader.mount_box_fitted(
 			alley,
 			GLB_LAKHORI_WALL,
 			Vector3(width_x + 1.2, 7.6, 0.8),
 			0.0,
-			Vector3(0.0, 3.8, end_z - 0.2),
+			Vector3(0.0, 0.0, end_z - 0.2),
 			{
 				"name": "ZAlleyBackWall",
+				"align_bottom": true,
 				"roughness": 0.88,
-				"tint": wall_tint.darkened(0.45),
+				"tint": wall_tint.darkened(0.42),
+				"cast_shadow": false,
 			}
 		)
 	var far_win := MeshInstance3D.new()
 	far_win.name = "ZAlleyDistantGlowWindow"
 	var fw_m := BoxMesh.new()
-	fw_m.size = Vector3(0.72, 1.18, 0.08)
+	fw_m.size = Vector3(0.76, 1.22, 0.08)
 	far_win.mesh = fw_m
-	far_win.position = Vector3(0.28, 3.35, end_z + 0.24)
+	far_win.position = Vector3(0.28, 2.85, end_z + 0.24)
 	far_win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fw_mat := StandardMaterial3D.new()
 	fw_mat.albedo_color = lamp_color
 	fw_mat.emission_enabled = true
 	fw_mat.emission = lamp_color
-	fw_mat.emission_energy_multiplier = 2.6
+	fw_mat.emission_energy_multiplier = 2.8
 	far_win.material_override = fw_mat
 	alley.add_child(far_win)
 
-	# Deep alley warm/cold lantern + overhead crisscrossing Old Delhi power cables
-	add_warm_lantern(alley, "ZAlleyMidLantern", Vector3(-half_w + 0.45, 3.35, start_z - 4.4), lamp_color, lamp_energy, 11.5, false, true)
-	add_warm_lantern(alley, "ZAlleyFarGlow", Vector3(0.0, 2.1, end_z + 1.8), lamp_color, lamp_energy * 0.75, 9.5, false, false)
+	# Deep alley warm/cold lantern illuminating the grounded archway & brick walls + overhead power cables
+	add_warm_lantern(alley, "ZAlleyMidLantern", Vector3(-half_w + 0.55, 3.15, start_z - 3.2), lamp_color, lamp_energy * 1.15, 12.0, false, true)
+	add_warm_lantern(alley, "ZAlleyFarGlow", Vector3(0.0, 2.1, end_z + 2.0), lamp_color, lamp_energy * 0.80, 9.5, false, false)
 
 	var wire_mat := StandardMaterial3D.new()
 	wire_mat.albedo_color = Color(0.07, 0.08, 0.10)
 	wire_mat.roughness = 0.62
 	for w_i in range(4):
-		var wz := start_z - 1.8 - float(w_i) * 2.7
+		var wz := start_z - 1.6 - float(w_i) * 2.6
 		var wire := MeshInstance3D.new()
 		wire.name = "ZAlleyCable_%d" % w_i
 		var wm := CylinderMesh.new()
@@ -2236,12 +2265,12 @@ static func add_z_axis_side_alley(
 	# Deep decorative jute sacks inside the alley for silhouette storytelling
 	if ResourceLoader.exists(GLB_SACKS):
 		GlbAssetLoader.mount_uniform_grounded(
-			alley, GLB_SACKS, 1.38, 32.0, Vector3(half_w - 0.85, 0.0, start_z - 5.4),
-			{"name": "ZAlleyDeepSacks", "roughness": 0.88}
+			alley, GLB_SACKS, 1.38, 32.0, Vector3(half_w - 0.85, 0.0, start_z - 4.8),
+			{"name": "ZAlleyDeepSacks", "roughness": 0.88, "cast_shadow": false}
 		)
 
 	# 5. Soft monsoon mist curtain inside the alley for atmospheric aerial perspective
-	add_ground_mist_band(alley, "ZAlleyMist", Vector3(0.0, 0.55, start_z - depth_z * 0.52), Vector2(width_x + 0.8, depth_z * 0.85), 0.18, Color(0.46, 0.60, 0.78, 1.0))
+	add_ground_mist_band(alley, "ZAlleyMist", Vector3(0.0, 0.55, start_z - depth_z * 0.52), Vector2(width_x + 0.8, depth_z * 0.85), 0.16, Color(0.46, 0.60, 0.78, 1.0))
 
 	# 6. Solid invisible Z-axis blocker across the mouth so Chotu stays cleanly on the 2.5D alley path!
 	if block_entry:
