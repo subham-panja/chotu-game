@@ -262,7 +262,7 @@ func _spawn_thrown_debris(target_world: Vector3, player_ref: ChotuController25D)
 		GullyAudioManager.play_sfx("sfx_brick_impact_stone", impact_pos, true, 16.0)
 		GullyEventBus.camera_trauma_requested.emit(0.20, impact_pos)
 		if is_instance_valid(player_ref) and not player_ref.is_dead:
-			var safe := player_ref.is_hidden_in_spot or player_ref.is_in_crawlspace or GullyCheckpointManager.is_in_spawn_grace()
+			var safe := player_ref.is_hidden_in_spot or player_ref.is_in_crawlspace or CheckpointManager.is_in_spawn_grace()
 			if not safe and player_ref.global_position.distance_to(impact_pos) <= 0.85:
 				GullyEventBus.player_died.emit(&"rooftop_bandar", impact_pos)
 		if is_instance_valid(debris):

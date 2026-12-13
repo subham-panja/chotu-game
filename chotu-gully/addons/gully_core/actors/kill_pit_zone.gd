@@ -10,5 +10,5 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 func _on_body_entered(body: Node3D) -> void:
-	if body.is_in_group("player") and not GullyCheckpointManager.is_in_spawn_grace():
+	if body.is_in_group("player") and not CheckpointManager.is_in_spawn_grace():
 		GullyEventBus.player_died.emit(cause_tag, global_position)

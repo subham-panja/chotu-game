@@ -1438,7 +1438,7 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	parent.add_child(valve)
 	valve.target_hazard_path = valve.get_path_to(hazard)
 
-static func add_climbable(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, label: String, glb_slot: String) -> void:
+static func add_climbable(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, label: String, glb_slot: String) -> ClimbableCable:
 	var cable := ClimbableCable.new()
 	cable.name = node_name
 	cable.label = label
@@ -1463,6 +1463,7 @@ static func add_climbable(parent: Node3D, node_name: String, pos: Vector3, size:
 	mount.set_meta("glb_slot", glb_slot)
 	cable.add_child(mount)
 	parent.add_child(cable)
+	return cable
 
 static func add_exit_portal(parent: Node3D, stage_id: int, pos: Vector3) -> void:
 	var portal := StageExitZone.new()

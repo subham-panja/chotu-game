@@ -1372,7 +1372,7 @@ func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3)
 			var parsed := _extract_hold_progress(label)
 			var caption_str := String(parsed["caption"])
 			var gsm := get_node_or_null("/root/GameSettingsManager")
-			var interact_g := gsm.get_action_glyph(&"interact") if gsm else "E"
+			var interact_g: String = gsm.get_action_glyph(&"interact") if gsm else "E"
 			_single_key_label.text = _format_interact_keycap(caption_str, interact_g)
 			_single_caption_label.text = caption_str
 			var has_prog := bool(parsed["has_progress"])
@@ -1410,16 +1410,16 @@ func _on_input_device_changed(_is_gamepad: bool) -> void:
 
 func _refresh_dynamic_glyphs() -> void:
 	var gsm := get_node_or_null("/root/GameSettingsManager")
-	var interact_g := gsm.get_action_glyph(&"interact") if gsm else "E"
-	var throw_g := gsm.get_action_glyph(&"throw_item") if gsm else "F"
-	var pause_g := gsm.get_pause_glyph() if gsm else "ESC"
-	var left_g := gsm.get_action_glyph(&"move_left") if gsm else "A"
-	var right_g := gsm.get_action_glyph(&"move_right") if gsm else "D"
-	var jump_g := gsm.get_action_glyph(&"jump") if gsm else "SPACE"
-	var crouch_g := gsm.get_action_glyph(&"crouch") if gsm else "C"
-	var sprint_g := gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
-	var up_g := gsm.get_action_glyph(&"move_in") if gsm else "W"
-	var down_g := gsm.get_action_glyph(&"move_out") if gsm else "S"
+	var interact_g: String = gsm.get_action_glyph(&"interact") if gsm else "E"
+	var throw_g: String = gsm.get_action_glyph(&"throw_item") if gsm else "F"
+	var pause_g: String = gsm.get_pause_glyph() if gsm else "ESC"
+	var left_g: String = gsm.get_action_glyph(&"move_left") if gsm else "A"
+	var right_g: String = gsm.get_action_glyph(&"move_right") if gsm else "D"
+	var jump_g: String = gsm.get_action_glyph(&"jump") if gsm else "SPACE"
+	var crouch_g: String = gsm.get_action_glyph(&"crouch") if gsm else "C"
+	var sprint_g: String = gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
+	var up_g: String = gsm.get_action_glyph(&"move_in") if gsm else "W"
+	var down_g: String = gsm.get_action_glyph(&"move_out") if gsm else "S"
 	if up_g == "UNBOUND" or up_g == "--":
 		up_g = "W"
 	if down_g == "UNBOUND" or down_g == "--":
@@ -1446,7 +1446,7 @@ func _refresh_dynamic_glyphs() -> void:
 	if _ctrl_throw_key:
 		_ctrl_throw_key.text = throw_g
 	if _countdown_key_lbl:
-		var hide_g := gsm.get_action_glyph(&"hide_cover") if gsm else "H"
+		var hide_g: String = gsm.get_action_glyph(&"hide_cover") if gsm else "H"
 		if hide_g == "UNBOUND" or hide_g == "--":
 			hide_g = "H"
 		_countdown_key_lbl.text = "HOLD %s / %s" % [interact_g, hide_g]

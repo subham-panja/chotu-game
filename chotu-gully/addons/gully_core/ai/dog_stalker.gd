@@ -564,7 +564,7 @@ func _on_crow_alarm(world_pos: Vector3) -> void:
 func _on_kill_entered(body: Node3D) -> void:
 	if ambient_only or not body.is_in_group("player"):
 		return
-	if GullyCheckpointManager.is_in_spawn_grace():
+	if CheckpointManager.is_in_spawn_grace():
 		return
 	if body is ChotuController25D:
 		var ch := body as ChotuController25D
