@@ -9,6 +9,7 @@ extends Node3D
 @export var rain_amount: int = 320
 @export var splash_amount: int = 72
 @export var follow_height: float = 8.4
+@export var target_path: NodePath = NodePath()
 
 var _rain: GPUParticles3D
 var _rain_pm: ParticleProcessMaterial
@@ -190,7 +191,10 @@ func _process(delta: float) -> void:
 		_refresh_wet_surface_cache()
 
 	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player") as Node3D
+		if not target_path.is_empty():
+			_player = get_node_or_null(target_path) as Node3D
+		if _player == null or not is_instance_valid(_player):
+			_player = get_tree().get_first_node_in_group("player") as Node3D
 
 	var anchor := _player.global_position if _player != null else Vector3.ZERO
 	if _rain:
