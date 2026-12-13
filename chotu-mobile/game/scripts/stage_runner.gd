@@ -213,10 +213,14 @@ func _build_stage_01() -> Vector3:
 		{"roughness": 0.86, "solid_size": Vector3(1.45, 1.48, 1.15)}
 	)
 
-	# WalkFloor_01A (-3.5..14.85) + passable 1.45m GutterGap_01 (14.85..16.30) + WalkFloor_01B (16.30..111.5)
-	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_01A", -3.5, 14.85, 0.0, 3.6, S01_COBBLE)
-	GrayboxStageFactory.add_kill_pit(self, "GutterGap_01", Vector3(15.575, -0.68, 0.0), Vector3(1.65, 0.72, 3.6), &"gutter_fall")
-	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_01B", 16.30, 111.5, 0.0, 3.6, S01_COBBLE)
+	# WalkFloor_01A (-3.5..15.10) + crisp 0.95m GutterGap_01 (15.10..16.05) + WalkFloor_01B (16.05..111.5)
+	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_01A", -3.5, 15.10, 0.0, 3.6, S01_COBBLE)
+	GrayboxStageFactory.add_kill_pit(self, "GutterGap_01", Vector3(15.575, -0.68, 0.0), Vector3(1.15, 0.72, 3.6), &"gutter_fall")
+	GrayboxStageFactory.add_glb_prop(
+		self, "StormGrate_GutterWall", Vector3(15.575, 0.0, -2.30), S01_GRATE, 2.25, 0.0,
+		{"roughness": 0.60, "metallic": 0.36, "enable_rim": true}
+	)
+	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_01B", 16.05, 111.5, 0.0, 3.6, S01_COBBLE)
 
 	# Atmospheric Old Delhi wall-mounted sodium lamps with wrought-iron brackets
 	GrayboxStageFactory.add_warm_lantern(self, "AlleyLantern_Spawn", Vector3(2.2, 3.55, -2.08), Color(1.0, 0.68, 0.30), 2.5, 11.0)
@@ -254,24 +258,23 @@ func _build_stage_01() -> Vector3:
 		Vector3(0.75, 1.12, 6.4), 34.0, -4.5
 	)
 
-	# Wayside stone plinth holding the Extinguished Clay Diya clue (grounded architectural vignette)
-	GrayboxStageFactory.add_solid_box(self, "DiyaShrinePlinth", Vector3(36.4, 0.13, -0.82), Vector3(0.74, 0.26, 0.66), Color(0.26, 0.21, 0.19))
+	# Extinguished Clay Diya clue (GLB already includes dark stone plinth + draped saffron cloth + clay diya; grounded directly!)
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"StoryClue_ClayDiya",
-		Vector3(36.4, 0.26, -0.82),
+		Vector3(36.4, 0.0, -0.82),
 		"Examine Diya",
 		"An extinguished clay diya, wick soaked cold by the monsoon... someone fled deeper into the gully.",
 		S01_DIYA,
-		0.40,
-		-24.0,
+		0.62,
+		78.0,
 		{
 			"inspected_label": "Extinguished Clay Diya",
 			"no_light": true,
 			"highlight_energy": 0.0,
-			"roughness": 0.74,
+			"roughness": 0.72,
 			"enable_rim": true,
-			"trigger_size": Vector3(2.0, 1.5, 2.2),
+			"trigger_size": Vector3(2.1, 1.5, 2.2),
 		}
 	)
 
@@ -322,11 +325,11 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_ShutterRunoff", Vector3(32.0, 2.22, 0.62), 4.2)
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_PaanRunoff", Vector3(43.2, 3.96, -0.58), 3.8)
 
-	# Beat 1.3: CP_01B + Monumental RatDrainArchway flush into wall + Huge RatSwarm_01 + 7s Storm-Water Flush
+	# Beat 1.3: CP_01B + Monumental RatDrainArchway facing +Z flush out of the rear wall + Huge RatSwarm_01 + 7s Storm-Water Flush
 	GrayboxStageFactory.add_checkpoint(self, "CP_01B", 1, Vector3(56.0, 0.2, 0.0))
 	GrayboxStageFactory.add_glb_prop(
-		self, "RatDrainArchway", Vector3(68.0, 0.0, -2.16), S01_ARCH, 5.10, 90.0,
-		{"roughness": 0.74, "tint": Color(0.88, 0.86, 0.88)}
+		self, "RatDrainArchway", Vector3(68.0, 0.0, -2.35), S01_ARCH, 3.90, 0.0,
+		{"roughness": 0.72, "tint": Color(0.90, 0.88, 0.90), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_RatDrain", Vector3(68.0, 1.6, 0.0), Vector3(14.0, 4.5, 3.0),
@@ -568,22 +571,22 @@ func _build_stage_02() -> Vector3:
 	_spawn_ambient_rats("AmbientRats_ScrapTires", Vector3(185.2, 0.0, -1.25), 3)
 	_spawn_ambient_dog("AmbientDog_OutskirtsNap", Vector3(213.6, 0.0, -1.15), 210.0, 217.0, true)
 
-	# Overturned Veg Crate Crawlspace — grounded solidly on road with 0.54m snug clearance!
+	# Overturned Veg Crate Crawlspace — propped onto low brick piers so the 0.54m crawl gap is visibly open while broken +Z front faces camera!
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "OverturnedVegCrate", 165.0, 0.0, 1.9, 0.54, 1.35, S02_VEG_CRATE, 0.0, "",
+		self, "OverturnedVegCrate", 165.0, 0.0, 1.9, 0.54, 1.32, S02_VEG_CRATE, 0.0, "",
 		{
-			"target_height": 1.68,
-			"ground_at_floor": true,
-			"add_support_piers": false,
+			"target_height": 1.32,
+			"ground_at_floor": false,
+			"add_support_piers": true,
 			"visual_z": -0.10,
 			"roughness": 0.78,
 			"enable_rim": true,
 		}
 	)
 
-	# Tilted Scrapped Rickshaw Shell Crawlspace — grounded cleanly on road + 0.55m clearance + CP_02B
+	# Tilted Scrapped Rickshaw Shell Crawlspace — cab faces -Z in GLB, so yaw=-90 deg aligns crushed cab forward (+X) + 0.55m clearance + CP_02B
 	GrayboxStageFactory.add_glb_crawlspace(
-		self, "ScrappedRickshaw_02", 178.0, 0.0, 3.6, 0.55, 1.95, S02_SHELL, 90.0, "sfx_s2_rickshaw_frame_creak_oneshot",
+		self, "ScrappedRickshaw_02", 178.0, 0.0, 3.6, 0.55, 1.95, S02_SHELL, -90.0, "sfx_s2_rickshaw_frame_creak_oneshot",
 		{
 			"target_height": 2.55,
 			"ground_at_floor": true,

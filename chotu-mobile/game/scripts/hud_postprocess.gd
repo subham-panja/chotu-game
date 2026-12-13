@@ -62,10 +62,20 @@ var _whisper_root: Control
 var _whisper_label: Label
 var _whisper_tween: Tween
 
-# One-time faint cinema controls whisper on Stage 01 entry
-var _controls_whisper_lbl: Label
-var _controls_whisper_tween: Tween
-var _controls_whisper_shown: bool = false
+# Compact, always-readable bottom Gameplay Controls Strip + contextual [W/S] Explore badge
+var _controls_bar_wrap: CenterContainer
+var _controls_bar_panel: PanelContainer
+var _controls_bar_tween: Tween
+var _ctrl_move_key: Label
+var _ctrl_jump_key: Label
+var _ctrl_crouch_key: Label
+var _ctrl_sprint_key: Label
+var _ctrl_interact_key: Label
+var _ctrl_throw_key: Label
+var _depth_hint_badge: HBoxContainer
+var _depth_hint_key: Label
+var _depth_hint_caption: Label
+var _last_hint_raw_label: String = ""
 
 # Fullscreen stark monochrome Death Overlay
 var _death_overlay: Control
@@ -574,15 +584,15 @@ func _update_world_hint_projection(real_dt: float) -> void:
 		_world_hint_root.position = Vector2(vp_size.x * 0.5, vp_size.y * 0.74)
 		return
 
-	var anchor_world := _hint_world_pos + Vector3(0.0, 0.34, 0.0)
-	if cam.is_position_behind(anchor_world):
-		_world_hint_root.visible = false
-		return
+	var anchor_world := _hint_world_pos + Vector3(0.0, 0.38, 0.0)
 	_world_hint_root.visible = true
-
-	var projected := cam.unproject_position(anchor_world)
-	projected.x = clampf(projected.x, 110.0, maxf(110.0, vp_size.x - 110.0))
-	projected.y = clampf(projected.y, 72.0, maxf(72.0, vp_size.y - 118.0))
+	var projected: Vector2
+	if cam.is_position_behind(anchor_world):
+		projected = Vector2(vp_size.x * 0.5, vp_size.y * 0.78)
+	else:
+		projected = cam.unproject_position(anchor_world)
+		projected.x = clampf(projected.x, 110.0, maxf(110.0, vp_size.x - 110.0))
+		projected.y = clampf(projected.y, 72.0, maxf(72.0, vp_size.y - 134.0))
 
 	if not _hint_has_screen_pos:
 		_hint_screen_pos = projected
@@ -645,34 +655,129 @@ func _build_story_subtitle() -> void:
 
 	_hud_root.add_child(_whisper_root)
 
+func _make_mini_keycap(key_text: String, accent_col: Color = Color(0.96, 0.74, 0.34, 0.78)) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.07, 0.10, 0.88)
+	sb.border_color = accent_col
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	badge.add_theme_stylebox_override("panel", sb)
+
+	var lbl := Label.new()
+	lbl.name = "KeyGlyph"
+	lbl.text = key_text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.58, 0.96))
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(lbl)
+	return badge
+
+func _add_control_pair(parent: HBoxContainer, key_text: String, action_text: String, accent_col: Color = Color(0.96, 0.74, 0.34, 0.78)) -> Label:
+	var pair := HBoxContainer.new()
+	pair.alignment = BoxContainer.ALIGNMENT_CENTER
+	pair.add_theme_constant_override("separation", 5)
+	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cap := _make_mini_keycap(key_text, accent_col)
+	var key_lbl := cap.get_node("KeyGlyph") as Label
+	pair.add_child(cap)
+	var cap_lbl := Label.new()
+	cap_lbl.text = action_text
+	cap_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82, 0.88))
+	cap_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
+	cap_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	cap_lbl.add_theme_font_size_override("font_size", 11)
+	cap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pair.add_child(cap_lbl)
+	parent.add_child(pair)
+	return key_lbl
+
 func _build_controls_whisper() -> void:
-	_controls_whisper_lbl = Label.new()
-	_controls_whisper_lbl.name = "FirstStageControlsWhisper"
-	_controls_whisper_lbl.anchor_left = 0.14
-	_controls_whisper_lbl.anchor_right = 0.86
-	_controls_whisper_lbl.anchor_top = 0.935
-	_controls_whisper_lbl.anchor_bottom = 0.975
-	_controls_whisper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_controls_whisper_lbl.text = "[A/D] Move   ·   [C] Crouch   ·   [Shift] Sprint   ·   [E] Interact   ·   [F] Throw   ·   [Esc] Pause"
-	_controls_whisper_lbl.add_theme_color_override("font_color", Color(0.86, 0.88, 0.92, 0.78))
-	_controls_whisper_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
-	_controls_whisper_lbl.add_theme_constant_override("shadow_offset_y", 1)
-	_controls_whisper_lbl.add_theme_font_size_override("font_size", 11)
-	_controls_whisper_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_controls_whisper_lbl.modulate.a = 0.0
-	_hud_root.add_child(_controls_whisper_lbl)
+	# Always-readable, sleek low-profile bottom Gameplay Button Hint Strip (desktop & gamepad)
+	_controls_bar_wrap = CenterContainer.new()
+	_controls_bar_wrap.name = "GameplayControlsBar"
+	_controls_bar_wrap.anchor_left = 0.0
+	_controls_bar_wrap.anchor_right = 1.0
+	_controls_bar_wrap.anchor_top = 0.928
+	_controls_bar_wrap.anchor_bottom = 0.986
+	_controls_bar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls_bar_wrap.visible = not PlatformBridge.is_mobile_platform()
+
+	_controls_bar_panel = PanelContainer.new()
+	_controls_bar_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.024, 0.032, 0.048, 0.72)
+	psb.border_color = Color(0.92, 0.74, 0.38, 0.28)
+	psb.set_border_width_all(1)
+	psb.set_corner_radius_all(6)
+	psb.content_margin_left = 14
+	psb.content_margin_right = 14
+	psb.content_margin_top = 5
+	psb.content_margin_bottom = 5
+	psb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	psb.shadow_size = 6
+	_controls_bar_panel.add_theme_stylebox_override("panel", psb)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_ctrl_move_key = _add_control_pair(row, "A / D", "Move")
+	_ctrl_jump_key = _add_control_pair(row, "SPACE", "Jump")
+	_ctrl_crouch_key = _add_control_pair(row, "C", "Crouch")
+	_ctrl_sprint_key = _add_control_pair(row, "SHIFT", "Run")
+	_ctrl_interact_key = _add_control_pair(row, "E", "Interact / Hide")
+	_ctrl_throw_key = _add_control_pair(row, "F", "Throw")
+
+	# Highlighted contextual [W/S] Explore badge — lights up dynamically inside DepthWalkZones!
+	_depth_hint_badge = HBoxContainer.new()
+	_depth_hint_badge.name = "DepthExploreBadge"
+	_depth_hint_badge.alignment = BoxContainer.ALIGNMENT_CENTER
+	_depth_hint_badge.add_theme_constant_override("separation", 5)
+	_depth_hint_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_depth_hint_badge.visible = false
+
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(1.0, 14.0)
+	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sep.color = Color(0.96, 0.76, 0.36, 0.45)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_depth_hint_badge.add_child(sep)
+
+	var ws_cap := _make_mini_keycap("W / S", Color(1.0, 0.78, 0.32, 0.98))
+	_depth_hint_key = ws_cap.get_node("KeyGlyph") as Label
+	_depth_hint_badge.add_child(ws_cap)
+
+	_depth_hint_caption = Label.new()
+	_depth_hint_caption.text = "Explore Area"
+	_depth_hint_caption.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56, 0.98))
+	_depth_hint_caption.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_depth_hint_caption.add_theme_constant_override("shadow_offset_y", 1)
+	_depth_hint_caption.add_theme_font_size_override("font_size", 11)
+	_depth_hint_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_depth_hint_badge.add_child(_depth_hint_caption)
+	row.add_child(_depth_hint_badge)
+
+	_controls_bar_panel.add_child(row)
+	_controls_bar_wrap.add_child(_controls_bar_panel)
+	_controls_bar_wrap.modulate.a = 0.86
+	_hud_root.add_child(_controls_bar_wrap)
 
 func _show_first_stage_controls_whisper() -> void:
-	if _controls_whisper_shown or _controls_whisper_lbl == null or PlatformBridge.is_mobile_platform():
-		return
-	_controls_whisper_shown = true
-	if _controls_whisper_tween and _controls_whisper_tween.is_running():
-		_controls_whisper_tween.kill()
-	_controls_whisper_tween = create_tween()
-	_controls_whisper_tween.tween_interval(3.8)
-	_controls_whisper_tween.tween_property(_controls_whisper_lbl, "modulate:a", 0.62, 0.75).set_trans(Tween.TRANS_SINE)
-	_controls_whisper_tween.tween_interval(5.2)
-	_controls_whisper_tween.tween_property(_controls_whisper_lbl, "modulate:a", 0.0, 1.15).set_trans(Tween.TRANS_SINE)
+	# Ensure the bottom gameplay controls bar stays visible on desktop/gamepad
+	if _controls_bar_wrap and not PlatformBridge.is_mobile_platform():
+		_controls_bar_wrap.visible = true
+		if _controls_bar_tween and _controls_bar_tween.is_running():
+			_controls_bar_tween.kill()
+		_controls_bar_tween = create_tween()
+		_controls_bar_tween.tween_property(_controls_bar_wrap, "modulate:a", 0.88, 0.45).set_trans(Tween.TRANS_SINE)
 
 func _build_death_overlay() -> void:
 	_death_overlay = Control.new()
@@ -779,10 +884,15 @@ func _on_story_whisper(text: String, duration: float) -> void:
 	if _whisper_tween and _whisper_tween.is_running():
 		_whisper_tween.kill()
 	_whisper_label.text = text
+	var hold_sec := maxf(1.8, duration)
 	_whisper_tween = create_tween()
 	_whisper_tween.tween_property(_whisper_root, "modulate:a", 1.0, 0.38).set_trans(Tween.TRANS_SINE)
-	_whisper_tween.tween_interval(maxf(1.8, duration))
+	if _controls_bar_wrap:
+		_whisper_tween.parallel().tween_property(_controls_bar_wrap, "modulate:a", 0.14, 0.30).set_trans(Tween.TRANS_SINE)
+	_whisper_tween.tween_interval(hold_sec)
 	_whisper_tween.tween_property(_whisper_root, "modulate:a", 0.0, 0.95).set_trans(Tween.TRANS_SINE)
+	if _controls_bar_wrap:
+		_whisper_tween.parallel().tween_property(_controls_bar_wrap, "modulate:a", 0.88, 0.65).set_trans(Tween.TRANS_SINE)
 
 func _on_exposure_changed(_exposure: float, in_crawlspace: bool) -> void:
 	_in_crawlspace = in_crawlspace
@@ -800,12 +910,16 @@ func _on_noise_emitted(_pos: Vector3, _intensity: float, _radius: float, _tag: S
 	pass
 
 func _on_movement_mode_changed(is_4d: bool, zone_label: String) -> void:
+	if _depth_hint_badge:
+		_depth_hint_badge.visible = is_4d
+		if is_4d and _depth_hint_caption:
+			_depth_hint_caption.text = ("Explore %s" % zone_label) if not zone_label.is_empty() else "Explore Area"
 	if is_4d == _was_4d_zone:
 		return
 	_was_4d_zone = is_4d
 	if is_4d:
 		var z_tag := zone_label.to_upper() if not zone_label.is_empty() else "COURTYARD"
-		_show_state_whisper("%s  ·  360°" % z_tag, Color(0.96, 0.76, 0.38, 0.92), 2.3, 0.86)
+		_show_state_whisper("%s  ·  [W/S] EXPLORE" % z_tag, Color(0.96, 0.76, 0.38, 0.92), 2.5, 0.88)
 	else:
 		_show_state_whisper("NARROW GULLY", Color(0.74, 0.80, 0.88, 0.72), 1.35, 0.56)
 
@@ -892,31 +1006,44 @@ func _extract_hold_progress(raw_label: String) -> Dictionary:
 			}
 	return { "caption": raw_label, "progress": 0.0, "has_progress": false }
 
+func _format_interact_keycap(caption_text: String, interact_glyph: String) -> String:
+	var low := caption_text.to_lower()
+	if low.begins_with("hold") or low.begins_with("turning") or low.contains("drag") or low.contains("push") or low.contains("pull") or low.contains("hiding") or low.contains("exiting"):
+		return "HOLD %s" % interact_glyph
+	return interact_glyph
+
 func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3) -> void:
 	_hint_active = visible_hint
 	if visible_hint:
+		_last_hint_raw_label = label
 		_hint_world_pos = world_pos
 		var is_holding := (label == "HOLDING_DECOY")
 		_holding_hint_row.visible = is_holding
 		_single_hint_col.visible = not is_holding
 		if not is_holding:
 			var parsed := _extract_hold_progress(label)
+			var caption_str := String(parsed["caption"])
 			var gsm := get_node_or_null("/root/GameSettingsManager")
-			_single_key_label.text = gsm.get_action_glyph(&"interact") if gsm else "E"
-			_single_caption_label.text = String(parsed["caption"])
+			var interact_g := gsm.get_action_glyph(&"interact") if gsm else "E"
+			_single_key_label.text = _format_interact_keycap(caption_str, interact_g)
+			_single_caption_label.text = caption_str
 			var has_prog := bool(parsed["has_progress"])
 			if _hold_progress_bg and _hold_progress_fill:
 				_hold_progress_bg.visible = has_prog
 				_hold_progress_fill.anchor_right = float(parsed["progress"]) if has_prog else 0.0
+		# Always cancel any active fade-out tween so a stale callback can never hide an active prompt!
+		if _hint_tween and _hint_tween.is_running():
+			_hint_tween.kill()
+		var was_hidden := (not _world_hint_root.visible) or (_world_hint_root.modulate.a < 0.95)
 		if not _world_hint_root.visible:
 			_hint_has_screen_pos = false
 			_world_hint_root.visible = true
-			_update_world_hint_projection(0.0)
-			if _hint_tween and _hint_tween.is_running():
-				_hint_tween.kill()
+		_update_world_hint_projection(0.0)
+		if was_hidden:
 			_hint_tween = create_tween()
-			_hint_tween.tween_property(_world_hint_root, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
+			_hint_tween.tween_property(_world_hint_root, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_SINE)
 	else:
+		_last_hint_raw_label = ""
 		if _hold_progress_bg:
 			_hold_progress_bg.visible = false
 		if _world_hint_root.visible:
@@ -925,8 +1052,9 @@ func _on_interaction_hint(visible_hint: bool, label: String, world_pos: Vector3)
 			_hint_tween = create_tween()
 			_hint_tween.tween_property(_world_hint_root, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
 			_hint_tween.tween_callback(func() -> void:
-				_world_hint_root.visible = false
-				_hint_has_screen_pos = false
+				if not _hint_active:
+					_world_hint_root.visible = false
+					_hint_has_screen_pos = false
 			)
 
 func _on_input_device_changed(_is_gamepad: bool) -> void:
@@ -939,21 +1067,38 @@ func _refresh_dynamic_glyphs() -> void:
 	var pause_g := gsm.get_pause_glyph() if gsm else "ESC"
 	var left_g := gsm.get_action_glyph(&"move_left") if gsm else "A"
 	var right_g := gsm.get_action_glyph(&"move_right") if gsm else "D"
+	var jump_g := gsm.get_action_glyph(&"jump") if gsm else "SPACE"
 	var crouch_g := gsm.get_action_glyph(&"crouch") if gsm else "C"
 	var sprint_g := gsm.get_action_glyph(&"sprint") if gsm else "SHIFT"
+	var up_g := gsm.get_action_glyph(&"move_in") if gsm else "W"
+	var down_g := gsm.get_action_glyph(&"move_out") if gsm else "S"
+	if up_g == "UNBOUND" or up_g == "--":
+		up_g = "W"
+	if down_g == "UNBOUND" or down_g == "--":
+		down_g = "S"
 
 	if _single_key_label:
-		_single_key_label.text = interact_g
+		_single_key_label.text = _format_interact_keycap(_last_hint_raw_label, interact_g) if not _last_hint_raw_label.is_empty() else interact_g
 	if _holding_throw_key_lbl:
 		_holding_throw_key_lbl.text = throw_g
 	if _holding_place_key_lbl:
 		_holding_place_key_lbl.text = interact_g
 	if _settings_corner_btn:
 		_settings_corner_btn.text = "[%s]  SETTINGS" % pause_g
-	if _controls_whisper_lbl:
-		_controls_whisper_lbl.text = "[%s/%s] Move   ·   [%s] Crouch   ·   [%s] Sprint   ·   [%s] Interact / Climb   ·   [%s] Throw   ·   [%s] Settings" % [
-			left_g, right_g, crouch_g, sprint_g, interact_g, throw_g, pause_g
-		]
+	if _ctrl_move_key:
+		_ctrl_move_key.text = "%s / %s" % [left_g, right_g]
+	if _ctrl_jump_key:
+		_ctrl_jump_key.text = jump_g
+	if _ctrl_crouch_key:
+		_ctrl_crouch_key.text = crouch_g
+	if _ctrl_sprint_key:
+		_ctrl_sprint_key.text = sprint_g
+	if _ctrl_interact_key:
+		_ctrl_interact_key.text = interact_g
+	if _ctrl_throw_key:
+		_ctrl_throw_key.text = throw_g
+	if _depth_hint_key:
+		_depth_hint_key.text = "%s / %s" % [up_g, down_g]
 	if _death_footer_hint:
 		_death_footer_hint.text = "[R] Reload   ·   [%s] Settings" % pause_g
 

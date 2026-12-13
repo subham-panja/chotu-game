@@ -238,26 +238,8 @@ static func add_tiled_cobble_floor(
 	curb.material_override = cmat
 	body.add_child(curb)
 
-	# Thin reflective wet rainwater film sitting flush in the cobble seams
-	var sheen := MeshInstance3D.new()
-	sheen.name = "WetRainSheen"
-	var sm := BoxMesh.new()
-	sm.size = Vector3(span, 0.02, depth_z + 0.35)
-	sheen.mesh = sm
-	sheen.position = Vector3(0.0, 1.485, -0.12)
-	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
-		var sh := ShaderMaterial.new()
-		sh.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
-		sh.set_shader_parameter("base_color", Color(0.08, 0.13, 0.20))
-		sheen.material_override = sh
-		sheen.add_to_group("wet_surface_vfx")
-	else:
-		var smat := StandardMaterial3D.new()
-		smat.albedo_color = Color(0.08, 0.13, 0.20, 0.85)
-		smat.roughness = 0.08
-		sheen.material_override = smat
-	body.add_child(sheen)
-
+	# Walkable cobblestone surface uses real GLB stone slabs (no full-floor water sheet painted on top;
+	# standing water is reserved strictly for localized PuddleZone pools and open drain pits).
 	if ResourceLoader.exists(glb_path):
 		var tile_w := 3.4
 		var count := maxi(1, int(ceil(span / tile_w)))
@@ -273,9 +255,9 @@ static func add_tiled_cobble_floor(
 				{
 					"name": "CobbleTile_%02d" % i,
 					"align_top": true,
-					"roughness": 0.30,
-					"metallic": 0.10,
-					"tint": Color(0.86, 0.90, 0.96),
+					"roughness": 0.44,
+					"metallic": 0.06,
+					"tint": Color(0.88, 0.90, 0.94),
 				}
 			)
 	else:
@@ -283,12 +265,11 @@ static func add_tiled_cobble_floor(
 		var bm := BoxMesh.new()
 		bm.size = Vector3(span, 3.0, depth_z)
 		fallback.mesh = bm
-		if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
-			var smat := ShaderMaterial.new()
-			smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
-			smat.set_shader_parameter("base_color", Color(0.14, 0.17, 0.22))
-			fallback.material_override = smat
-			fallback.add_to_group("wet_surface_vfx")
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.14, 0.16, 0.20)
+		smat.roughness = 0.52
+		smat.metallic = 0.05
+		fallback.material_override = smat
 		body.add_child(fallback)
 
 	# Crisp weathered sandstone road-end curb caps so every drop-off / water gap is unmistakably readable!
@@ -1102,17 +1083,12 @@ static func add_solid_box(
 	var bm := BoxMesh.new()
 	bm.size = size
 	mesh_inst.mesh = bm
-	if use_wet_shader and ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
-		var smat := ShaderMaterial.new()
-		smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
-		smat.set_shader_parameter("base_color", color)
-		mesh_inst.material_override = smat
-		mesh_inst.add_to_group("wet_surface_vfx")
-	else:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 0.72
-		mesh_inst.material_override = mat
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	# Damp monsoon stone sheen when flagged wet, without painting standing water across the entire walkway
+	mat.roughness = 0.48 if use_wet_shader else 0.72
+	mat.metallic = 0.06 if use_wet_shader else 0.0
+	mesh_inst.material_override = mat
 	body.add_child(mesh_inst)
 
 	if not glb_slot.is_empty():
@@ -1196,21 +1172,23 @@ static func add_crawlspace(
 static func add_puddle(parent: Node3D, node_name: String, center_x: float, floor_y: float, width_x: float) -> void:
 	var zone := PuddleZone.new()
 	zone.name = node_name
-	zone.position = Vector3(center_x, floor_y + 0.05, 0.0)
+	zone.position = Vector3(center_x, floor_y + 0.012, 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(width_x, 0.24, 1.8)
+	box.size = Vector3(width_x, 0.24, 1.55)
 	col.shape = box
+	col.position = Vector3(0.0, 0.08, 0.0)
 	zone.add_child(col)
 
 	var mesh := MeshInstance3D.new()
 	var pm := BoxMesh.new()
-	pm.size = Vector3(width_x, 0.025, 1.65)
+	pm.size = Vector3(width_x, 0.014, 1.38)
 	mesh.mesh = pm
 	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
 		var smat := ShaderMaterial.new()
 		smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
-		smat.set_shader_parameter("base_color", Color(0.08, 0.16, 0.27))
+		smat.set_shader_parameter("base_color", Color(0.07, 0.14, 0.24))
+		smat.set_shader_parameter("puddle_level", 0.86)
 		mesh.material_override = smat
 		mesh.add_to_group("wet_surface_vfx")
 	else:
@@ -1752,26 +1730,18 @@ static func add_tiled_deck_glb(
 	base_box.material_override = bmat
 	body.add_child(base_box)
 
-	# Thin glistening counter/marble sheen catching warm lantern light and footsteps
+	# Clean solid stone/wood deck cap (never floods walkable counters with a water shader)
 	var sheen := MeshInstance3D.new()
-	sheen.name = "DeckWetSheen"
+	sheen.name = "DeckTopCap"
 	var sm := BoxMesh.new()
-	sm.size = Vector3(span, 0.02, depth_z + 0.06)
+	sm.size = Vector3(span, 0.02, depth_z + 0.04)
 	sheen.mesh = sm
 	sheen.position = Vector3(0.0, deck_h * 0.5 - 0.015, 0.0)
-	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
-		var sh := ShaderMaterial.new()
-		sh.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
-		sh.set_shader_parameter("base_color", fallback_color)
-		sh.set_shader_parameter("wetness", 0.55)
-		sh.set_shader_parameter("puddle_level", 0.25)
-		sheen.material_override = sh
-		sheen.add_to_group("wet_surface_vfx")
-	else:
-		var smat := StandardMaterial3D.new()
-		smat.albedo_color = fallback_color
-		smat.roughness = roughness
-		sheen.material_override = smat
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = fallback_color
+	smat.roughness = maxf(roughness, 0.44)
+	smat.metallic = 0.05
+	sheen.material_override = smat
 	body.add_child(sheen)
 
 	if ResourceLoader.exists(glb_path):

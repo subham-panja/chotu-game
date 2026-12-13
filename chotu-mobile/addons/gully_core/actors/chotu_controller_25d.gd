@@ -8,21 +8,21 @@ extends CharacterBody3D
 ##   ledge_hang, ledge_pull_up, ledge_settle_down, climb_hold, climb_up, climb_down, valve_turn.
 ## - Complete pooled Chotu VFXRig + live wet-cobble water ripple broadcaster.
 
-const WALK_SPEED := 1.85
-const CROUCH_SPEED := 1.05
-const SPRINT_SPEED := 3.45
-const GRAB_MOVE_SPEED := 1.05
-const HOLD_WALK_SPEED := 1.45
-const CLIMB_SPEED := 1.95
+const WALK_SPEED := 1.22
+const CROUCH_SPEED := 0.70
+const SPRINT_SPEED := 2.25
+const GRAB_MOVE_SPEED := 0.70
+const HOLD_WALK_SPEED := 0.96
+const CLIMB_SPEED := 1.55
 
-const GROUND_ACCEL := 15.0
-const GROUND_DECEL := 20.0
-const AIR_ACCEL := 9.5
+const GROUND_ACCEL := 11.5
+const GROUND_DECEL := 16.5
+const AIR_ACCEL := 7.8
 
-const GRAVITY := 24.0
-const JUMP_VELOCITY := 7.85 # Grounded miniature hop tuned to clear 1.45m road gaps cleanly
+const GRAVITY := 21.5
+const JUMP_VELOCITY := 5.85 # Grounded miniature hop (~0.79m apex, proportional to 0.64m Chotu)
 const JUMP_RELEASE_MULT := 0.55
-const COYOTE_TIME := 0.13
+const COYOTE_TIME := 0.14
 const JUMP_BUFFER_TIME := 0.15
 
 const LEDGE_HANG_SEC := 0.15
@@ -1854,7 +1854,7 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 	# Sync skeletal animation playback speed strictly to actual ground travel velocity (eliminates foot-gliding!)
 	if is_crouching:
 		if moving:
-			var crouch_rate := clampf(horiz_speed / 0.90, 0.50, 1.30)
+			var crouch_rate := clampf(horiz_speed / CROUCH_SPEED, 0.45, 1.25)
 			_play_anim("crouch_walk", 0.14, crouch_rate)
 		else:
 			if _current_logical_anim != "crouch_hold":
@@ -1866,10 +1866,10 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 					_anim_player.speed_scale = 0.0
 					_current_logical_anim = "crouch_hold"
 	elif is_sprinting:
-		var sprint_rate := clampf(horiz_speed / 2.75, 0.72, 1.32)
+		var sprint_rate := clampf(horiz_speed / SPRINT_SPEED, 0.68, 1.25)
 		_play_anim("sprint", 0.10, sprint_rate)
 	elif moving:
-		var walk_rate := clampf(horiz_speed / 1.45, 0.50, 1.38)
+		var walk_rate := clampf(horiz_speed / WALK_SPEED, 0.48, 1.28)
 		_play_anim("walk", 0.12, walk_rate)
 	else:
 		_play_anim("idle", 0.18, 1.0)

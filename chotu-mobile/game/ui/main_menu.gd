@@ -2,7 +2,7 @@ extends Control
 ## AAA Minimal Main Menu — Still cinematic key art of Chotu gazing up at the monsoon sky,
 ## listening to his father's warning, paired with refined serif typography and clean navigation.
 
-const HOME_STILL_PATH := "res://game/assets/ui/home_chotu_still.png"
+const HOME_STILL_PATH := "res://game/assets/ui/home_chotu_still.jpg"
 
 var _settings_overlay: Control = null
 
@@ -63,13 +63,57 @@ func _build_still_backdrop() -> void:
 	var still_tex := _load_still_texture()
 	if still_tex != null:
 		var photo := TextureRect.new()
-		photo.name = "HomeChotuStillPhoto"
+		photo.name = "HomeChotuKeyArt"
 		photo.texture = still_tex
 		photo.set_anchors_preset(Control.PRESET_FULL_RECT)
 		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(photo)
+
+	# Lightweight animated monsoon rain streaks + soft breathing lantern ambiance over the 3D key art
+	var rain_fx := ColorRect.new()
+	rain_fx.name = "MenuMonsoonAtmosphere"
+	rain_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rain_fx.color = Color(1.0, 1.0, 1.0, 1.0)
+	rain_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rain_shader := Shader.new()
+	rain_shader.code = """
+shader_type canvas_item;
+
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float rain_layer(vec2 uv, float cols, float speed, float slant, float t) {
+	vec2 p = vec2(uv.x + uv.y * slant, uv.y);
+	p.x *= cols;
+	float col_id = floor(p.x);
+	float local_x = fract(p.x) - 0.5;
+	float h = hash12(vec2(col_id, cols));
+	float y = fract(p.y * (1.2 + h * 1.4) - t * speed * (0.75 + h * 0.55) + h * 7.3);
+	float streak = smoothstep(0.18, 0.0, abs(local_x)) * smoothstep(0.0, 0.12, y) * smoothstep(0.46, 0.12, y);
+	return streak * step(0.42, h);
+}
+
+void fragment() {
+	float r1 = rain_layer(UV, 52.0, 1.35, 0.13, TIME);
+	float r2 = rain_layer(UV, 86.0, 0.92, 0.11, TIME + 3.7) * 0.55;
+	float rain = clamp(r1 + r2, 0.0, 1.0);
+	float glow_pulse = 0.5 + 0.5 * sin(TIME * 1.65);
+	float dist_lantern = length((UV - vec2(0.82, 0.36)) * vec2(1.4, 1.0));
+	float warm_mist = exp(-dist_lantern * 3.2) * (0.045 + 0.025 * glow_pulse);
+	vec3 col = vec3(0.76, 0.86, 0.96) * rain * 0.24 + vec3(1.0, 0.68, 0.28) * warm_mist;
+	float alpha = clamp(rain * 0.24 + warm_mist, 0.0, 0.42);
+	COLOR = vec4(col, alpha);
+}
+"""
+	var rmat := ShaderMaterial.new()
+	rmat.shader = rain_shader
+	rain_fx.material = rmat
+	add_child(rain_fx)
 
 func _build_menu_overlay() -> void:
 	# Subtle left-side scrim so the title and minimal navigation remain crisp over the still artwork
