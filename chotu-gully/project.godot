@@ -1,11 +1,11 @@
-; Engine configuration file — Chotu Mobile (Godot 4.7+ Forward Mobile + Jolt Physics 3D)
-; Single-repository architecture targeting PC (1920x1080) & Mobile (Android/iOS) parity.
+; Engine configuration file — Chotu: Gully of Shadows (Godot 4.7+ Forward Mobile + Jolt Physics 3D)
+; Atmospheric 2.5D Old Delhi stealth-horror platformer targeting PC (1920x1080) & controller parity.
 
 config_version=5
 
 [application]
 
-config/name="Chotu"
+config/name="Chotu: Gully of Shadows"
 config/description="Cinematic 2.5D Atmospheric Stealth-Horror Platformer set in Midnight Monsoon Old Delhi."
 run/main_scene="res://game/ui/main_menu_diorama.tscn"
 config/features=PackedStringArray("4.7", "Mobile")

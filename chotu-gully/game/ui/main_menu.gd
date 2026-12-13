@@ -451,6 +451,16 @@ func _build_menu_overlay() -> void:
 	title.add_theme_font_size_override("font_size", 82)
 	left_col.add_child(title)
 
+	var subtitle := Label.new()
+	subtitle.name = "GameSubtitleLabel"
+	subtitle.text = "GULLY OF SHADOWS"
+	subtitle.add_theme_font_override("font", title_font)
+	subtitle.add_theme_color_override("font_color", Color(0.95, 0.74, 0.36, 0.86))
+	subtitle.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	subtitle.add_theme_constant_override("shadow_offset_y", 2)
+	subtitle.add_theme_font_size_override("font_size", 15)
+	left_col.add_child(subtitle)
+
 	var rule := ColorRect.new()
 	rule.custom_minimum_size = Vector2(168, 1)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

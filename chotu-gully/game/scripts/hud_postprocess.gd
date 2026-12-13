@@ -113,6 +113,17 @@ var _holding_throw_key_lbl: Label
 var _holding_place_key_lbl: Label
 var _death_footer_hint: Label
 
+# AAA First-Time Contextual Gameplay Button Indicator Card
+var _tut_panel: PanelContainer
+var _tut_panel_style: StyleBoxFlat
+var _tut_key_lbl: Label
+var _tut_title_lbl: Label
+var _tut_detail_lbl: Label
+var _tut_tween: Tween
+var _tut_active_id: String = ""
+var _tut_dismiss_action: StringName = &""
+var _tut_auto_hide_timer: float = 0.0
+
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -129,6 +140,8 @@ func _ready() -> void:
 	GullyEventBus.hide_state_changed.connect(_on_hide_state_changed)
 	GullyEventBus.giant_presence_changed.connect(_on_giant_presence_changed)
 	GullyEventBus.survival_countdown_changed.connect(_on_survival_countdown_changed)
+	GullyEventBus.tutorial_prompt_requested.connect(_on_tutorial_prompt_requested)
+	GullyEventBus.tutorial_prompt_cleared.connect(_on_tutorial_prompt_cleared)
 	var gsm := get_node_or_null("/root/GameSettingsManager")
 	if gsm:
 		if gsm.has_signal("settings_updated"):
@@ -169,6 +182,10 @@ func _process(delta: float) -> void:
 	_update_world_hint_projection(real_dt)
 	_update_stealth_crest(real_dt)
 	_update_countdown_banner_visuals()
+	if _tut_auto_hide_timer > 0.0 and not get_tree().paused:
+		_tut_auto_hide_timer -= real_dt
+		if _tut_auto_hide_timer <= 0.0:
+			_hide_tutorial_callout(false)
 
 func _update_stealth_crest(real_dt: float) -> void:
 	if _stealth_diamond == null:
@@ -204,10 +221,40 @@ func _compute_threat_side_target() -> float:
 		return 0.0
 	return clampf(best_dx / 5.5, -1.0, 1.0)
 
-func _unhandled_input(event: InputEvent) -> void:
+func _is_pause_trigger_event(event: InputEvent) -> bool:
 	if event.is_action_pressed("pause"):
+		return true
+	if event is InputEventKey:
+		var kev := event as InputEventKey
+		if kev.pressed and not kev.echo and (kev.keycode == KEY_ESCAPE or kev.physical_keycode == KEY_ESCAPE):
+			return true
+	if event is InputEventJoypadButton:
+		var jbv := event as InputEventJoypadButton
+		if jbv.pressed and jbv.button_index == JOY_BUTTON_START:
+			return true
+	return false
+
+func _input(event: InputEvent) -> void:
+	# Handle ESC / Start reliably in _input BEFORE Control focus or ui_cancel can swallow it!
+	if _is_pause_trigger_event(event):
+		if _pause_instance != null and _pause_instance.visible:
+			if _pause_instance.has_method("is_capturing_rebind") and _pause_instance.is_capturing_rebind():
+				return
+			if _pause_instance.has_method("handle_escape_pressed"):
+				_pause_instance.handle_escape_pressed()
+				get_viewport().set_input_as_handled()
+				return
 		toggle_pause()
-	elif event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		return
+
+	# Auto-confirm active first-time tutorial button indicator when player presses the taught button!
+	if not get_tree().paused and not _tut_active_id.is_empty() and _tut_dismiss_action != &"":
+		if event.is_action_pressed(_tut_dismiss_action):
+			_hide_tutorial_callout(true)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
 		var kev := event as InputEventKey
 		if kev.pressed and not kev.echo and kev.keycode == KEY_R and not get_tree().paused:
 			CheckpointManager.manual_reload_checkpoint()
@@ -259,6 +306,7 @@ func _build_overlays() -> void:
 
 	_build_chapter_crest_and_settings_btn()
 	_build_state_whisper()
+	_build_tutorial_callout()
 	_build_stage_intro_banner()
 	_build_survival_countdown_banner()
 	_build_autosave_emblem()
@@ -400,6 +448,107 @@ func _show_state_whisper(text: String, tint: Color, hold: float = 2.1, max_alpha
 	_state_whisper_tween.tween_property(_state_whisper_lbl, "modulate:a", max_alpha, 0.32).set_trans(Tween.TRANS_SINE)
 	_state_whisper_tween.tween_interval(hold)
 	_state_whisper_tween.tween_property(_state_whisper_lbl, "modulate:a", 0.0, 0.85).set_trans(Tween.TRANS_SINE)
+
+func _build_tutorial_callout() -> void:
+	_tut_panel = PanelContainer.new()
+	_tut_panel.name = "FirstTimeTutorialCallout"
+	_tut_panel.anchor_left = 0.024
+	_tut_panel.anchor_top = 0.105
+	_tut_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tut_panel.visible = false
+	_tut_panel.modulate.a = 0.0
+
+	_tut_panel_style = StyleBoxFlat.new()
+	_tut_panel_style.bg_color = Color(0.024, 0.034, 0.054, 0.88)
+	_tut_panel_style.border_color = Color(0.96, 0.74, 0.34, 0.86)
+	_tut_panel_style.set_border_width_all(1)
+	_tut_panel_style.border_width_left = 3
+	_tut_panel_style.set_corner_radius_all(4)
+	_tut_panel_style.content_margin_left = 14
+	_tut_panel_style.content_margin_right = 16
+	_tut_panel_style.content_margin_top = 10
+	_tut_panel_style.content_margin_bottom = 10
+	_tut_panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
+	_tut_panel_style.shadow_size = 10
+	_tut_panel.add_theme_stylebox_override("panel", _tut_panel_style)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var key_badge := _make_keycap("A / D")
+	key_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tut_key_lbl = key_badge.get_node("KeyGlyph") as Label
+	row.add_child(key_badge)
+
+	var txt_col := VBoxContainer.new()
+	txt_col.add_theme_constant_override("separation", 2)
+	txt_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_tut_title_lbl = Label.new()
+	_tut_title_lbl.text = "MOVE THROUGH THE GULLY"
+	_tut_title_lbl.add_theme_color_override("font_color", Color(0.99, 0.94, 0.84, 0.98))
+	_tut_title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.92))
+	_tut_title_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	_tut_title_lbl.add_theme_font_size_override("font_size", 13)
+	_tut_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	txt_col.add_child(_tut_title_lbl)
+
+	_tut_detail_lbl = Label.new()
+	_tut_detail_lbl.text = "Move carefully to stay quiet on wet cobblestones."
+	_tut_detail_lbl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88, 0.86))
+	_tut_detail_lbl.add_theme_font_size_override("font_size", 11)
+	_tut_detail_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	txt_col.add_child(_tut_detail_lbl)
+
+	row.add_child(txt_col)
+	_tut_panel.add_child(row)
+	_hud_root.add_child(_tut_panel)
+
+func _on_tutorial_prompt_requested(prompt_id: String, key_text: String, headline: String, detail: String, dismiss_action: StringName) -> void:
+	if _tut_panel == null:
+		return
+	_tut_active_id = prompt_id
+	_tut_dismiss_action = dismiss_action
+	_tut_auto_hide_timer = 7.5
+	if _tut_key_lbl:
+		_tut_key_lbl.text = key_text
+	if _tut_title_lbl:
+		_tut_title_lbl.text = headline.to_upper()
+	if _tut_detail_lbl:
+		_tut_detail_lbl.text = detail
+	if _tut_panel_style:
+		_tut_panel_style.border_color = Color(0.96, 0.74, 0.34, 0.88)
+	if _tut_tween and _tut_tween.is_running():
+		_tut_tween.kill()
+	_tut_panel.visible = true
+	_tut_panel.offset_left = -16.0
+	_tut_tween = create_tween()
+	_tut_tween.tween_property(_tut_panel, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_SINE)
+	_tut_tween.parallel().tween_property(_tut_panel, "offset_left", 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _on_tutorial_prompt_cleared(prompt_id: String) -> void:
+	if _tut_active_id == prompt_id:
+		_hide_tutorial_callout(false)
+
+func _hide_tutorial_callout(confirmed: bool) -> void:
+	if _tut_panel == null or not _tut_panel.visible:
+		return
+	_tut_active_id = ""
+	_tut_dismiss_action = &""
+	_tut_auto_hide_timer = 0.0
+	if _tut_tween and _tut_tween.is_running():
+		_tut_tween.kill()
+	_tut_tween = create_tween()
+	if confirmed and _tut_panel_style:
+		_tut_panel_style.border_color = Color(0.42, 0.90, 0.72, 0.98)
+		_tut_tween.tween_interval(0.32)
+	_tut_tween.tween_property(_tut_panel, "modulate:a", 0.0, 0.32).set_trans(Tween.TRANS_SINE)
+	_tut_tween.tween_callback(func() -> void:
+		if _tut_active_id.is_empty() and _tut_panel:
+			_tut_panel.visible = false
+	)
 
 func _build_stage_intro_banner() -> void:
 	_stage_banner_box = VBoxContainer.new()

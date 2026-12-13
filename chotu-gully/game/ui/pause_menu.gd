@@ -15,6 +15,8 @@ var _tab_btns: Dictionary = {}
 var _paused_panel: Control
 var _graphics_panel: Control
 var _controls_panel: Control
+var _resume_btn: Button
+var _stage_status_lbl: Label
 
 # Graphics widget refs for live sync
 var _preset_btns: Array[Button] = []
@@ -70,6 +72,27 @@ func _gsm() -> Node:
 	return get_node_or_null("/root/GameSettingsManager")
 
 
+func is_capturing_rebind() -> bool:
+	return _capturing_action != &""
+
+
+func get_active_tab() -> String:
+	return _active_tab
+
+
+func handle_escape_pressed() -> void:
+	if _capturing_action != &"":
+		_cancel_capture()
+		return
+	if _standalone_mode:
+		close_overlay()
+		return
+	if _active_tab != "paused":
+		_switch_tab("paused")
+		return
+	close_overlay()
+
+
 func open_pause_menu() -> void:
 	_standalone_mode = false
 	_cancel_capture()
@@ -78,6 +101,8 @@ func open_pause_menu() -> void:
 		(_tab_btns["paused"] as Button).visible = true
 	_switch_tab("paused")
 	_refresh_all_controls()
+	if _resume_btn:
+		_resume_btn.grab_focus.call_deferred()
 
 
 func open_settings_overlay(initial_tab: String = "graphics", standalone_mode: bool = false) -> void:
@@ -141,10 +166,18 @@ func _input(event: InputEvent) -> void:
 			return
 		return
 
-	# Standalone settings mode: Escape closes back to Main Menu cleanly
-	if _standalone_mode and event.is_action_pressed("pause"):
-		close_overlay()
-		get_viewport().set_input_as_handled()
+	# Standalone settings mode (Main Menu): Escape or Start closes back to Main Menu cleanly
+	if _standalone_mode:
+		var is_esc := event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")
+		if not is_esc and event is InputEventKey:
+			var kev2 := event as InputEventKey
+			is_esc = kev2.pressed and not kev2.echo and (kev2.keycode == KEY_ESCAPE or kev2.physical_keycode == KEY_ESCAPE)
+		if not is_esc and event is InputEventJoypadButton:
+			var jbv := event as InputEventJoypadButton
+			is_esc = jbv.pressed and (jbv.button_index == JOY_BUTTON_START or jbv.button_index == JOY_BUTTON_B)
+		if is_esc:
+			close_overlay()
+			get_viewport().set_input_as_handled()
 
 
 func _build_ui() -> void:
@@ -176,10 +209,10 @@ func _build_ui() -> void:
 	shell_panel.anchor_right = 0.5
 	shell_panel.anchor_top = 0.5
 	shell_panel.anchor_bottom = 0.5
-	shell_panel.offset_left = -450.0
-	shell_panel.offset_right = 450.0
-	shell_panel.offset_top = -315.0
-	shell_panel.offset_bottom = 305.0
+	shell_panel.offset_left = -460.0
+	shell_panel.offset_right = 460.0
+	shell_panel.offset_top = -340.0
+	shell_panel.offset_bottom = 330.0
 
 	var shell_sb := StyleBoxFlat.new()
 	shell_sb.bg_color = Color(0.024, 0.034, 0.054, 0.92)
@@ -291,7 +324,11 @@ func _switch_tab(tab_id: String) -> void:
 	match tab_id:
 		"paused":
 			_title_lbl.text = "PAUSED"
-			_eyebrow_lbl.text = "OLD DELHI MONSOON  ·  STAGE %02d" % StageProgressManager.current_stage_id
+			var s_info := StageProgressManager.get_stage_info(StageProgressManager.current_stage_id)
+			_eyebrow_lbl.text = "CHOTU: GULLY OF SHADOWS  ·  STAGE %02d  ·  %s" % [int(s_info["id"]), String(s_info["name"]).to_upper()]
+			if _stage_status_lbl:
+				var cp_id := String(CheckpointManager.active_checkpoint_id) if has_node("/root/CheckpointManager") else "START"
+				_stage_status_lbl.text = "ACTIVE CHECKPOINT: %s   ·   PRESS [ESC] TO RESUME" % cp_id
 		"graphics":
 			_title_lbl.text = "GRAPHICS SETTINGS"
 			_eyebrow_lbl.text = "DISPLAY  ·  SHADOWS  ·  MONSOON ATMOSPHERE"
@@ -320,14 +357,38 @@ func _switch_tab(tab_id: String) -> void:
 func _build_paused_tab() -> Control:
 	var center := VBoxContainer.new()
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 11)
+	center.add_theme_constant_override("separation", 8)
 
-	_add_primary_btn(center, "Resume Journey", func() -> void:
+	_stage_status_lbl = Label.new()
+	_stage_status_lbl.text = "PRESS [ESC] TO RESUME"
+	_stage_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_status_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88, 0.72))
+	_stage_status_lbl.add_theme_font_size_override("font_size", 11)
+	center.add_child(_stage_status_lbl)
+
+	var top_sp := Control.new()
+	top_sp.custom_minimum_size = Vector2(0, 4)
+	center.add_child(top_sp)
+
+	_resume_btn = _add_primary_btn(center, "Resume Journey", func() -> void:
 		close_overlay()
-	)
+	, true)
 	_add_primary_btn(center, "Restart Last Checkpoint", func() -> void:
 		close_overlay()
 		CheckpointManager.respawn_player_now()
+	)
+	_add_primary_btn(center, "Restart Chapter", func() -> void:
+		var sid := StageProgressManager.current_stage_id
+		_cancel_capture()
+		visible = false
+		get_tree().paused = false
+		StageProgressManager.load_stage(sid)
+	)
+	_add_primary_btn(center, "Chapter Select", func() -> void:
+		_cancel_capture()
+		visible = false
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://game/ui/stage_select.tscn")
 	)
 	_add_primary_btn(center, "Graphics Settings", func() -> void:
 		_switch_tab("graphics")
@@ -340,6 +401,9 @@ func _build_paused_tab() -> Control:
 		visible = false
 		get_tree().paused = false
 		StageProgressManager.load_main_menu()
+	)
+	_add_primary_btn(center, "Quit to Desktop", func() -> void:
+		get_tree().quit()
 	)
 	return center
 
@@ -904,17 +968,17 @@ func _make_option_btn(label_text: String, min_width: float, cb: Callable) -> But
 	return b
 
 
-func _add_primary_btn(parent: Control, label: String, cb: Callable) -> void:
+func _add_primary_btn(parent: Control, label: String, cb: Callable, highlight_primary: bool = false) -> Button:
 	var b := Button.new()
 	b.text = label
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.custom_minimum_size = Vector2(360, 46)
+	b.custom_minimum_size = Vector2(380, 40)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var sb_norm := StyleBoxFlat.new()
-	sb_norm.bg_color = Color(0.05, 0.075, 0.115, 0.56)
-	sb_norm.border_color = Color(0.95, 0.72, 0.32, 0.22)
+	sb_norm.bg_color = Color(0.96, 0.72, 0.30, 0.14) if highlight_primary else Color(0.05, 0.075, 0.115, 0.56)
+	sb_norm.border_color = Color(0.96, 0.74, 0.34, 0.68) if highlight_primary else Color(0.95, 0.72, 0.32, 0.22)
 	sb_norm.border_width_top = 1
 	sb_norm.border_width_bottom = 1
 	sb_norm.border_width_left = 2
@@ -923,23 +987,24 @@ func _add_primary_btn(parent: Control, label: String, cb: Callable) -> void:
 	b.add_theme_stylebox_override("normal", sb_norm)
 
 	var sb_hover := sb_norm.duplicate() as StyleBoxFlat
-	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.16)
-	sb_hover.border_color = Color(0.98, 0.76, 0.34, 0.96)
+	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.22)
+	sb_hover.border_color = Color(0.98, 0.76, 0.34, 0.98)
 	b.add_theme_stylebox_override("hover", sb_hover)
 	b.add_theme_stylebox_override("focus", sb_hover)
 
 	var sb_pressed := sb_hover.duplicate() as StyleBoxFlat
-	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.26)
+	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.30)
 	b.add_theme_stylebox_override("pressed", sb_pressed)
 
-	b.add_theme_color_override("font_color", Color(0.90, 0.86, 0.78, 0.94))
+	b.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78, 0.98) if highlight_primary else Color(0.90, 0.86, 0.78, 0.94))
 	b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88, 1.0))
 	b.add_theme_color_override("font_focus_color", Color(1.0, 0.96, 0.88, 1.0))
 	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.84, 0.48, 1.0))
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", 15)
 	b.mouse_entered.connect(func() -> void: GullyAudioManager.play_ui("sfx_ui_menu_hover_oneshot"))
 	b.pressed.connect(func() -> void:
 		GullyAudioManager.play_ui("sfx_ui_menu_select_oneshot")
 		cb.call()
 	)
 	parent.add_child(b)
+	return b

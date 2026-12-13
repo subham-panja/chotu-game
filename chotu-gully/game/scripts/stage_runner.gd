@@ -180,14 +180,78 @@ func _build_gym() -> Vector3:
 
 func _build_stage_01() -> Vector3:
 	# =========================================================================
-	# STAGE 01: THE FLOODED BACK-ALLEY (X = 0.0 -> 110.0) — AAA HAUNTED STEALTH
-	# Rich Old Delhi props, press-and-hold HidingSpots, active GDD wildlife,
-	# timed Hide-or-Die Rat Swarm ambush, and wall-smashing hunting Giant Colossus.
+	# STAGE 01: THE FLOODED BACK-ALLEY (X = 0.0 -> 110.0) — AAA 3D PARALLAX STEALTH
+	# Deep Z-axis Old Delhi cross-alleyways with rat_drain_archway GLBs, foreground
+	# parallax silhouettes, distant Mughal skyline, active GDD wildlife, timed Hide-or-Die
+	# Rat Swarm ambush, wall-smashing Giant Colossus, and first-time button indicators.
 	# =========================================================================
-	# Split rear Lakhori brick wall around X = 81.8..86.6 where the BreakableWall stands for the Giant smash!
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, -8.0, 81.8, 0.0, -3.15, S01_WALL, Color(0.84, 0.75, 0.69))
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 86.6, 118.0, 0.0, -3.15, S01_WALL, Color(0.84, 0.75, 0.69))
+	var s01_wall_tint := Color(0.84, 0.75, 0.69)
+	# Rear Lakhori brick wall split cleanly around 4 Z-axis Old Delhi cross-alleys + Colossus Breach Alley!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, -8.0, 3.4, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S01_SpawnCross", 5.4, 0.0, 4.0, 13.5, true, true,
+		{"wall_tint": s01_wall_tint, "lamp_color": Color(1.0, 0.68, 0.28), "lamp_energy": 2.4}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 7.4, 34.3, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S01_DiyaLane", 36.2, 0.0, 3.8, 14.0, true, true,
+		{"wall_tint": s01_wall_tint, "lamp_color": Color(1.0, 0.62, 0.24), "lamp_energy": 2.2}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 38.1, 54.7, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S01_MidGully", 56.8, 0.0, 4.2, 14.5, true, true,
+		{"wall_tint": s01_wall_tint, "lamp_color": Color(0.95, 0.66, 0.30), "lamp_energy": 2.3}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 58.9, 69.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	# Deep Rat-Drain Archway Cross-Alley along -Z (Rat Swarm emerges straight out of this 3D archway corridor!)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S01_RatDrainTunnel", 71.2, 0.0, 4.4, 15.0, true, true,
+		{"wall_tint": Color(0.76, 0.78, 0.84), "lamp_color": Color(0.45, 0.72, 0.98), "lamp_energy": 2.2, "second_archway": true}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 73.4, 81.8, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	# Deep Colossus Lair Z-Alley directly behind Stage01_ColossusWall (unblocked so Giant steps out after smashing!)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S01_ColossusLair", 84.2, 0.0, 4.8, 14.5, false, false,
+		{"wall_tint": Color(0.72, 0.62, 0.58), "lamp_color": Color(1.0, 0.42, 0.20), "lamp_energy": 2.5, "second_archway": false}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 86.6, 118.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
+
+	# 3D Parallax Foreground Silhouettes (+Z) & Far Old Delhi Skyline (-Z)
+	GrayboxStageFactory.add_foreground_parallax_framing(self, -4.0, 112.0, 0.0)
+	GrayboxStageFactory.add_distant_old_delhi_skyline(self, -8.0, 118.0, 0.0)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, -6.0, 112.0, 0.0)
+
+	# First-Time Contextual AAA Button Indicators along Stage 01
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s01_move", Vector3(1.1, 1.0, 0.0), Vector3(3.6, 2.6, 3.2),
+		"A / D", "Move Through the Gully", "Walk slowly to stay quiet, or hold [SHIFT] to run.",
+		&"", &"move_right"
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s01_throw", Vector3(4.0, 1.0, 0.0), Vector3(2.4, 2.4, 3.0),
+		"E  ·  HOLD F", "Pick Up & Throw Decoys", "Press [E] to grab the kulhad, then hold [F] to charge a throw.",
+		&"", &"interact"
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s01_crouch", Vector3(6.4, 1.0, 0.0), Vector3(2.4, 2.4, 3.0),
+		"C", "Crouch & Crawl Under Cover", "Hold [C] to slip silently beneath the parked auto-rickshaw.",
+		&"crouch", &"crouch"
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s01_hide", Vector3(10.6, 1.0, 0.0), Vector3(2.5, 2.4, 3.0),
+		"HOLD E / H", "Hide in Shadow Alcoves", "Hold [E] or [H] beside shadowed nooks to hide from predators.",
+		&"hide_cover", &"hide_cover", "HOLD "
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s01_jump", Vector3(14.0, 1.0, 0.0), Vector3(2.4, 2.4, 3.0),
+		"SPACE", "Jump Across Drains", "Press [SPACE] to hop cleanly over the flooded storm gutter.",
+		&"jump", &"jump"
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s01_depth_ws", Vector3(37.6, 1.0, 0.0), Vector3(3.2, 2.6, 3.4),
+		"W / S", "Explore Open Courtyards", "In wider Old Delhi courtyards, use [W / S] to move in 3D depth.",
+		&"", &"move_in"
+	)
 
 	# Left impassable alley storm grate (s01_rusted_storm_grate_34.glb, rotated 90 deg Y to block X)
 	GrayboxStageFactory.add_glb_prop(
@@ -485,13 +549,10 @@ func _build_stage_01() -> Vector3:
 		Vector3(0.0, 0.0, -0.82), Vector3(0.0, 0.0, 0.55), Vector3(2.6, 2.0, 2.4)
 	)
 
-	GrayboxStageFactory.add_glb_prop(
-		self, "RatDrainArchway", Vector3(71.2, 0.0, -2.35), S01_ARCH, 3.90, 0.0,
-		{"roughness": 0.72, "tint": Color(0.90, 0.88, 0.90), "enable_rim": true}
-	)
+	# RatDrainArchway is now mounted as the full 3D receding ZAlley_S01_RatDrainTunnel archway at X = 71.2!
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_RatDrain", Vector3(65.5, 1.5, 0.0), Vector3(15.0, 4.4, 3.2),
-		Vector3(0.85, 1.32, 6.5), 35.5, -8.0
+		Vector3(0.85, 1.32, 6.5), 36.5, -8.0
 	)
 	var rats := RAT_SCENE.instantiate() as RatSwarm
 	rats.name = "RatSwarm_01"
@@ -606,13 +667,58 @@ func _build_stage_01() -> Vector3:
 
 func _build_stage_02() -> Vector3:
 	# =========================================================================
-	# STAGE 02: AUTO-RICKSHAW YARD & CHAI OUTSKIRTS (X = 110 -> 230) — ALL 10 GLBs
+	# STAGE 02: AUTO-RICKSHAW YARD & CHAI OUTSKIRTS (X = 110 -> 230) — 3D PARALLAX YARD
 	# =========================================================================
-	# Split rear wall around X = 183.6..188.4 where Stage02_ColossusWall stands for Giant wall-smash!
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 183.6, 0.0, -3.15, S01_WALL, Color(0.76, 0.70, 0.68))
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 188.4, 236.0, 0.0, -3.15, S01_WALL, Color(0.76, 0.70, 0.68))
+	var s02_wall_tint := Color(0.76, 0.70, 0.68)
+	# Rear Lakhori brick wall split cleanly around 4 Z-axis Old Delhi cross-alleys + Colossus Yard Breach Alley!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 120.8, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S02_YardEntry", 122.8, 0.0, 4.0, 13.5, true, true,
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(1.0, 0.68, 0.28), "lamp_energy": 2.3}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 124.8, 140.7, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S02_FloodCross", 142.8, 0.0, 4.2, 14.5, true, true,
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.72, 0.84, 1.0), "lamp_energy": 2.1}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 144.9, 162.9, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S02_CrateLane", 165.0, 0.0, 4.2, 14.0, true, true,
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(1.0, 0.64, 0.24), "lamp_energy": 2.3}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 167.1, 183.6, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S02_ColossusYardLair", 186.0, 0.0, 4.8, 14.5, false, false,
+		{"wall_tint": Color(0.68, 0.60, 0.58), "lamp_color": Color(1.0, 0.44, 0.22), "lamp_energy": 2.5, "second_archway": false}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 188.4, 198.7, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S02_BazaarPass", 200.8, 0.0, 4.2, 14.0, true, true,
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(1.0, 0.66, 0.26), "lamp_energy": 2.4}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 202.9, 236.0, 0.0, -3.15, S01_WALL, s02_wall_tint)
+
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_02A", 104.0, 236.0, 0.0, 3.8, S01_COBBLE)
+	GrayboxStageFactory.add_foreground_parallax_framing(self, 108.0, 234.0, 0.0)
+	GrayboxStageFactory.add_distant_old_delhi_skyline(self, 102.0, 238.0, 0.0)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 106.0, 232.0, 0.0)
+
+	# First-Time Contextual AAA Button Indicators for Stage 02 mechanics
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s02_meter_power", Vector3(127.0, 1.0, 0.0), Vector3(3.4, 2.6, 3.6),
+		"W  ·  E", "Cut Yard Floodlight Power", "Step up with [W] and press [E] at the sparking meter box to kill the floodlight.",
+		&"", &"interact"
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s02_push_crate", Vector3(203.2, 1.0, 0.0), Vector3(3.2, 2.6, 3.2),
+		"HOLD E", "Push & Pull Heavy Crate", "Hold [E] beside the raddi crate and move [A / D] to slide it under the ledge.",
+		&"interact", &"interact", "HOLD "
+	)
+	GrayboxStageFactory.add_tutorial_prompt_zone(
+		self, "s02_turn_valve", Vector3(209.5, 1.0, 0.0), Vector3(2.8, 2.6, 3.0),
+		"HOLD E", "Shut Off Steam Valve", "Hold [E] to crank the brass wheel and stop the scalding steam pipe.",
+		&"interact", &"interact", "HOLD "
+	)
 
 	# Left yard boundary storm grate
 	GrayboxStageFactory.add_glb_prop(

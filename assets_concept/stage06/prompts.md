@@ -9,14 +9,14 @@ Rules: **1 single isolated view per PNG**, solid pure `#00FF00` green background
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: A discarded, rusted classic Indian black steel roadster bicycle (Hero/Atlas-style frame) propped awkwardly against scrap masonry, with its oversized spoked wheel and rear carrier rack forming a climbable 2.5D stepping prop. Details & Material: Chipped matte-black painted tubular steel frame (#1D2024) covered in orange-brown monsoon rust (#733B24), bent thin metallic spokes, deflated cracked black rubber tires (#242426), weathered spring-coil leather saddle, rusted chain guard and mudguards. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_tin_roof_ledge_34.png` — Tin Roof Ledge (Modular Rooftop Walkway) [PENDING PNG]
+## `s06_tin_roof_ledge_34.png` — Tin Roof Ledge (Modular Rooftop Walkway) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_tin_roof_ledge_34.png`
 ```text
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: A modular weathered corrugated tin roof overhang ledge section with rain gutter and timber support rafters for Stage 06 rooftop/high-alley platforming. Details & Material: Rippled galvanized zinc-grey corrugated metal sheets (#4E5861) heavily streaked with rust patches (#6E3824) and damp moss in the grooves, bent front rain gutter lip, dark damp wooden rafter beams bolted underneath (#3E2F26), weighted down at one corner with two weathered loose red bricks. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_catenary_power_cable_34.png` — Catenary Power Cable (Climbable Overhead Wire) [PENDING PNG]
+## `s06_catenary_power_cable_34.png` — Catenary Power Cable (Climbable Overhead Wire) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_catenary_power_cable_34.png`
 ```text
@@ -30,28 +30,28 @@ Single isolated stylized-realistic 3D game prop render (Little Nightmares / Insi
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: An iconic Old Delhi Chandni Chowk rusted steel-and-concrete utility pole crowned with a chaotic spaghetti-tangle of looped black electrical wires, ceramic insulators, and an old junction box. Details & Material: Weathered concrete-and-iron pole (#4A4E54) with rust streaks, dense snarled coils of wet black cable (#181B20), cracked porcelain insulators (#B0ACA0), rusted metal crossbars. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_sparking_junction_box_34.png` — Sparking Junction Box (Electrical Hazard Prop) [PENDING PNG]
+## `s06_sparking_junction_box_34.png` — Sparking Junction Box (Electrical Hazard Prop) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_sparking_junction_box_34.png`
 ```text
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: A cracked, rain-exposed Old Delhi overhead electrical transformer/junction box with frayed exposed copper wires that emit rhythmic blue electrical sparks. Details & Material: Heavily rusted dark iron casing (#32363C, #6E3824 rust), scorched soot marks around the open cable port, exposed green-oxidized copper wire ends (#3B6E5C), damp ceramic bushings. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_collapsed_jharokha_balcony_34.png` — Collapsed Jharokha Balcony (Light/Dark Paradox Arena) [PENDING PNG]
+## `s06_collapsed_jharokha_balcony_34.png` — Collapsed Jharokha Balcony (Light/Dark Paradox Arena) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_collapsed_jharokha_balcony_34.png`
 ```text
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: A half-collapsed Old Delhi heritage wooden-and-sandstone upper jharokha balcony with missing floorboards and a narrow surviving plank bridge across the gap. Details & Material: Carved weathered red sandstone corbels (#6B483B), splintered dark teak railings (#422F24), wet mossy plank bridge, dangling rusted iron grille section. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_rainwater_trough_cover_34.png` — Rainwater Trough Cover (Crow-Hide Crawl Cover) [PENDING PNG]
+## `s06_rainwater_trough_cover_34.png` — Rainwater Trough Cover (Crow-Hide Crawl Cover) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_rainwater_trough_cover_34.png`
 ```text
 Single isolated stylized-realistic 3D game prop render (Little Nightmares / Inside PBR style, Old Delhi monsoon). Subject: A wide, overturned rusted galvanized tin rainwater trough propped on broken bricks on the balcony, giving Chotu a low crawl-under shield from the CrowSentry's gaze. Details & Material: Bent corrugated zinc metal (#4E565E) with heavy rust patches (#6E3824), mossy damp edges, clear 0.7m hiding hollow underneath. Framing: Single clean 3/4 side-angle perspective view showing full silhouette and depth for 3D GLB generation, soft neutral 3-point studio lighting on a completely flat solid pure chroma-key green background (#00FF00), zero cast shadow on background, no ground plane, no text, strictly single view only.
 ```
 
-## `s06_upper_colonial_facade_34.png` — Upper Colonial Facade (Stage 06 Background Wall) [PENDING PNG]
+## `s06_upper_colonial_facade_34.png` — Upper Colonial Facade (Stage 06 Background Wall) [GENERATED PNG]
 - **View:** 3/4 Side View
 - **Save Path:** `assets_concept/stage06/s06_upper_colonial_facade_34.png`
 ```text

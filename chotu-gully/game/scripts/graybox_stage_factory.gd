@@ -1992,3 +1992,407 @@ static func add_breakable_wall(
 	parent.add_child(bw)
 	return bw
 
+static func add_z_axis_side_alley(
+	parent: Node3D,
+	node_name: String,
+	center_x: float,
+	floor_y: float = 0.0,
+	width_x: float = 4.2,
+	depth_z: float = 13.5,
+	place_archway: bool = true,
+	block_entry: bool = true,
+	opts: Dictionary = {}
+) -> Node3D:
+	## Carves a deep 3D Old Delhi cross-alley receding along -Z between perpendicular Lakhori brick walls,
+	## framed by s01_rat_drain_archway_34.glb along the Z-axis, deep sodium/cold lanterns, overhead wires,
+	## and an impassable Z-mouth barrier so gameplay remains crisp 2.5D while delivering true 3D parallax depth.
+	const GLB_ARCH := "res://assets/stage01/s01_rat_drain_archway_34.glb"
+	const GLB_SACKS := "res://assets/stage01/s01_jute_sacks_34.glb"
+	var alley := Node3D.new()
+	alley.name = node_name
+	alley.position = Vector3(center_x, floor_y, 0.0)
+	parent.add_child(alley)
+
+	var wall_tint: Color = opts.get("wall_tint", Color(0.78, 0.70, 0.65))
+	var lamp_color: Color = opts.get("lamp_color", Color(1.0, 0.64, 0.24))
+	var lamp_energy: float = float(opts.get("lamp_energy", 2.4))
+	var second_arch: bool = bool(opts.get("second_archway", true))
+	var half_w := width_x * 0.5
+	var start_z := -2.65
+	var end_z := start_z - depth_z
+
+	# 1. Receding wet cobblestone alley floor strip extending deep into -Z
+	var floor_tiles := maxi(3, int(ceil(depth_z / 3.4)))
+	var tile_d := depth_z / float(floor_tiles)
+	for i in range(floor_tiles):
+		var z_mid := start_z - tile_d * (float(i) + 0.5)
+		if ResourceLoader.exists(GLB_COBBLE_SLAB):
+			GlbAssetLoader.mount_box_fitted(
+				alley,
+				GLB_COBBLE_SLAB,
+				Vector3(width_x + 0.6, 0.42, tile_d + 0.14),
+				90.0,
+				Vector3(0.0, -0.21, z_mid),
+				{
+					"name": "ZAlleyCobble_%d" % i,
+					"roughness": 0.34,
+					"metallic": 0.08,
+					"tint": Color(0.76, 0.78, 0.82),
+				}
+			)
+
+	# Center wet monsoon drain reflection channel down the -Z alley
+	var drain := MeshInstance3D.new()
+	drain.name = "ZAlleyWetDrain"
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.62, 0.03, depth_z)
+	drain.mesh = dm
+	drain.position = Vector3(0.0, 0.015, (start_z + end_z) * 0.5)
+	drain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.04, 0.07, 0.11)
+	dmat.roughness = 0.09
+	dmat.metallic = 0.22
+	drain.material_override = dmat
+	alley.add_child(drain)
+
+	# 2. Left & Right perpendicular Z-axis Lakhori brick walls receding deep into Old Delhi!
+	var wall_seg_len := 3.6
+	var seg_count := maxi(3, int(ceil(depth_z / wall_seg_len)))
+	var actual_seg := depth_z / float(seg_count)
+	var upper_mat := StandardMaterial3D.new()
+	upper_mat.albedo_color = Color(wall_tint.r * 0.24, wall_tint.g * 0.24, wall_tint.b * 0.27)
+	upper_mat.roughness = 0.88
+
+	for side in [-1.0, 1.0]:
+		var wall_x: float = side * (half_w + 0.32)
+		var rot_y: float = 90.0 if side < 0.0 else -90.0
+		for i in range(seg_count):
+			var seg_z := start_z - actual_seg * (float(i) + 0.5)
+			if ResourceLoader.exists(GLB_LAKHORI_WALL):
+				GlbAssetLoader.mount_box_fitted(
+					alley,
+					GLB_LAKHORI_WALL,
+					Vector3(actual_seg + 0.16, 4.65, 0.72),
+					rot_y,
+					Vector3(wall_x, 2.32, seg_z),
+					{
+						"name": "ZWall_%s_%d" % ["L" if side < 0.0 else "R", i],
+						"roughness": 0.84,
+						"tint": wall_tint.darkened(float(i) * 0.08),
+					}
+				)
+			# Upper second-story Old Delhi overhanging brick & timber facade above each Z-wall
+			var upper := MeshInstance3D.new()
+			upper.name = "ZWallUpper_%s_%d" % ["L" if side < 0.0 else "R", i]
+			var um := BoxMesh.new()
+			um.size = Vector3(0.85, 3.8, actual_seg + 0.12)
+			upper.mesh = um
+			upper.position = Vector3(wall_x - side * 0.18, 6.4, seg_z)
+			upper.material_override = upper_mat
+			alley.add_child(upper)
+
+		# Overhanging carved cornice / balcony beam framing the narrow alley sky
+		var cornice := MeshInstance3D.new()
+		cornice.name = "ZAlleyCornice_%s" % ("L" if side < 0.0 else "R")
+		var cm := BoxMesh.new()
+		cm.size = Vector3(0.68, 0.24, depth_z)
+		cornice.mesh = cm
+		cornice.position = Vector3(side * (half_w - 0.14), 4.58, (start_z + end_z) * 0.5)
+		cornice.material_override = upper_mat
+		alley.add_child(cornice)
+
+	# 3. Hero Z-axis rat_drain_archway GLB framing the mouth (and optional deeper second archway for tunnel perspective!)
+	if place_archway and ResourceLoader.exists(GLB_ARCH):
+		GlbAssetLoader.mount_box_fitted(
+			alley,
+			GLB_ARCH,
+			Vector3(width_x + 0.45, 4.35, 1.35),
+			0.0,
+			Vector3(0.0, 2.18, start_z - 0.55),
+			{
+				"name": "ZAlleyEntranceArchway",
+				"roughness": 0.74,
+				"tint": Color(0.86, 0.84, 0.86),
+				"enable_rim": true,
+			}
+		)
+		if second_arch and depth_z >= 10.0:
+			GlbAssetLoader.mount_box_fitted(
+				alley,
+				GLB_ARCH,
+				Vector3(width_x + 0.25, 4.25, 1.25),
+				0.0,
+				Vector3(0.0, 2.12, start_z - 6.6),
+				{
+					"name": "ZAlleyDeepArchway",
+					"roughness": 0.78,
+					"tint": Color(0.68, 0.70, 0.76),
+				}
+			)
+
+	# 4. Distant back-end alley wall & mysterious glowing doorway/window deep in the -Z fog
+	if ResourceLoader.exists(GLB_LAKHORI_WALL):
+		GlbAssetLoader.mount_box_fitted(
+			alley,
+			GLB_LAKHORI_WALL,
+			Vector3(width_x + 1.2, 7.6, 0.8),
+			0.0,
+			Vector3(0.0, 3.8, end_z - 0.2),
+			{
+				"name": "ZAlleyBackWall",
+				"roughness": 0.88,
+				"tint": wall_tint.darkened(0.45),
+			}
+		)
+	var far_win := MeshInstance3D.new()
+	far_win.name = "ZAlleyDistantGlowWindow"
+	var fw_m := BoxMesh.new()
+	fw_m.size = Vector3(0.72, 1.18, 0.08)
+	far_win.mesh = fw_m
+	far_win.position = Vector3(0.28, 3.35, end_z + 0.24)
+	far_win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fw_mat := StandardMaterial3D.new()
+	fw_mat.albedo_color = lamp_color
+	fw_mat.emission_enabled = true
+	fw_mat.emission = lamp_color
+	fw_mat.emission_energy_multiplier = 2.6
+	far_win.material_override = fw_mat
+	alley.add_child(far_win)
+
+	# Deep alley warm/cold lantern + overhead crisscrossing Old Delhi power cables
+	add_warm_lantern(alley, "ZAlleyMidLantern", Vector3(-half_w + 0.45, 3.35, start_z - 4.4), lamp_color, lamp_energy, 11.5, false, true)
+	add_warm_lantern(alley, "ZAlleyFarGlow", Vector3(0.0, 2.1, end_z + 1.8), lamp_color, lamp_energy * 0.75, 9.5, false, false)
+
+	var wire_mat := StandardMaterial3D.new()
+	wire_mat.albedo_color = Color(0.07, 0.08, 0.10)
+	wire_mat.roughness = 0.62
+	for w_i in range(4):
+		var wz := start_z - 1.8 - float(w_i) * 2.7
+		var wire := MeshInstance3D.new()
+		wire.name = "ZAlleyCable_%d" % w_i
+		var wm := CylinderMesh.new()
+		wm.top_radius = 0.018
+		wm.bottom_radius = 0.018
+		wm.height = width_x + 0.6
+		wire.mesh = wm
+		wire.position = Vector3(0.0, 3.85 + float(w_i % 2) * 0.55, wz)
+		wire.rotation_degrees = Vector3(0.0, float((w_i % 3) - 1) * 9.0, 90.0)
+		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wire.material_override = wire_mat
+		alley.add_child(wire)
+
+	# Deep decorative jute sacks inside the alley for silhouette storytelling
+	if ResourceLoader.exists(GLB_SACKS):
+		GlbAssetLoader.mount_uniform_grounded(
+			alley, GLB_SACKS, 1.38, 32.0, Vector3(half_w - 0.85, 0.0, start_z - 5.4),
+			{"name": "ZAlleyDeepSacks", "roughness": 0.88}
+		)
+
+	# 5. Soft monsoon mist curtain inside the alley for atmospheric aerial perspective
+	add_ground_mist_band(alley, "ZAlleyMist", Vector3(0.0, 0.55, start_z - depth_z * 0.52), Vector2(width_x + 0.8, depth_z * 0.85), 0.18, Color(0.46, 0.60, 0.78, 1.0))
+
+	# 6. Solid invisible Z-axis blocker across the mouth so Chotu stays cleanly on the 2.5D alley path!
+	if block_entry:
+		var blocker := StaticBody3D.new()
+		blocker.name = "ZAlleyWalkBlocker"
+		blocker.collision_layer = 1
+		blocker.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+		blocker.position = Vector3(0.0, 2.2, start_z + 0.18)
+		var bcol := CollisionShape3D.new()
+		var bbox := BoxShape3D.new()
+		bbox.size = Vector3(width_x + 0.6, 4.4, 0.42)
+		bcol.shape = bbox
+		blocker.add_child(bcol)
+		alley.add_child(blocker)
+
+	return alley
+
+static func add_foreground_parallax_framing(
+	parent: Node3D,
+	start_x: float,
+	end_x: float,
+	floor_y: float = 0.0
+) -> Node3D:
+	## Adds dark silhouetted Old Delhi foreground pillars, low wet masonry curbs, overhanging timber eaves,
+	## and overhead cables at Z = +2.65..+3.55 (between camera and Chotu) for immediate AAA 3D parallax!
+	var fg := Node3D.new()
+	fg.name = "ForegroundParallaxRig"
+	parent.add_child(fg)
+
+	var dark_stone := StandardMaterial3D.new()
+	dark_stone.albedo_color = Color(0.045, 0.055, 0.075)
+	dark_stone.roughness = 0.78
+
+	var dark_wood := StandardMaterial3D.new()
+	dark_wood.albedo_color = Color(0.055, 0.045, 0.040)
+	dark_wood.roughness = 0.86
+
+	var cable_mat := StandardMaterial3D.new()
+	cable_mat.albedo_color = Color(0.03, 0.035, 0.045)
+	cable_mat.roughness = 0.55
+
+	# Continuous low foreground wet gutter curb along the bottom of the lens (never obscures Chotu!)
+	var total_w := maxf(end_x - start_x, 8.0)
+	var curb := MeshInstance3D.new()
+	curb.name = "FgLowParapetCurb"
+	var cm := BoxMesh.new()
+	cm.size = Vector3(total_w, 0.52, 0.44)
+	curb.mesh = cm
+	curb.position = Vector3((start_x + end_x) * 0.5, floor_y - 0.16, 2.68)
+	curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	curb.material_override = dark_stone
+	fg.add_child(curb)
+
+	# Spaced silhouetted foreground Old Delhi pilasters + overhead eaves + drooping wires
+	var spacing := 16.5
+	var x := start_x + 5.5
+	var idx := 0
+	while x < end_x - 3.0:
+		var z_layer := 3.10 if (idx % 2 == 0) else 2.82
+		# Slim vertical brick/iron street pillar passing swiftly in foreground parallax
+		var pillar := MeshInstance3D.new()
+		pillar.name = "FgParallaxPillar_%02d" % idx
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.42, 6.4, 0.46)
+		pillar.mesh = pm
+		pillar.position = Vector3(x, floor_y + 3.0, z_layer)
+		pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pillar.material_override = dark_stone
+		fg.add_child(pillar)
+
+		# Top overhanging Old Delhi wooden balcony eave across the top edge of the camera frame
+		var eave := MeshInstance3D.new()
+		eave.name = "FgParallaxEave_%02d" % idx
+		var em := BoxMesh.new()
+		em.size = Vector3(6.8, 0.36, 0.95)
+		eave.mesh = em
+		eave.position = Vector3(x + 2.4, floor_y + 4.35 + float(idx % 2) * 0.45, z_layer - 0.12)
+		eave.rotation_degrees = Vector3(11.0, 0.0, 0.0)
+		eave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eave.material_override = dark_wood
+		fg.add_child(eave)
+
+		# Diagonal foreground monsoon power wire sweeping near top edge of lens
+		var wire := MeshInstance3D.new()
+		wire.name = "FgParallaxWire_%02d" % idx
+		var wm := CylinderMesh.new()
+		wm.top_radius = 0.022
+		wm.bottom_radius = 0.022
+		wm.height = 17.2
+		wire.mesh = wm
+		wire.position = Vector3(x + 8.2, floor_y + 4.05 + float(idx % 3) * 0.25, 2.74)
+		wire.rotation_degrees = Vector3(0.0, 0.0, 88.4 if (idx % 2 == 0) else 91.6)
+		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wire.material_override = cable_mat
+		fg.add_child(wire)
+
+		x += spacing
+		idx += 1
+
+	return fg
+
+static func add_distant_old_delhi_skyline(
+	parent: Node3D,
+	start_x: float,
+	end_x: float,
+	floor_y: float = 0.0
+) -> Node3D:
+	## Far-background multi-tier Old Delhi haveli silhouettes, water tanks, Mughal chhatri domes,
+	## and sparse warm amber windows at Z = -18..-29 for deep 3D city parallax above & behind alleyways.
+	var sky := Node3D.new()
+	sky.name = "DistantOldDelhiSkyline"
+	parent.add_child(sky)
+
+	var mid_mat := StandardMaterial3D.new()
+	mid_mat.albedo_color = Color(0.075, 0.095, 0.135)
+	mid_mat.roughness = 0.94
+
+	var far_mat := StandardMaterial3D.new()
+	far_mat.albedo_color = Color(0.055, 0.075, 0.115)
+	far_mat.roughness = 0.96
+
+	var win_mat := StandardMaterial3D.new()
+	win_mat.albedo_color = Color(1.0, 0.74, 0.34)
+	win_mat.emission_enabled = true
+	win_mat.emission = Color(1.0, 0.68, 0.26)
+	win_mat.emission_energy_multiplier = 2.1
+
+	var x := start_x - 10.0
+	var idx := 0
+	while x < end_x + 14.0:
+		var bw := 7.5 + float((idx * 17) % 6)
+		var bh := 10.5 + float((idx * 23) % 7)
+		var bz := -19.5 if (idx % 2 == 0) else -26.5
+		var bldg := MeshInstance3D.new()
+		bldg.name = "SkylineHaveli_%02d" % idx
+		var bm := BoxMesh.new()
+		bm.size = Vector3(bw, bh, 4.5)
+		bldg.mesh = bm
+		bldg.position = Vector3(x, floor_y + bh * 0.5 - 1.0, bz)
+		bldg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bldg.material_override = mid_mat if (idx % 2 == 0) else far_mat
+		sky.add_child(bldg)
+
+		# Occasional Mughal dome / rooftop water tank silhouette
+		if idx % 3 == 0:
+			var dome := MeshInstance3D.new()
+			dome.name = "SkylineDome_%02d" % idx
+			var sm := SphereMesh.new()
+			sm.radius = 2.2
+			sm.height = 3.2
+			dome.mesh = sm
+			dome.position = Vector3(x, floor_y + bh - 0.6, bz)
+			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dome.material_override = far_mat
+			sky.add_child(dome)
+
+		# Sparse warm distant Haveli window glow
+		if idx % 2 == 0:
+			var win := MeshInstance3D.new()
+			win.name = "SkylineGlowWin_%02d" % idx
+			var wm := BoxMesh.new()
+			wm.size = Vector3(0.55, 0.92, 0.12)
+			win.mesh = wm
+			win.position = Vector3(x + float((idx % 3) - 1) * 1.4, floor_y + bh * 0.64, bz + 2.32)
+			win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			win.material_override = win_mat
+			sky.add_child(win)
+
+		x += 10.5
+		idx += 1
+
+	return sky
+
+static func add_tutorial_prompt_zone(
+	parent: Node3D,
+	prompt_id: String,
+	pos: Vector3,
+	box_size: Vector3,
+	key_text: String,
+	headline: String,
+	detail: String,
+	action_name_for_glyph: StringName = &"",
+	dismiss_action: StringName = &"",
+	key_prefix: String = ""
+) -> TutorialPromptZone:
+	## Places a first-time contextual AAA button indicator trigger zone along the stage.
+	var tz := TutorialPromptZone.new()
+	tz.name = "TutorialPrompt_%s" % prompt_id
+	tz.position = pos
+	tz.prompt_id = prompt_id
+	tz.key_text = key_text
+	tz.action_name_for_glyph = action_name_for_glyph
+	tz.key_prefix = key_prefix
+	tz.headline = headline
+	tz.detail = detail
+	tz.dismiss_action = dismiss_action
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box_size
+	col.shape = shape
+	tz.add_child(col)
+	parent.add_child(tz)
+	return tz
+
+

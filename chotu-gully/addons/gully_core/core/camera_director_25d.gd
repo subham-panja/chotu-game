@@ -4,12 +4,13 @@ extends Node3D
 ## micro-trauma shake, tension FOV tighten, and cinematic slow-mo death push-in.
 
 @export var target_path: NodePath
-@export var base_offset: Vector3 = Vector3(0.65, 1.15, 5.75)
-@export var base_fov: float = 34.0
+@export var base_offset: Vector3 = Vector3(0.65, 1.18, 5.85)
+@export var base_fov: float = 36.0
 @export var pitch_degrees: float = -8.5
 @export var lead_ahead_x: float = 0.85
 @export var follow_speed: float = 3.2
 @export var min_floor_y: float = -0.35
+@export var parallax_yaw_max_deg: float = 3.6
 
 var _target: Node3D
 var _camera: Camera3D
@@ -19,6 +20,7 @@ var _noise_t: float = 0.0
 var _tension: float = 0.0
 var _zone_stack: Array[Dictionary] = []
 var _current_lead: float = 1.2
+var _current_parallax_yaw: float = 0.0
 var _is_death_cam: bool = false
 var _death_blend: float = 0.0
 var _death_tilt_sign: float = 1.0
@@ -89,12 +91,18 @@ func _physics_process(delta: float) -> void:
 	var target_lead := lerpf(facing * lead_ahead_x, 0.0, _death_blend)
 	_current_lead = lerpf(_current_lead, target_lead, clampf(3.2 * real_dt, 0.0, 1.0))
 
+	var target_z_follow := clampf(_target.global_position.z * 0.28, -0.55, 0.55) * (1.0 - _death_blend)
 	var goal_pos := Vector3(
 		_target.global_position.x + lerpf(desired_offset.x, 0.0, _death_blend) + _current_lead,
 		maxf(min_floor_y + desired_offset.y, _target.global_position.y + lerpf(desired_offset.y, 0.96, _death_blend)),
-		lerpf(desired_offset.z, maxf(desired_offset.z - 1.65, 3.85), _death_blend)
+		lerpf(desired_offset.z, maxf(desired_offset.z - 1.65, 3.85), _death_blend) + target_z_follow
 	)
 	global_position = global_position.lerp(goal_pos, clampf(follow_speed * real_dt, 0.0, 1.0))
+
+	# Subtle 3D Parallax Yaw: gently angles lens into receding Z-axis cross-alleys as Chotu moves!
+	var lag_dx := _target.global_position.x - global_position.x
+	var desired_yaw := clampf((-facing * 1.45) + (lag_dx * -0.95), -parallax_yaw_max_deg, parallax_yaw_max_deg) * (1.0 - _death_blend)
+	_current_parallax_yaw = lerpf(_current_parallax_yaw, desired_yaw, clampf(2.6 * real_dt, 0.0, 1.0))
 
 	# Tension FOV tighten (-3 deg) + dramatic death zoom (-7.5 deg)
 	var final_fov := desired_fov - (_tension * 3.0) - (_death_blend * 7.5)
@@ -111,7 +119,7 @@ func _physics_process(delta: float) -> void:
 	_camera.position = Vector3(shake_x, shake_y, 0.0)
 	_camera.rotation_degrees = Vector3(
 		lerpf(_camera.rotation_degrees.x, lerpf(desired_pitch, -9.0, _death_blend), clampf(3.2 * real_dt, 0.0, 1.0)),
-		0.0,
+		_current_parallax_yaw,
 		shake_roll + death_roll
 	)
 

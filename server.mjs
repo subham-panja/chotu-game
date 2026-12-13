@@ -60,7 +60,7 @@ function escapeHtml(str) {
 }
 
 function renderDashboard() {
-  const godotDir = path.join(ROOT, "chotu-mobile");
+  const godotDir = path.join(ROOT, "chotu-gully");
   const docsDir = path.join(ROOT, "docs");
   const conceptsDir = path.join(ROOT, "assets_concept");
 
@@ -72,9 +72,9 @@ function renderDashboard() {
   const hasGlbOpener = fs.existsSync(path.join(godotDir, "tools", "glb_opener.html"));
   const hasKeyArt = fs.existsSync(path.join(godotDir, "game", "assets", "ui", "home_chotu_still.jpg"));
 
-  const title = "Chotu Mobile — Godot 4.7 Graybox & Concept Studio";
+  const title = "Chotu: Gully of Shadows — Godot 4.7 Workspace";
   const desc =
-    "Godot 4.7+ 2.5D stealth-horror platformer project (chotu-mobile) with all 10 Old Delhi stages, 31 GLB 3D assets, shaders, and interactive GLB inspector.";
+    "Godot 4.7+ 2.5D Old Delhi stealth-horror platformer (chotu-gully) with 3D parallax alleyways, GLB assets, shaders, and interactive GLB inspector.";
 
   const docItems = docFiles
     .map(
@@ -233,11 +233,11 @@ function renderDashboard() {
     <div class="header-inner">
       <div>
         <p class="eyebrow">Godot 4.7+ Native Project Workspace</p>
-        <h1>Chotu Mobile</h1>
-        <p class="sub">Open <code>chotu-mobile/project.godot</code> in Godot 4.7+ to playtest the 2.5D Old Delhi stealth-horror game. Inspect all ${glbCount} 3D GLB assets or browse docs below.</p>
-        ${hasGlbOpener ? `<div class="actions"><a class="btn" href="/chotu-mobile/tools/glb_opener.html">Open 3D GLB Asset Inspector (${glbCount} models)</a></div>` : ""}
+        <h1>Chotu: Gully of Shadows</h1>
+        <p class="sub">Open <code>chotu-gully/project.godot</code> in Godot 4.7+ to playtest the 2.5D Old Delhi stealth-horror game. Inspect all ${glbCount} 3D GLB assets or browse docs below.</p>
+        ${hasGlbOpener ? `<div class="actions"><a class="btn" href="/chotu-gully/tools/glb_opener.html">Open 3D GLB Asset Inspector (${glbCount} models)</a></div>` : ""}
       </div>
-      ${hasKeyArt ? `<img class="hero-thumb" src="/chotu-mobile/game/assets/ui/home_chotu_still.jpg" alt="Chotu Home Key Art" />` : ""}
+      ${hasKeyArt ? `<img class="hero-thumb" src="/chotu-gully/game/assets/ui/home_chotu_still.jpg" alt="Chotu Home Key Art" />` : ""}
     </div>
   </header>
   <main>
@@ -260,9 +260,9 @@ function renderDashboard() {
 const ALLOWED_PREFIXES = [
   "assets_concept/",
   "docs/",
-  "chotu-mobile/tools/",
-  "chotu-mobile/assets/",
-  "chotu-mobile/game/assets/ui/",
+  "chotu-gully/tools/",
+  "chotu-gully/assets/",
+  "chotu-gully/game/assets/ui/",
 ];
 
 function safeResolve(pathname) {
@@ -346,7 +346,7 @@ server.on("error", (err) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Chotu Mobile workspace server listening on http://${HOST}:${PORT}`);
+  console.log(`Chotu: Gully of Shadows workspace server listening on http://${HOST}:${PORT}`);
 });
 
 for (const sig of ["SIGTERM", "SIGINT"]) {
