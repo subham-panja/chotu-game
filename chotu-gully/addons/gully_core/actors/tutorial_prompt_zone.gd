@@ -25,6 +25,21 @@ func _ready() -> void:
 	monitorable = false
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	_check_initial_player_overlap.call_deferred()
+
+func _check_initial_player_overlap() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	await get_tree().physics_frame
+	if not is_inside_tree() or _dismissed or _player_inside:
+		return
+	for body in get_overlapping_bodies():
+		if body is Node3D and body.is_in_group("player"):
+			_on_body_entered(body as Node3D)
+			return
 
 static func reset_session_tutorials() -> void:
 	_shown_prompt_ids.clear()

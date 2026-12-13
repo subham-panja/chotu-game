@@ -9,15 +9,15 @@ enum GiantState { LURK_ALLEY, EMERGE_APPROACH, WALL_SMASH, HUNT_SWEEP, GRAB_AND_
 
 @export var sweep_span_x: float = 11.0
 @export var sweep_speed: float = 0.52
-@export var beam_half_width: float = 2.3
-@export var exposure_kill_sec: float = 0.85
+@export var beam_half_width: float = 2.15
+@export var exposure_kill_sec: float = 1.65
 @export var stomp_interval_sec: float = 2.6
 @export var glb_model_path: String = "res://assets/enemies/giant_colossus_front.glb"
 @export var giant_height: float = 10.4
 @export var ambient_sighting_only: bool = false
 @export var patrol_walk_span_x: float = 8.0
 @export var patrol_walk_speed: float = 1.65
-@export var hunt_trigger_radius: float = 21.0
+@export var hunt_trigger_radius: float = 15.0
 @export var alley_lurk_offset_z: float = -5.4
 @export var breakable_wall_path: NodePath = NodePath("")
 
@@ -322,11 +322,11 @@ func _physics_process(delta: float) -> void:
 				_beam_node.visible = true
 
 			var wall := _resolve_target_wall()
-			if wall != null and not wall.is_broken and absf(global_position.z - wall.global_position.z) < 2.8:
+			if wall != null and not wall.is_broken and absf(global_position.z - wall.global_position.z) < 1.55:
 				state = GiantState.WALL_SMASH
-				_state_timer = 0.95
+				_state_timer = 1.95
 				_wall_smashed = false
-				GullyAudioManager.play_sfx("sfx_giant_roar_wall_smash", global_position, true, 40.0)
+				GullyAudioManager.play_sfx("sfx_giant_roar_hunt", global_position, true, 42.0)
 				GullyEventBus.camera_trauma_requested.emit(0.45, global_position)
 			elif absf(global_position.z - _anchor_pos.z) < 0.25:
 				state = GiantState.HUNT_SWEEP
@@ -334,15 +334,37 @@ func _physics_process(delta: float) -> void:
 
 		GiantState.WALL_SMASH:
 			_state_timer -= delta
+			var wall := _resolve_target_wall()
 			if _visual_root:
-				_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
-			_play_anim("crouch_walk" if _anim_lookup.has("crouch_walk") else "walk", 0.10, 1.05)
-			if not _wall_smashed and _state_timer <= 0.45:
+				_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, 0.0, clampf(delta * 7.0, 0.0, 1.0))
+			if _state_timer > 0.85:
+				# Beat 1 (1.1s): Dramatic coiled windup — Giant leans back, brick wall shudders & sheds dust!
+				var wind_t := clampf((1.95 - _state_timer) / 1.10, 0.0, 1.0)
+				if _visual_root:
+					_visual_root.rotation.x = lerpf(0.0, -0.22, wind_t)
+				if wall != null and not wall.is_broken and wall.has_method("shake_pre_impact"):
+					wall.shake_pre_impact(wind_t)
+				_play_anim("crouch_walk" if _anim_lookup.has("crouch_walk") else "walk", 0.12, 0.72)
+			elif not _wall_smashed:
+				# Beat 2: VIOLENT IMPACT — Giant lunges forward and explodes the Lakhori brick wall!
 				_wall_smashed = true
-				var wall := _resolve_target_wall()
+				if _visual_root:
+					_visual_root.rotation.x = 0.26
 				if wall != null and not wall.is_broken:
 					wall.smash_wall(Vector3(0.0, 0.0, 1.0))
+				if _stomp_vfx:
+					_stomp_vfx.restart()
+					_stomp_vfx.emitting = true
+				GullyAudioManager.play_sfx("sfx_giant_roar_hunt", global_position, true, 44.0)
+			else:
+				# Beat 3 (0.85s): Giant steps through the shattered gap and stabilizes before sweeping searchlight
+				if _visual_root:
+					_visual_root.rotation.x = lerpf(_visual_root.rotation.x, 0.0, clampf(delta * 3.8, 0.0, 1.0))
+				global_position = global_position.move_toward(Vector3(global_position.x, _anchor_pos.y, _anchor_pos.z), move_spd * 0.9 * delta)
+				_play_anim("walk", 0.15, 0.82)
 			if _state_timer <= 0.0:
+				if _visual_root:
+					_visual_root.rotation.x = 0.0
 				state = GiantState.HUNT_SWEEP
 				_hidden_search_timer = 0.0
 
@@ -410,7 +432,7 @@ func _physics_process(delta: float) -> void:
 					if not _grab_bite_played:
 						_grab_bite_played = true
 						_grab_target_player.visible = false
-						GullyAudioManager.play_sfx("sfx_giant_devour_bite_oneshot", mouth_world, true, 40.0)
+						GullyAudioManager.play_sfx("sfx_player_caught_hurt_oneshot", mouth_world, false, 40.0)
 						GullyEventBus.camera_trauma_requested.emit(0.95, mouth_world)
 						GullyEventBus.player_died.emit(&"giant_devour", global_position)
 					if _grab_hand:
@@ -454,13 +476,13 @@ func _physics_process(delta: float) -> void:
 				_stomp_vfx.restart()
 				_stomp_vfx.emitting = true
 
-	# Searchlight sweeps purposefully ahead of Giant's gaze toward Chotu or decoy
-	var sweep_target_x := global_position.x + sin(_time * sweep_speed) * (sweep_span_x * 0.45)
+	# Searchlight sweeps smoothly with fair readable cadence (gives Chotu clear time to duck into hiding box!)
+	var sweep_target_x := global_position.x + sin(_time * sweep_speed) * (sweep_span_x * 0.48)
 	if _distract_timer > 0.0:
 		sweep_target_x = _distract_x
 	elif state == GiantState.HUNT_SWEEP and player != null and not player_hidden:
-		sweep_target_x = lerpf(sweep_target_x, player.global_position.x, 0.62)
-	_beam_x = lerpf(_beam_x, sweep_target_x, clampf(delta * 2.4, 0.0, 1.0))
+		sweep_target_x = lerpf(sweep_target_x, player.global_position.x, 0.24)
+	_beam_x = lerpf(_beam_x, sweep_target_x, clampf(delta * 1.9, 0.0, 1.0))
 	if _beam_node:
 		_beam_node.global_position.x = _beam_x
 
@@ -532,7 +554,7 @@ func _begin_grab_and_eat(player: ChotuController25D) -> void:
 	_grab_target_player = player
 	_grab_start_pos = player.global_position
 	player.enter_giant_grab()
-	GullyAudioManager.play_sfx("sfx_giant_grab_chotu_oneshot", player.global_position, true, 36.0)
+	GullyAudioManager.play_sfx("sfx_giant_roar_hunt", player.global_position, true, 36.0)
 	GullyEventBus.camera_trauma_requested.emit(0.55, player.global_position)
 	var settings_mgr := get_node_or_null("/root/GameSettingsManager")
 	if settings_mgr and settings_mgr.has_method("rumble"):

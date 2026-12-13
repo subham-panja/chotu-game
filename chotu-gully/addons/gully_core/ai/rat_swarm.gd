@@ -15,10 +15,13 @@ enum SwarmState { IDLE_PACK, TELEGRAPH_HISS, CHARGE_WAVE, RETREAT_DRAIN, COOLDOW
 @export var rat_count: int = 11
 @export var ambient_scurry_only: bool = false
 @export var require_timed_hide: bool = false
-@export var hide_countdown_sec: float = 4.6
+@export var hide_countdown_sec: float = 5.5
 @export var ambush_trigger_x: float = 60.0
 @export var ambush_charge_dir_x: float = -1.0
 @export var glb_model_path: String = "res://assets/enemies/rat_swarm_front.glb"
+
+var _scurry_loop_key: String = ""
+var _scurry_loop_active: bool = false
 
 var is_flushed: bool = false
 var state: SwarmState = SwarmState.IDLE_PACK
@@ -51,7 +54,13 @@ func _ready() -> void:
 	else:
 		body_entered.connect(_on_body_entered)
 	GullyEventBus.noise_emitted.connect(_on_noise_emitted)
+	_scurry_loop_key = "rat_swarm_%d" % get_instance_id()
 	_build_scurry_visuals()
+
+func _exit_tree() -> void:
+	if _scurry_loop_active and has_node("/root/GullyAudioManager"):
+		GullyAudioManager.stop_spatial_loop(_scurry_loop_key)
+		_scurry_loop_active = false
 
 func _build_scurry_visuals() -> void:
 	var visual_root := get_node_or_null("VisualRoot") as Node3D
@@ -298,8 +307,7 @@ func _physics_process(delta: float) -> void:
 						state = SwarmState.TELEGRAPH_HISS
 						_state_timer = hide_countdown_sec if require_timed_hide else 1.55
 						_heartbeat_timer = 0.0
-						GullyAudioManager.play_sfx("sfx_s1_rat_surge_warning_oneshot", global_position, true, 24.0)
-						GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 20.0)
+						GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 24.0)
 						GullyEventBus.camera_trauma_requested.emit(0.22, global_position)
 
 			SwarmState.TELEGRAPH_HISS:
@@ -313,11 +321,10 @@ func _physics_process(delta: float) -> void:
 				if _heartbeat_timer <= 0.0:
 					var urgency := 1.0 - clampf(_state_timer / maxf(hide_countdown_sec, 0.5), 0.0, 1.0)
 					_heartbeat_timer = lerpf(0.72, 0.34, urgency)
-					GullyAudioManager.play_sfx("sfx_chotu_heartbeat_threat_loop", player.global_position if player else global_position, false, 16.0)
 					GullyEventBus.camera_trauma_requested.emit(0.08 + urgency * 0.10, global_position)
 				if require_timed_hide:
 					_countdown_broadcasting = true
-					var prompt_txt := "STAY HIDDEN — SWARM INCOMING!" if player_hidden else "HIDE NOW — RAT SWARM FROM RIGHT!"
+					var prompt_txt := "STAY HIDDEN IN BOX — SWARM INCOMING!" if player_hidden else "HIDE IN BOX NOW — RAT SWARM FROM RIGHT!"
 					GullyEventBus.survival_countdown_changed.emit(true, maxf(_state_timer, 0.0), hide_countdown_sec, threat_edge, prompt_txt)
 				if _state_timer <= 0.0:
 					state = SwarmState.CHARGE_WAVE
@@ -361,18 +368,31 @@ func _physics_process(delta: float) -> void:
 					state = SwarmState.IDLE_PACK
 
 	var effectively_cleared := forced_cleared or state == SwarmState.RETREAT_DRAIN or state == SwarmState.COOLDOWN_SAFE
-	monitoring = (not effectively_cleared) and (_retreat_blend < 0.45)
+	# ONLY enable lethal monitoring during the actual CHARGE_WAVE — NEVER kill while telegraphing or idle!
+	monitoring = (state == SwarmState.CHARGE_WAVE) and (not effectively_cleared) and (_retreat_blend < 0.35)
 	if _scurry_mist_vfx:
 		_scurry_mist_vfx.emitting = (not effectively_cleared) and (_retreat_blend < 0.65)
 	if _threat_glint and state != SwarmState.TELEGRAPH_HISS:
 		_threat_glint.light_color = Color(0.82, 0.42, 0.30)
 		_threat_glint.light_energy = lerpf(0.28, 0.04, _retreat_blend)
 
+	# 3D spatial rat scurry audio loop while swarm is active & near player
+	var wants_scurry := (not effectively_cleared) and (d < 18.0)
+	if wants_scurry and not _scurry_loop_active:
+		GullyAudioManager.start_spatial_loop("sfx_rat_swarm_scurry_loop", _scurry_loop_key, global_position, 16.0, -4.0)
+		_scurry_loop_active = true
+	elif not wants_scurry and _scurry_loop_active:
+		GullyAudioManager.stop_spatial_loop(_scurry_loop_key)
+		_scurry_loop_active = false
+	elif _scurry_loop_active:
+		GullyAudioManager.update_spatial_loop_position(_scurry_loop_key, global_position)
+
 	var cleared_changed := (effectively_cleared != _was_cleared)
 	_was_cleared = effectively_cleared
 	if cleared_changed and effectively_cleared and _flush_splash_vfx:
 		_flush_splash_vfx.restart()
 		_flush_splash_vfx.emitting = true
+		GullyAudioManager.play_sfx("sfx_rat_swarm_scatter_oneshot", global_position, true, 16.0)
 
 	var pack_vel := Vector3(_charge_dir_x * charge_speed, 0.0, 0.0) if state == SwarmState.CHARGE_WAVE else Vector3.ZERO
 	for info in _rats:
@@ -381,12 +401,12 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 
-	# Active overlap kill check (so standing still while the rat wave sweeps over you is lethal unless hidden!)
-	if monitoring and not player_hidden:
+	# Active overlap kill check ONLY during active CHARGE_WAVE (never kills while hiding or during countdown!)
+	if state == SwarmState.CHARGE_WAVE and monitoring and not player_hidden:
 		var dx_hit := absf(player.global_position.x - global_position.x)
 		var dz_hit := absf(player.global_position.z - global_position.z)
 		var dy_hit := absf(player.global_position.y - global_position.y)
-		if dx_hit < 1.38 and dz_hit < 0.92 and dy_hit < 0.65:
+		if dx_hit < 1.08 and dz_hit < 0.85 and dy_hit < 0.62:
 			GullyEventBus.player_died.emit(&"rat_swarm", global_position)
 			return
 
@@ -479,7 +499,7 @@ func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, ta
 			if _flush_splash_vfx:
 				_flush_splash_vfx.restart()
 				_flush_splash_vfx.emitting = true
-			GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 14.0)
+			GullyAudioManager.play_sfx("sfx_rat_swarm_scatter_oneshot", global_position, true, 16.0)
 
 func reset_to_anchor() -> void:
 	is_flushed = false
@@ -500,7 +520,7 @@ func reset_to_anchor() -> void:
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _on_body_entered(body: Node3D) -> void:
-	if ambient_scurry_only or not monitoring or not body.is_in_group("player"):
+	if ambient_scurry_only or state != SwarmState.CHARGE_WAVE or not monitoring or not body.is_in_group("player"):
 		return
 	if body is ChotuController25D:
 		var ch := body as ChotuController25D

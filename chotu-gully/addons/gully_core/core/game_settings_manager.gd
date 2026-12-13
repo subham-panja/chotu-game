@@ -307,16 +307,19 @@ func _apply_graphics_to_node(node: Node) -> void:
 		return
 	if node is WorldEnvironment and node.environment:
 		var env: Environment = node.environment
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		env.glow_enabled = bloom_enabled
-		env.ssao_enabled = (quality_preset >= 2)
-		env.volumetric_fog_enabled = (rain_density >= 1)
+		env.ssao_enabled = (quality_preset >= 1)
+		env.ssil_enabled = (quality_preset >= 2)
+		env.ssr_enabled = (quality_preset >= 3)
+		env.volumetric_fog_enabled = (quality_preset >= 1 and rain_density >= 1)
 		match rain_density:
 			0:
-				env.fog_density = minf(env.fog_density, 0.012)
+				env.fog_density = minf(env.fog_density, 0.010)
 			1:
-				env.fog_density = clampf(env.fog_density, 0.012, 0.020)
+				env.fog_density = clampf(env.fog_density, 0.011, 0.018)
 			_:
-				env.fog_density = clampf(env.fog_density, 0.016, 0.028)
+				env.fog_density = clampf(env.fog_density, 0.014, 0.024)
 	elif node is DirectionalLight3D:
 		match shadow_quality:
 			0:
@@ -351,6 +354,7 @@ func _apply_audio() -> void:
 	_set_bus_linear("Enemies", sfx_volume)
 	_set_bus_linear("UI_Diegetic", sfx_volume)
 	_set_bus_linear("Ambience_Exterior", ambient_volume)
+	_set_bus_linear("Ambience_Interior", ambient_volume)
 	_set_bus_linear("Music_Adaptive", music_volume)
 
 

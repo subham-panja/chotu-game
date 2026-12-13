@@ -10,24 +10,34 @@ const GLB_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb
 static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.055, 0.088, 0.145)
+	env.background_color = Color(0.042, 0.068, 0.115)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.22, 0.30, 0.44)
-	env.ambient_light_energy = 1.25
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.35
-	env.tonemap_white = 4.5
+	env.ambient_light_color = Color(0.20, 0.28, 0.42)
+	env.ambient_light_energy = 1.18
+	# Godot 4.8 Forward+ cinematic AgX tonemapping + SSIL + SSAO + Volumetric Monsoon Fog
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.24
+	env.tonemap_white = 5.2
 	env.ssao_enabled = true
 	env.ssao_radius = 0.85
-	env.ssao_intensity = 1.35
-	env.ssao_power = 1.4
+	env.ssao_intensity = 1.45
+	env.ssao_power = 1.45
+	env.ssil_enabled = true
+	env.ssil_radius = 3.2
+	env.ssil_intensity = 0.55
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.085, 0.125, 0.195)
+	env.fog_light_color = Color(0.075, 0.112, 0.175)
 	env.fog_density = 0.011
-	env.fog_aerial_perspective = 0.28
+	env.fog_aerial_perspective = 0.30
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.014
+	env.volumetric_fog_albedo = Color(0.22, 0.30, 0.45)
+	env.volumetric_fog_emission = Color(0.025, 0.038, 0.062)
+	env.volumetric_fog_anisotropy = 0.62
+	env.volumetric_fog_length = 42.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.48
-	env.glow_bloom = 0.10
+	env.glow_intensity = 0.42
+	env.glow_bloom = 0.08
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -1187,30 +1197,35 @@ static func add_crawlspace(
 static func add_puddle(parent: Node3D, node_name: String, center_x: float, floor_y: float, width_x: float) -> void:
 	var zone := PuddleZone.new()
 	zone.name = node_name
-	zone.position = Vector3(center_x, floor_y + 0.012, 0.0)
+	zone.position = Vector3(center_x, floor_y + 0.008, 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(width_x, 0.24, 1.55)
+	box.size = Vector3(width_x, 0.24, 1.45)
 	col.shape = box
 	col.position = Vector3(0.0, 0.08, 0.0)
 	zone.add_child(col)
 
+	# Soft organically feathered flat rainwater puddle (zero chunky blue rectangles!)
 	var mesh := MeshInstance3D.new()
-	var pm := BoxMesh.new()
-	pm.size = Vector3(width_x, 0.014, 1.38)
+	var pm := QuadMesh.new()
+	pm.size = Vector2(width_x, 1.38)
 	mesh.mesh = pm
+	mesh.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if ResourceLoader.exists("res://game/assets/vfx/wet_walkway_water.gdshader"):
 		var smat := ShaderMaterial.new()
 		smat.shader = load("res://game/assets/vfx/wet_walkway_water.gdshader")
-		smat.set_shader_parameter("base_color", Color(0.07, 0.14, 0.24))
-		smat.set_shader_parameter("puddle_level", 0.86)
+		smat.set_shader_parameter("base_color", Color(0.032, 0.052, 0.078))
+		smat.set_shader_parameter("wetness", 0.86)
+		smat.set_shader_parameter("puddle_level", 0.62)
+		smat.set_shader_parameter("edge_feather", true)
 		mesh.material_override = smat
 		mesh.add_to_group("wet_surface_vfx")
 	else:
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.08, 0.16, 0.26, 0.72)
+		mat.albedo_color = Color(0.04, 0.06, 0.09, 0.56)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.roughness = 0.05
+		mat.roughness = 0.06
 		mesh.material_override = mat
 	zone.add_child(mesh)
 	parent.add_child(zone)
@@ -1957,14 +1972,16 @@ static func add_hiding_spot(
 	pos: Vector3,
 	label: String,
 	hide_offset: Vector3 = Vector3(0.0, 0.0, -0.58),
-	exit_offset: Vector3 = Vector3(0.0, 0.0, 0.42),
-	trigger_size: Vector3 = Vector3(1.95, 1.9, 2.15)
+	exit_offset: Vector3 = Vector3(0.0, 0.0, 0.56),
+	trigger_size: Vector3 = Vector3(2.15, 1.9, 2.25),
+	box_style: String = "crate"
 ) -> HidingSpot:
-	## Dedicated press-and-hold stealth hiding alcove/shelter protecting Chotu from Rats, Dogs, Giants, Cats & Bandars.
+	## Dedicated press-and-hold physical 3D wooden crate / brass trunk hiding shelter protecting Chotu from Rats, Dogs, Giants, Cats & Bandars.
 	var spot := HidingSpot.new()
 	spot.name = node_name
 	spot.position = pos
 	spot.spot_label = label
+	spot.box_style = box_style
 	spot.hide_anchor_offset = hide_offset
 	spot.exit_offset = exit_offset
 	var col := CollisionShape3D.new()
@@ -2064,6 +2081,11 @@ static func add_z_axis_side_alley(
 	upper_mat.albedo_color = Color(wall_tint.r * 0.24, wall_tint.g * 0.24, wall_tint.b * 0.27)
 	upper_mat.roughness = 0.88
 
+	const GLB_UPPER_FACADE := "res://assets/stage06/s06_upper_colonial_facade_34.glb"
+	const GLB_SIGN_BRACKET := "res://assets/stage06/s06_hanging_sign_bracket_34.glb"
+	const GLB_SARI_CURTAINS := "res://assets/stage05/s05_hanging_sari_curtains_34.glb"
+	var has_upper_glb := ResourceLoader.exists(GLB_UPPER_FACADE)
+
 	for side in [-1.0, 1.0]:
 		var wall_x: float = side * (half_w + 0.32)
 		var rot_y: float = 90.0 if side < 0.0 else -90.0
@@ -2082,15 +2104,29 @@ static func add_z_axis_side_alley(
 						"tint": wall_tint.darkened(float(i) * 0.08),
 					}
 				)
-			# Upper second-story Old Delhi overhanging brick & timber facade above each Z-wall
-			var upper := MeshInstance3D.new()
-			upper.name = "ZWallUpper_%s_%d" % ["L" if side < 0.0 else "R", i]
-			var um := BoxMesh.new()
-			um.size = Vector3(0.85, 3.8, actual_seg + 0.12)
-			upper.mesh = um
-			upper.position = Vector3(wall_x - side * 0.18, 6.4, seg_z)
-			upper.material_override = upper_mat
-			alley.add_child(upper)
+			# Upper second-story Old Delhi colonial facade GLB (falls back cleanly if unavailable)
+			if has_upper_glb:
+				GlbAssetLoader.mount_box_fitted(
+					alley,
+					GLB_UPPER_FACADE,
+					Vector3(actual_seg + 0.16, 4.0, 0.95),
+					rot_y,
+					Vector3(wall_x - side * 0.14, 6.45, seg_z),
+					{
+						"name": "ZWallUpperGlb_%s_%d" % ["L" if side < 0.0 else "R", i],
+						"roughness": 0.84,
+						"tint": wall_tint.darkened(0.18 + float(i) * 0.07),
+					}
+				)
+			else:
+				var upper := MeshInstance3D.new()
+				upper.name = "ZWallUpper_%s_%d" % ["L" if side < 0.0 else "R", i]
+				var um := BoxMesh.new()
+				um.size = Vector3(0.85, 3.8, actual_seg + 0.12)
+				upper.mesh = um
+				upper.position = Vector3(wall_x - side * 0.18, 6.4, seg_z)
+				upper.material_override = upper_mat
+				alley.add_child(upper)
 
 		# Overhanging carved cornice / balcony beam framing the narrow alley sky
 		var cornice := MeshInstance3D.new()
@@ -2101,6 +2137,20 @@ static func add_z_axis_side_alley(
 		cornice.position = Vector3(side * (half_w - 0.14), 4.58, (start_z + end_z) * 0.5)
 		cornice.material_override = upper_mat
 		alley.add_child(cornice)
+
+	# Authentic Old Delhi overhanging iron shop signboard & laundry sari drapes inside Z-axis alley
+	if ResourceLoader.exists(GLB_SIGN_BRACKET):
+		GlbAssetLoader.mount_uniform_grounded(
+			alley, GLB_SIGN_BRACKET, 1.35, 90.0,
+			Vector3(-half_w + 0.55, 3.05, start_z - 2.9),
+			{"name": "ZAlleySignBracket", "roughness": 0.72}
+		)
+	if ResourceLoader.exists(GLB_SARI_CURTAINS):
+		GlbAssetLoader.mount_uniform_grounded(
+			alley, GLB_SARI_CURTAINS, 2.25, 0.0,
+			Vector3(0.0, 2.95, start_z - 4.8),
+			{"name": "ZAlleyHangingSaris", "roughness": 0.82, "tint": Color(0.68, 0.64, 0.72)}
+		)
 
 	# 3. Hero Z-axis rat_drain_archway GLB framing the mouth (and optional deeper second archway for tunnel perspective!)
 	if place_archway and ResourceLoader.exists(GLB_ARCH):
@@ -2214,75 +2264,122 @@ static func add_foreground_parallax_framing(
 	end_x: float,
 	floor_y: float = 0.0
 ) -> Node3D:
-	## Adds dark silhouetted Old Delhi foreground pillars, low wet masonry curbs, overhanging timber eaves,
-	## and overhead cables at Z = +2.65..+3.55 (between camera and Chotu) for immediate AAA 3D parallax!
+	## Real AAA 3D Foreground Parallax Rig placed between the camera and Chotu (Z = +2.65..+3.55,
+	## zero collision, shadow-off) using authentic Old Delhi GLB silhouettes: tangled utility poles,
+	## hanging iron sign brackets, monsoon tarp canopies, jute sacks, tire stacks, and overhead wires.
+	const FG_POLE := "res://assets/stage06/s06_delhi_tangled_utility_pole_34.glb"
+	const FG_SIGN := "res://assets/stage06/s06_hanging_sign_bracket_34.glb"
+	const FG_TARP := "res://assets/stage05/s05_hanging_tarp_canopy_34.glb"
+	const FG_RAFTER := "res://assets/stage05/s05_pigeon_rafter_beam_34.glb"
+	const FG_SACKS := "res://assets/stage01/s01_jute_sacks_34.glb"
+	const FG_TIRES := "res://assets/stage02/s02_scrap_tire_stack_34.glb"
+	const FG_GRATE := "res://assets/stage01/s01_rusted_storm_grate_34.glb"
+
 	var fg := Node3D.new()
 	fg.name = "ForegroundParallaxRig"
 	parent.add_child(fg)
 
 	var dark_stone := StandardMaterial3D.new()
-	dark_stone.albedo_color = Color(0.045, 0.055, 0.075)
+	dark_stone.albedo_color = Color(0.042, 0.050, 0.068)
 	dark_stone.roughness = 0.78
 
-	var dark_wood := StandardMaterial3D.new()
-	dark_wood.albedo_color = Color(0.055, 0.045, 0.040)
-	dark_wood.roughness = 0.86
-
 	var cable_mat := StandardMaterial3D.new()
-	cable_mat.albedo_color = Color(0.03, 0.035, 0.045)
-	cable_mat.roughness = 0.55
+	cable_mat.albedo_color = Color(0.025, 0.030, 0.040)
+	cable_mat.roughness = 0.52
 
-	# Continuous low foreground wet gutter curb along the bottom of the lens (never obscures Chotu!)
+	# Continuous low foreground wet stone drain lip along the bottom lens edge (never obscures Chotu!)
 	var total_w := maxf(end_x - start_x, 8.0)
 	var curb := MeshInstance3D.new()
 	curb.name = "FgLowParapetCurb"
 	var cm := BoxMesh.new()
-	cm.size = Vector3(total_w, 0.52, 0.44)
+	cm.size = Vector3(total_w, 0.44, 0.40)
 	curb.mesh = cm
-	curb.position = Vector3((start_x + end_x) * 0.5, floor_y - 0.16, 2.68)
+	curb.position = Vector3((start_x + end_x) * 0.5, floor_y - 0.18, 2.75)
 	curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	curb.material_override = dark_stone
 	fg.add_child(curb)
 
-	# Spaced silhouetted foreground Old Delhi pilasters + overhead eaves + drooping wires
-	var spacing := 16.5
-	var x := start_x + 5.5
+	var fg_dark_tint := Color(0.24, 0.27, 0.34)
+	var has_pole := ResourceLoader.exists(FG_POLE)
+	var has_sign := ResourceLoader.exists(FG_SIGN)
+	var has_tarp := ResourceLoader.exists(FG_TARP)
+	var has_rafter := ResourceLoader.exists(FG_RAFTER)
+	var has_sacks := ResourceLoader.exists(FG_SACKS)
+	var has_tires := ResourceLoader.exists(FG_TIRES)
+	var has_grate := ResourceLoader.exists(FG_GRATE)
+
+	var spacing := 14.5
+	var x := start_x + 4.8
 	var idx := 0
-	while x < end_x - 3.0:
-		var z_layer := 3.10 if (idx % 2 == 0) else 2.82
-		# Slim vertical brick/iron street pillar passing swiftly in foreground parallax
-		var pillar := MeshInstance3D.new()
-		pillar.name = "FgParallaxPillar_%02d" % idx
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.42, 6.4, 0.46)
-		pillar.mesh = pm
-		pillar.position = Vector3(x, floor_y + 3.0, z_layer)
-		pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pillar.material_override = dark_stone
-		fg.add_child(pillar)
+	while x < end_x - 2.5:
+		var z_layer := 3.25 if (idx % 2 == 0) else 2.95
 
-		# Top overhanging Old Delhi wooden balcony eave across the top edge of the camera frame
-		var eave := MeshInstance3D.new()
-		eave.name = "FgParallaxEave_%02d" % idx
-		var em := BoxMesh.new()
-		em.size = Vector3(6.8, 0.36, 0.95)
-		eave.mesh = em
-		eave.position = Vector3(x + 2.4, floor_y + 4.35 + float(idx % 2) * 0.45, z_layer - 0.12)
-		eave.rotation_degrees = Vector3(11.0, 0.0, 0.0)
-		eave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		eave.material_override = dark_wood
-		fg.add_child(eave)
+		# 1. Vertical foreground Old Delhi tangled utility pole passing quickly past lens!
+		if has_pole:
+			GlbAssetLoader.mount_uniform_grounded(
+				fg, FG_POLE, 6.2, float((idx % 3) - 1) * 14.0,
+				Vector3(x, floor_y - 0.35, z_layer),
+				{
+					"name": "FgUtilityPole_%02d" % idx,
+					"roughness": 0.82,
+					"tint": fg_dark_tint,
+					"cast_shadow": false,
+				}
+			)
 
-		# Diagonal foreground monsoon power wire sweeping near top edge of lens
+		# 2. Low foreground street silhouette props hugging the bottom lens edge (sacks, tires, grate)
+		var prop_x := x + 5.8
+		if prop_x < end_x - 1.5:
+			var mod_p := idx % 3
+			if mod_p == 0 and has_sacks:
+				GlbAssetLoader.mount_uniform_grounded(
+					fg, FG_SACKS, 0.82, 24.0,
+					Vector3(prop_x, floor_y - 0.24, 2.78),
+					{"name": "FgSacks_%02d" % idx, "roughness": 0.90, "tint": fg_dark_tint, "cast_shadow": false}
+				)
+			elif mod_p == 1 and has_tires:
+				GlbAssetLoader.mount_uniform_grounded(
+					fg, FG_TIRES, 0.78, -18.0,
+					Vector3(prop_x, floor_y - 0.24, 2.82),
+					{"name": "FgTires_%02d" % idx, "roughness": 0.88, "tint": fg_dark_tint, "cast_shadow": false}
+				)
+			elif has_grate:
+				GlbAssetLoader.mount_uniform_grounded(
+					fg, FG_GRATE, 0.74, 8.0,
+					Vector3(prop_x, floor_y - 0.22, 2.76),
+					{"name": "FgGrate_%02d" % idx, "roughness": 0.78, "tint": fg_dark_tint, "cast_shadow": false}
+				)
+
+		# 3. Top-of-frame silhouetted Old Delhi hanging sign bracket / monsoon tarp canopy / timber rafter
+		if idx % 2 == 0 and has_tarp:
+			GlbAssetLoader.mount_uniform_grounded(
+				fg, FG_TARP, 2.15, 0.0,
+				Vector3(x + 3.2, floor_y + 3.55, z_layer - 0.15),
+				{"name": "FgTarpCanopy_%02d" % idx, "roughness": 0.86, "tint": fg_dark_tint, "cast_shadow": false}
+			)
+		elif has_sign:
+			GlbAssetLoader.mount_uniform_grounded(
+				fg, FG_SIGN, 1.55, 0.0,
+				Vector3(x + 2.1, floor_y + 3.40, z_layer - 0.10),
+				{"name": "FgSignBracket_%02d" % idx, "roughness": 0.74, "tint": fg_dark_tint, "cast_shadow": false}
+			)
+		elif has_rafter:
+			GlbAssetLoader.mount_uniform_grounded(
+				fg, FG_RAFTER, 1.45, 0.0,
+				Vector3(x + 2.8, floor_y + 3.65, z_layer - 0.15),
+				{"name": "FgRafter_%02d" % idx, "roughness": 0.86, "tint": fg_dark_tint, "cast_shadow": false}
+			)
+
+		# 4. Diagonal foreground monsoon power wires sweeping across the upper frame
 		var wire := MeshInstance3D.new()
 		wire.name = "FgParallaxWire_%02d" % idx
 		var wm := CylinderMesh.new()
-		wm.top_radius = 0.022
-		wm.bottom_radius = 0.022
-		wm.height = 17.2
+		wm.top_radius = 0.020
+		wm.bottom_radius = 0.020
+		wm.height = 15.6
 		wire.mesh = wm
-		wire.position = Vector3(x + 8.2, floor_y + 4.05 + float(idx % 3) * 0.25, 2.74)
-		wire.rotation_degrees = Vector3(0.0, 0.0, 88.4 if (idx % 2 == 0) else 91.6)
+		wire.position = Vector3(x + 7.2, floor_y + 3.95 + float(idx % 3) * 0.22, 2.78)
+		wire.rotation_degrees = Vector3(0.0, 0.0, 88.2 if (idx % 2 == 0) else 91.8)
 		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wire.material_override = cable_mat
 		fg.add_child(wire)

@@ -564,11 +564,13 @@ func _on_crow_alarm(world_pos: Vector3) -> void:
 func _on_kill_entered(body: Node3D) -> void:
 	if ambient_only or not body.is_in_group("player"):
 		return
+	if GullyCheckpointManager.is_in_spawn_grace():
+		return
 	if body is ChotuController25D:
 		var ch := body as ChotuController25D
 		if ch.is_in_crawlspace or ch.is_hidden_in_spot:
 			return
-	if state != DogState.SLEEPING and _decoy_focus_timer <= 0.0:
+	if (state == DogState.HUNTING or state == DogState.ALERTED) and _decoy_focus_timer <= 0.0:
 		_play_anim("attack", 0.05, 1.5, true)
 		GullyEventBus.player_died.emit(&"dog_bite", global_position)
 

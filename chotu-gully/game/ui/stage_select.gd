@@ -175,3 +175,18 @@ func _ready() -> void:
 		StageProgressManager.load_main_menu()
 	)
 	vbox.add_child(back)
+
+func _input(event: InputEvent) -> void:
+	var is_esc := false
+	if event is InputEventKey:
+		var kev := event as InputEventKey
+		if kev.pressed and not kev.echo and (kev.keycode == KEY_ESCAPE or kev.physical_keycode == KEY_ESCAPE):
+			is_esc = true
+	elif event is InputEventJoypadButton:
+		var jbv := event as InputEventJoypadButton
+		if jbv.pressed and jbv.button_index == JOY_BUTTON_B:
+			is_esc = true
+	if is_esc or event.is_action_pressed("ui_cancel"):
+		GullyAudioManager.play_ui("sfx_ui_menu_select_oneshot")
+		StageProgressManager.load_main_menu()
+		get_viewport().set_input_as_handled()

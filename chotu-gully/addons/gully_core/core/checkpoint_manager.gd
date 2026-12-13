@@ -14,6 +14,7 @@ var is_respawning: bool = false
 
 var _time_scale_tween: Tween = null
 var _respawn_generation: int = 0
+var _spawn_grace_until_ms: int = 0
 
 func _ready() -> void:
 	load_progress()
@@ -27,8 +28,12 @@ func _process(delta: float) -> void:
 	if not get_tree().paused:
 		play_time_seconds += delta
 
+func is_in_spawn_grace() -> bool:
+	return Time.get_ticks_msec() < _spawn_grace_until_ms
+
 func set_stage_spawn(stage_id: int, checkpoint_id: String, spawn_pos: Vector3) -> void:
 	_respawn_generation += 1
+	_spawn_grace_until_ms = Time.get_ticks_msec() + 1450
 	if _time_scale_tween and _time_scale_tween.is_running():
 		_time_scale_tween.kill()
 	Engine.time_scale = 1.0
@@ -48,6 +53,8 @@ func _on_checkpoint_activated(checkpoint_id: String, world_pos: Vector3, stage_i
 
 func _on_player_died(cause: StringName, killer_pos: Vector3) -> void:
 	if is_respawning:
+		return
+	if cause != &"manual_reload" and is_in_spawn_grace():
 		return
 	is_respawning = true
 	var my_gen := _respawn_generation
@@ -79,6 +86,7 @@ func manual_reload_checkpoint() -> void:
 
 func respawn_player_now() -> void:
 	_respawn_generation += 1
+	_spawn_grace_until_ms = Time.get_ticks_msec() + 1450
 	if _time_scale_tween and _time_scale_tween.is_running():
 		_time_scale_tween.kill()
 	Engine.time_scale = 1.0

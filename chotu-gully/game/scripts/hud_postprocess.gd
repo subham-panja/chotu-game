@@ -103,6 +103,7 @@ var _death_shader_tween: Tween
 var _death_ui_tween: Tween
 
 var _pause_instance: Control
+var _last_pause_toggle_ms: int = 0
 
 # Minimal AAA top-left chapter & stealth emblem + top-right Settings trigger
 var _chapter_crest_box: HBoxContainer
@@ -237,13 +238,19 @@ func _is_pause_trigger_event(event: InputEvent) -> bool:
 func _input(event: InputEvent) -> void:
 	# Handle ESC / Start reliably in _input BEFORE Control focus or ui_cancel can swallow it!
 	if _is_pause_trigger_event(event):
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _last_pause_toggle_ms < 140:
+			get_viewport().set_input_as_handled()
+			return
 		if _pause_instance != null and _pause_instance.visible:
 			if _pause_instance.has_method("is_capturing_rebind") and _pause_instance.is_capturing_rebind():
 				return
+			_last_pause_toggle_ms = now_ms
 			if _pause_instance.has_method("handle_escape_pressed"):
 				_pause_instance.handle_escape_pressed()
 				get_viewport().set_input_as_handled()
 				return
+		_last_pause_toggle_ms = now_ms
 		toggle_pause()
 		get_viewport().set_input_as_handled()
 		return
@@ -1235,9 +1242,9 @@ func _on_hide_state_changed(is_hidden: bool, spot_label: String) -> void:
 		var lbl := ("HIDDEN  ·  %s" % spot_label.to_upper()) if not spot_label.is_empty() else "HIDDEN IN SHADOW"
 		_show_state_whisper(lbl, Color(0.56, 0.92, 0.80, 0.94), 2.1, 0.88)
 
-func _on_giant_presence_changed(active: bool, dread_intensity: float) -> void:
-	_giant_dread_target = clampf(dread_intensity, 0.0, 1.0) if active else 0.0
-	if active and dread_intensity >= 0.42 and _giant_dread_val < 0.20:
+func _on_giant_presence_changed(intensity: float, _world_pos: Vector3) -> void:
+	_giant_dread_target = clampf(intensity, 0.0, 1.0)
+	if intensity >= 0.42 and _giant_dread_val < 0.20:
 		_show_state_whisper("SOMETHING COLOSSAL IS HUNTING...", Color(0.98, 0.36, 0.28, 0.94), 2.6, 0.92)
 
 func _on_survival_countdown_changed(active: bool, seconds_left: float, total_seconds: float, threat_dir_x: float, action_prompt: String) -> void:

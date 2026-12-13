@@ -1,7 +1,7 @@
 class_name GlbAssetLoader
 extends Object
 ## Runtime GLB loader, AABB auto-grounder, and AI-GLB unlit-emissive -> lit PBR material converter
-## for Chotu Mobile (Godot 4.7+ Forward Mobile).
+## for Chotu: Gully of Shadows (Godot 4.8 Forward+ + Jolt Physics).
 
 static var _scene_cache: Dictionary = {}
 
@@ -236,11 +236,12 @@ static func fix_pbr_materials(
 	keep_emissive: bool = false,
 	emissive_energy: float = 1.15,
 	enable_rim: bool = false,
-	tint: Color = Color.WHITE
+	tint: Color = Color.WHITE,
+	cast_shadow: bool = true
 ) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mi.mesh != null:
 			var surf_count := mi.mesh.get_surface_count()
 			for s in range(surf_count):
@@ -275,7 +276,7 @@ static func fix_pbr_materials(
 					mi.set_surface_override_material(s, mat)
 
 	for child in root.get_children():
-		fix_pbr_materials(child, roughness, metallic, keep_emissive, emissive_energy, enable_rim, tint)
+		fix_pbr_materials(child, roughness, metallic, keep_emissive, emissive_energy, enable_rim, tint, cast_shadow)
 
 ## Mounts a GLB uniformly scaled to target_height, centered in X/Z, with bottom grounded at local Y=0.
 static func mount_uniform_grounded(
@@ -322,7 +323,8 @@ static func mount_uniform_grounded(
 		bool(opts.get("keep_emissive", false)),
 		float(opts.get("emissive_energy", 1.15)),
 		bool(opts.get("enable_rim", false)),
-		opts.get("tint", Color.WHITE) as Color
+		opts.get("tint", Color.WHITE) as Color,
+		bool(opts.get("cast_shadow", true))
 	)
 	parent.add_child(wrapper)
 	return wrapper
@@ -377,7 +379,8 @@ static func mount_box_fitted(
 		bool(opts.get("keep_emissive", false)),
 		float(opts.get("emissive_energy", 1.15)),
 		bool(opts.get("enable_rim", false)),
-		opts.get("tint", Color.WHITE) as Color
+		opts.get("tint", Color.WHITE) as Color,
+		bool(opts.get("cast_shadow", true))
 	)
 	parent.add_child(wrapper)
 	return wrapper
