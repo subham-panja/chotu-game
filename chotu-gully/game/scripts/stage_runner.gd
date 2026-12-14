@@ -261,9 +261,20 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_open_vista_parapet(self, "Stage01_HaveliVistaB", 92.5, 106.5, 0.0, -2.85, Color(0.42, 0.30, 0.24))
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 106.5, 118.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
 
-	# 3D Parallax Foreground Silhouettes (+Z) & 4-Layer Old Delhi Skyline (-Z)
+	# 3D Parallax Foreground Silhouettes (+Z) & 5-Layer Old Delhi Skyline (-Z)
+	# Stage 01 uses hand-framed hero vista coordinates so the Full Moon, Jama Masjid Domes &
+	# Ghanta Ghar Clocktower sit DEAD-CENTER inside the 3 open courtyard vistas (matching demo_1..demo_4)!
 	GrayboxStageFactory.add_foreground_parallax_framing(self, -4.0, 112.0, 0.0)
-	GrayboxStageFactory.add_distant_old_delhi_skyline(self, -8.0, 118.0, 0.0)
+	GrayboxStageFactory.add_distant_old_delhi_skyline(
+		self, -8.0, 118.0, 0.0,
+		{
+			"skip_generic_midground": true,
+			"clocktower_x": 84.4,
+			"moon_x": 22.8,
+			"jama_xs": [16.4, 104.8],
+		}
+	)
+	_build_stage_01_hero_parallax_dioramas()
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, -6.0, 112.0, 0.0)
 
 	# First-Time Contextual AAA Button Indicators along Stage 01
@@ -407,8 +418,13 @@ func _build_stage_01() -> Vector3:
 
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_01", 12.6, 0.0, 2.8)
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_01_GutterLeap", Vector3(15.55, 1.4, 0.0), Vector3(6.8, 3.8, 3.0),
-		Vector3(0.85, 1.56, 6.65), 44.5, -3.5
+		self, "CamZone_01_GutterLeap", Vector3(15.55, 1.4, 0.0), Vector3(4.6, 3.8, 3.0),
+		Vector3(0.85, 1.56, 6.65), 44.5, -3.2
+	)
+	# Demo 1 (00:07-00:09) Courtyard Vista A wide 5-layer camera framing the glowing Haveli, god-rays & Full Moon!
+	GrayboxStageFactory.add_camera_zone(
+		self, "CamZone_01_CourtyardVistaA", Vector3(22.4, 1.6, 0.0), Vector3(10.6, 4.4, 3.4),
+		Vector3(0.85, 1.72, 7.65), 46.5, -2.1
 	)
 
 	# Beat 1.2: Active Crow Sentry + Wooden Chai Bench + Tin Can Noise Trap + Prowling Alley Cat + Fallen Shutter Crawl
@@ -483,6 +499,12 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_ShutterCrawl", Vector3(32.0, 1.0, 0.0), Vector3(6.6, 3.0, 3.0),
 		Vector3(0.55, 1.18, 5.65), 41.5, -3.2
+	)
+
+	# Demo 1 (00:04-00:05) flush inlaid street storm grate right beside ZAlley_S01_DiyaLane & the smoking Clay Diya!
+	GrayboxStageFactory.add_glb_prop(
+		self, "FloorStormGrate_DiyaLane", Vector3(34.9, 0.02, -0.22), S01_GRATE, 1.48, 0.0,
+		{"pitch_deg": 90.0, "roughness": 0.56, "metallic": 0.44, "no_collision": true}
 	)
 
 	# Walkable low stone plinth (Demo 1 / Demo 2 courtyard stone step) supporting the extinguished Clay Diya
@@ -749,7 +771,7 @@ func _build_stage_01() -> Vector3:
 
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_ColossusHunt", Vector3(84.2, 1.9, 0.0), Vector3(17.5, 5.2, 3.6),
-		Vector3(0.95, 1.85, 8.2), 47.0, -2.8
+		Vector3(0.95, 1.88, 8.35), 47.5, -1.6
 	)
 
 	# Beat 1.5: MossyStoneSteps + Active Rooftop Bandar + Haveli Beacon + SEALED Stage Exit!
@@ -765,7 +787,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(114.0, 14.5, -28.0), 6.6, 0.0)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_HaveliVista", Vector3(101.8, 2.2, 0.0), Vector3(13.5, 4.8, 3.6),
-		Vector3(1.15, 1.75, 7.4), 45.5, -3.2
+		Vector3(1.15, 1.80, 7.6), 46.0, -2.0
 	)
 
 	# Active Rooftop Bandar guarding the Haveli landing wall ledge!
@@ -793,6 +815,366 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 	return Vector3(0.5, 0.12, 0.0)
+
+func _build_stage_01_hero_parallax_dioramas() -> void:
+	## Hand-crafted Demo-fidelity 5-layer 3D parallax setpieces strictly for Stage 01:
+	## - Beat 0 (Spawn Alley, Demo 2 00:00-00:02): Left stone steps, side-on parked Cycle Rickshaw, recessed Haveli doorway
+	## - Beat 1 (Courtyard Vista A, Demo 1 00:07-00:09): Glowing Haveli Jharokha + 3 golden window god-rays + Mughal right archway
+	##   + rotated ±90° Colonial Streetlamp + Cycle Rickshaw + wind-swaying Peepal Tree (with Moon & Jama Masjid framed above!)
+	## - Beat 2 (Z-Alley Peek-Throughs): Glowing Bazaar Stall Rows & Streetlamps deep down DiyaLane & MidGully corridors
+	## - Beat 3 (Colossus Arena Vista, Demo 4): Flanking Bazaar Stall Rows & Streetlamps framing Giant Colossus & Ghanta Ghar Clocktower
+	## - Beat 4 (Finale Haveli Vista B): Illuminated Haveli Jharokha + god-ray + swaying Peepal Tree framing Mossy Steps & Exit
+	## - Auto-wired hooks (ResourceLoader.exists) for all 6 newly generated Stage 01 parallax GLBs!
+	const PX_HAVELI := "res://assets/parallax/px_haveli_jharokha_facade_34.glb"
+	const PX_MUGHAL_ARCH := "res://assets/parallax/px_mughal_cusped_archway_34.glb"
+	const PX_HAVELI_DOOR := "res://assets/parallax/px_recessed_wooden_haveli_door_34.glb"
+	const PX_MID_STALLS := "res://assets/parallax/px_mid_bazaar_stall_row_34.glb"
+	const PX_MID_LAMP := "res://assets/parallax/px_mid_colonial_streetlamp_34.glb"
+	const PX_MID_PEEPAL := "res://assets/parallax/px_mid_courtyard_peepal_tree_34.glb"
+	const PX_CYCLE_RICK := "res://assets/parallax/px_old_delhi_cycle_rickshaw_34.glb"
+	const PX_FG_EAVE := "res://assets/parallax/px_fg_corrugated_eave_drip_34.glb"
+	const PX_FG_LANTERN := "res://assets/parallax/px_fg_hanging_lantern_hook_34.glb"
+	const PX_FG_CRATE := "res://assets/parallax/px_fg_tea_kettle_crate_cluster_34.glb"
+	const PX_FG_WHEEL := "res://assets/parallax/px_fg_bicycle_wheel_scrap_34.glb"
+	# 6 newly generated Stage 01 parallax concept PNGs — auto-mount as soon as their GLBs drop into assets/parallax/!
+	const PX_ALLEY_PIPES := "res://assets/parallax/px_alley_drain_pipe_cluster_34.glb"
+	const PX_LAUNDRY_LINE := "res://assets/parallax/px_hanging_monsoon_laundry_line_34.glb"
+	const PX_CORBEL_LEDGE := "res://assets/parallax/px_mossy_stone_corbel_ledge_34.glb"
+	const PX_CORNER_SHRINE := "res://assets/parallax/px_corner_shrine_niche_34.glb"
+	const PX_MID_THELA := "res://assets/parallax/px_mid_handcart_thela_34.glb"
+	const PX_MID_BRIDGE := "res://assets/parallax/px_mid_arched_bridge_walkway_34.glb"
+	const VOL_SHADER_PATH := "res://game/assets/vfx/volumetric_light_shaft.gdshader"
+
+	var diorama := Node3D.new()
+	diorama.name = "Stage01_HeroParallaxDioramas"
+	add_child(diorama)
+
+	var micro := ParallaxMicroAnimator.new()
+	micro.name = "Stage01ParallaxMicroAnim"
+	diorama.add_child(micro)
+
+	var vol_shader: Shader = load(VOL_SHADER_PATH) if ResourceLoader.exists(VOL_SHADER_PATH) else null
+
+	# -------------------------------------------------------------------------
+	# BEAT 0: SPAWN ALLEY (X = -2.0 .. 15.0) — Demo 2 (00:00-00:02) Old Delhi Entry
+	# -------------------------------------------------------------------------
+	# Left mossy stone entry steps flanking Chotu's spawn gate (decorative, no collision!)
+	if ResourceLoader.exists(S01_STEPS):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, S01_STEPS, 1.38, 180.0, Vector3(-1.45, 0.0, -2.18),
+			{"name": "S01_SpawnLeftSteps", "roughness": 0.72, "cast_shadow": false}
+		)
+	# Side-on parked Old Delhi Cycle Rickshaw leaning against the rear crumbling brick wall (yaw = 88°!)
+	if ResourceLoader.exists(PX_CYCLE_RICK):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_CYCLE_RICK, 1.92, 88.0, Vector3(2.05, 0.0, -2.24),
+			{"name": "S01_SpawnCycleRickshaw", "roughness": 0.62, "enable_rim": true, "cast_shadow": true}
+		)
+	# Recessed carved wooden Haveli doorway inset cleanly into the Lakhori wall past Auto-Rickshaw
+	if ResourceLoader.exists(PX_HAVELI_DOOR):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_HAVELI_DOOR, 3.25, 0.0, Vector3(11.4, 0.0, -2.92),
+			{"name": "S01_SpawnHaveliDoor", "roughness": 0.74, "cast_shadow": false}
+		)
+		var door_glow := OmniLight3D.new()
+		door_glow.name = "S01_SpawnDoorAmberGlow"
+		door_glow.position = Vector3(11.4, 2.35, -2.25)
+		door_glow.light_color = Color(1.0, 0.68, 0.28)
+		door_glow.light_energy = 1.6
+		door_glow.omni_range = 6.2
+		door_glow.shadow_enabled = false
+		diorama.add_child(door_glow)
+
+	# -------------------------------------------------------------------------
+	# BEAT 1: HERO COURTYARD VISTA A (X = 15.0 .. 28.5) — Exact Demo 1 (00:07-00:09) Frame!
+	# -------------------------------------------------------------------------
+	if ResourceLoader.exists(PX_HAVELI):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_HAVELI, 8.1, -6.0, Vector3(21.6, -0.10, -9.8),
+			{
+				"name": "S01_HeroHaveli_VistaA",
+				"roughness": 0.82,
+				"keep_emissive": true,
+				"emissive_energy": 2.4,
+				"tint": Color(0.80, 0.82, 0.90),
+				"cast_shadow": false,
+			}
+		)
+		var hav_a_light := OmniLight3D.new()
+		hav_a_light.name = "S01_HeroHaveliWarmPool_A"
+		hav_a_light.position = Vector3(21.6, 4.5, -6.6)
+		hav_a_light.light_color = Color(1.0, 0.70, 0.30)
+		hav_a_light.light_energy = 4.2
+		hav_a_light.omni_range = 15.0
+		hav_a_light.omni_attenuation = 1.35
+		hav_a_light.shadow_enabled = false
+		diorama.add_child(hav_a_light)
+
+		# 3 angled golden volumetric window god-rays spilling from the Haveli Jharokha onto the wet courtyard!
+		if vol_shader != null:
+			for wi in range(-1, 2):
+				var ray := MeshInstance3D.new()
+				ray.name = "S01_VistaAGodRay_%d" % (wi + 1)
+				var rcyl := CylinderMesh.new()
+				rcyl.top_radius = 0.52
+				rcyl.bottom_radius = 2.05
+				rcyl.height = 7.4
+				rcyl.radial_segments = 12
+				ray.mesh = rcyl
+				ray.position = Vector3(21.6 + float(wi) * 1.95, 2.85, -6.4)
+				ray.rotation_degrees = Vector3(42.0, -5.0, float(wi) * 4.0)
+				ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var rmat := ShaderMaterial.new()
+				rmat.shader = vol_shader
+				rmat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.32, 1.0))
+				rmat.set_shader_parameter("intensity", 0.22 if wi == 0 else 0.16)
+				rmat.set_shader_parameter("dust_speed", 0.25)
+				ray.material_override = rmat
+				diorama.add_child(ray)
+
+	# Demo 1 (00:08) right-flank Mughal Courtyard Archway framing the right edge of Vista A
+	if ResourceLoader.exists(PX_MUGHAL_ARCH):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MUGHAL_ARCH, 4.75, -12.0, Vector3(27.5, -0.05, -9.2),
+			{"name": "S01_VistaAMughalArchway", "roughness": 0.80, "tint": Color(0.68, 0.74, 0.84), "cast_shadow": false}
+		)
+
+	# Left-flank Colonial Streetlamp (yaw = 90° so scrolled iron bracket faces right into courtyard!) + amber pool
+	if ResourceLoader.exists(PX_MID_LAMP):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MID_LAMP, 4.75, 90.0, Vector3(16.6, -0.05, -7.6),
+			{"name": "S01_VistaAColonialLamp", "roughness": 0.56, "keep_emissive": true, "emissive_energy": 2.8, "cast_shadow": false}
+		)
+		var lpool_a := OmniLight3D.new()
+		lpool_a.name = "S01_VistaALampPool"
+		lpool_a.position = Vector3(17.4, 4.1, -7.2)
+		lpool_a.light_color = Color(1.0, 0.72, 0.30)
+		lpool_a.light_energy = 2.8
+		lpool_a.omni_range = 10.5
+		lpool_a.shadow_enabled = false
+		diorama.add_child(lpool_a)
+
+	# Parked Cycle Rickshaw under the warm Colonial lamp in Courtyard A
+	if ResourceLoader.exists(PX_CYCLE_RICK):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_CYCLE_RICK, 2.02, -84.0, Vector3(18.1, -0.05, -6.7),
+			{"name": "S01_VistaACycleRickshaw", "roughness": 0.68, "tint": Color(0.50, 0.56, 0.66), "cast_shadow": false}
+		)
+
+	# Wind-swaying gnarled Courtyard Peepal Tree framing left shoulder of Vista A
+	if ResourceLoader.exists(PX_MID_PEEPAL):
+		var tree_a := Node3D.new()
+		tree_a.name = "S01_VistaAPeepalPivot"
+		tree_a.position = Vector3(14.1, -0.10, -11.4)
+		diorama.add_child(tree_a)
+		GlbAssetLoader.mount_uniform_grounded(
+			tree_a, PX_MID_PEEPAL, 6.6, 18.0, Vector3.ZERO,
+			{"name": "S01_VistaAPeepalTree", "roughness": 0.84, "tint": Color(0.46, 0.54, 0.58), "cast_shadow": false}
+		)
+		micro.register_sway(tree_a, 0.022, 0.76, 0.4, Vector3(0.15, 0.0, 1.0))
+
+	# Vista A Hero Foreground Silhouettes (Z = +3.18) creating dramatic 5-plane depth parallax
+	if ResourceLoader.exists(PX_FG_EAVE):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_FG_EAVE, 1.48, 0.0, Vector3(16.4, 2.24, 3.18),
+			{"name": "S01_VistaAFgEave", "roughness": 0.76, "tint": Color(0.06, 0.075, 0.11), "cast_shadow": false}
+		)
+	if ResourceLoader.exists(PX_FG_WHEEL):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_FG_WHEEL, 1.12, 78.0, Vector3(25.8, -0.12, 3.14),
+			{"name": "S01_VistaAFgBikeWheel", "roughness": 0.82, "tint": Color(0.06, 0.075, 0.11), "cast_shadow": false}
+		)
+
+	# -------------------------------------------------------------------------
+	# BEAT 2: DEEP Z-ALLEY PEEK-THROUGHS (DiyaLane X=36.2 & MidGully X=56.8)
+	# Gives every receding Z-axis cross-alley glowing Old Delhi midground life!
+	# -------------------------------------------------------------------------
+	for peek in [
+		{"tag": "DiyaPeek", "x": 36.2, "z": -12.4, "lamp_x": 37.2, "lamp_yaw": -90.0},
+		{"tag": "MidGullyPeek", "x": 56.8, "z": -12.8, "lamp_x": 55.6, "lamp_yaw": 90.0},
+	]:
+		var px_x := float(peek["x"])
+		var px_z := float(peek["z"])
+		var tag := String(peek["tag"])
+		if ResourceLoader.exists(PX_MID_STALLS):
+			GlbAssetLoader.mount_uniform_grounded(
+				diorama, PX_MID_STALLS, 4.1, 0.0, Vector3(px_x, -0.06, px_z),
+				{"name": "S01_%sStalls" % tag, "roughness": 0.80, "keep_emissive": true, "emissive_energy": 1.8, "tint": Color(0.68, 0.74, 0.84), "cast_shadow": false}
+			)
+		if ResourceLoader.exists(PX_MID_LAMP):
+			GlbAssetLoader.mount_uniform_grounded(
+				diorama, PX_MID_LAMP, 4.65, float(peek["lamp_yaw"]), Vector3(float(peek["lamp_x"]), -0.05, px_z + 2.4),
+				{"name": "S01_%sLamp" % tag, "roughness": 0.56, "keep_emissive": true, "emissive_energy": 2.4, "cast_shadow": false}
+			)
+
+	# -------------------------------------------------------------------------
+	# BEAT 3: HERO COLOSSUS ARENA VISTA (X = 75.5 .. 92.5) — Exact Demo 4 Frame!
+	# Flanking Bazaar Stalls & Colonial Streetlamps frame Giant Colossus (X=84.2)
+	# and the glowing Ghanta Ghar Clocktower (X=84.4, Z=-29.5) dead-center!
+	# -------------------------------------------------------------------------
+	if ResourceLoader.exists(PX_MID_STALLS):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MID_STALLS, 4.25, 7.0, Vector3(77.2, -0.08, -10.8),
+			{"name": "S01_ColossusStallLeft", "roughness": 0.80, "keep_emissive": true, "emissive_energy": 1.7, "tint": Color(0.64, 0.70, 0.82), "cast_shadow": false}
+		)
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MID_STALLS, 4.25, -7.0, Vector3(90.8, -0.08, -10.6),
+			{"name": "S01_ColossusStallRight", "roughness": 0.80, "keep_emissive": true, "emissive_energy": 1.7, "tint": Color(0.64, 0.70, 0.82), "cast_shadow": false}
+		)
+	if ResourceLoader.exists(PX_MID_LAMP):
+		for ci_lamp in [
+			{"tag": "L", "x": 75.8, "z": -8.2, "yaw": 90.0},
+			{"tag": "R", "x": 91.6, "z": -8.4, "yaw": -90.0},
+		]:
+			var lx := float(ci_lamp["x"])
+			var lz := float(ci_lamp["z"])
+			var lyaw := float(ci_lamp["yaw"])
+			GlbAssetLoader.mount_uniform_grounded(
+				diorama, PX_MID_LAMP, 4.85, lyaw, Vector3(lx, -0.06, lz),
+				{"name": "S01_ColossusLamp_%s" % String(ci_lamp["tag"]), "roughness": 0.56, "keep_emissive": true, "emissive_energy": 2.6, "cast_shadow": false}
+			)
+			var cl_light := OmniLight3D.new()
+			cl_light.name = "S01_ColossusLampPool_%s" % String(ci_lamp["tag"])
+			cl_light.position = Vector3(lx + (0.82 if lyaw > 0.0 else -0.82), 4.2, lz + 0.35)
+			cl_light.light_color = Color(1.0, 0.70, 0.30)
+			cl_light.light_energy = 2.6
+			cl_light.omni_range = 10.0
+			cl_light.shadow_enabled = false
+			diorama.add_child(cl_light)
+	if ResourceLoader.exists(S02_RICKSHAW):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, S02_RICKSHAW, 2.15, 78.0, Vector3(79.4, -0.06, -9.2),
+			{"name": "S01_ColossusMidAuto", "roughness": 0.66, "tint": Color(0.42, 0.48, 0.58), "cast_shadow": false}
+		)
+
+	# Colossus Arena Hero Foreground Silhouettes (Z = +3.18)
+	if ResourceLoader.exists(PX_FG_CRATE):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_FG_CRATE, 1.15, 74.0, Vector3(81.2, -0.12, 3.16),
+			{"name": "S01_ColossusFgKettleCrate", "roughness": 0.80, "tint": Color(0.06, 0.075, 0.11), "cast_shadow": false}
+		)
+	if ResourceLoader.exists(PX_FG_LANTERN):
+		var col_lan := Node3D.new()
+		col_lan.name = "S01_ColossusFgLanternPivot"
+		col_lan.position = Vector3(88.2, 2.88, 3.16)
+		diorama.add_child(col_lan)
+		GlbAssetLoader.mount_uniform_grounded(
+			col_lan, PX_FG_LANTERN, 1.42, 88.0, Vector3(0.0, -1.28, 0.0),
+			{"name": "S01_ColossusFgLantern", "roughness": 0.66, "keep_emissive": true, "emissive_energy": 1.8, "tint": Color(0.12, 0.14, 0.18), "cast_shadow": false}
+		)
+		micro.register_sway(col_lan, 0.048, 1.48, 1.1, Vector3(0.0, 0.0, 1.0))
+
+	# -------------------------------------------------------------------------
+	# BEAT 4: FINALE ILLUMINATED HAVELI VISTA B (X = 92.5 .. 106.5)
+	# -------------------------------------------------------------------------
+	if ResourceLoader.exists(PX_HAVELI):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_HAVELI, 8.2, -8.0, Vector3(101.8, 0.20, -10.8),
+			{
+				"name": "S01_HeroHaveli_VistaB",
+				"roughness": 0.82,
+				"keep_emissive": true,
+				"emissive_energy": 2.4,
+				"tint": Color(0.80, 0.82, 0.90),
+				"cast_shadow": false,
+			}
+		)
+		var hav_b_light := OmniLight3D.new()
+		hav_b_light.name = "S01_HeroHaveliWarmPool_B"
+		hav_b_light.position = Vector3(101.8, 4.8, -7.6)
+		hav_b_light.light_color = Color(1.0, 0.70, 0.30)
+		hav_b_light.light_energy = 4.0
+		hav_b_light.omni_range = 14.5
+		hav_b_light.shadow_enabled = false
+		diorama.add_child(hav_b_light)
+		if vol_shader != null:
+			var ray_b := MeshInstance3D.new()
+			ray_b.name = "S01_VistaBGodRay"
+			var rcyl_b := CylinderMesh.new()
+			rcyl_b.top_radius = 0.72
+			rcyl_b.bottom_radius = 2.65
+			rcyl_b.height = 7.6
+			rcyl_b.radial_segments = 12
+			ray_b.mesh = rcyl_b
+			ray_b.position = Vector3(101.8, 3.3, -7.4)
+			ray_b.rotation_degrees = Vector3(42.0, -8.0, 0.0)
+			ray_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var rmat_b := ShaderMaterial.new()
+			rmat_b.shader = vol_shader
+			rmat_b.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.32, 1.0))
+			rmat_b.set_shader_parameter("intensity", 0.22)
+			rmat_b.set_shader_parameter("dust_speed", 0.24)
+			ray_b.material_override = rmat_b
+			diorama.add_child(ray_b)
+	if ResourceLoader.exists(PX_MID_PEEPAL):
+		var tree_b := Node3D.new()
+		tree_b.name = "S01_VistaBPeepalPivot"
+		tree_b.position = Vector3(95.8, 0.10, -11.6)
+		diorama.add_child(tree_b)
+		GlbAssetLoader.mount_uniform_grounded(
+			tree_b, PX_MID_PEEPAL, 6.5, -24.0, Vector3.ZERO,
+			{"name": "S01_VistaBPeepalTree", "roughness": 0.84, "tint": Color(0.46, 0.54, 0.58), "cast_shadow": false}
+		)
+		micro.register_sway(tree_b, 0.024, 0.82, 2.3, Vector3(0.15, 0.0, 1.0))
+	if ResourceLoader.exists(PX_MID_LAMP):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MID_LAMP, 4.75, 90.0, Vector3(98.2, 0.10, -8.2),
+			{"name": "S01_VistaBColonialLamp", "roughness": 0.56, "keep_emissive": true, "emissive_energy": 2.6, "cast_shadow": false}
+		)
+
+	# -------------------------------------------------------------------------
+	# AUTO-WIRED STAGE 01 HOOKS FOR THE 6 NEWLY GENERATED PARALLAX ASSETS
+	# (Drop converted .glb files into assets/parallax/ — they mount automatically!)
+	# -------------------------------------------------------------------------
+	if ResourceLoader.exists(PX_ALLEY_PIPES):
+		for p_idx in range(2):
+			var pipe_x := 0.6 if p_idx == 0 else 30.8
+			GlbAssetLoader.mount_uniform_grounded(
+				diorama, PX_ALLEY_PIPES, 3.65, 0.0, Vector3(pipe_x, 0.0, -2.86),
+				{"name": "S01_AlleyDrainPipes_%d" % p_idx, "roughness": 0.62, "metallic": 0.32, "cast_shadow": false}
+			)
+	if ResourceLoader.exists(PX_LAUNDRY_LINE):
+		for l_idx in range(2):
+			var l_pivot := Node3D.new()
+			l_pivot.name = "S01_MonsoonLaundryPivot_%d" % l_idx
+			l_pivot.position = Vector3(17.8 if l_idx == 0 else 45.2, 3.85, -4.8 if l_idx == 0 else -4.2)
+			diorama.add_child(l_pivot)
+			GlbAssetLoader.mount_uniform_grounded(
+				l_pivot, PX_LAUNDRY_LINE, 1.65, 0.0, Vector3(0.0, -1.25, 0.0),
+				{"name": "S01_MonsoonLaundry_%d" % l_idx, "roughness": 0.88, "cast_shadow": false}
+			)
+			micro.register_sway(l_pivot, 0.055, 1.35, float(l_idx) * 1.4, Vector3(1.0, 0.0, 0.25))
+	if ResourceLoader.exists(PX_CORBEL_LEDGE):
+		for c_idx in range(2):
+			GlbAssetLoader.mount_uniform_grounded(
+				diorama, PX_CORBEL_LEDGE, 0.95, 0.0, Vector3(9.2 if c_idx == 0 else 48.2, 3.05, -2.72),
+				{"name": "S01_MossyCorbelLedge_%d" % c_idx, "roughness": 0.84, "cast_shadow": false}
+			)
+	if ResourceLoader.exists(PX_CORNER_SHRINE):
+		for s_idx in range(2):
+			var sx := 3.4 if s_idx == 0 else 34.1
+			GlbAssetLoader.mount_uniform_grounded(
+				diorama, PX_CORNER_SHRINE, 1.25, 0.0, Vector3(sx, 0.85, -2.85),
+				{"name": "S01_CornerShrineNiche_%d" % s_idx, "roughness": 0.78, "keep_emissive": true, "emissive_energy": 2.2, "cast_shadow": false}
+			)
+			var shrine_light := OmniLight3D.new()
+			shrine_light.name = "S01_CornerShrineDiyaGlow_%d" % s_idx
+			shrine_light.position = Vector3(sx, 1.25, -2.42)
+			shrine_light.light_color = Color(1.0, 0.64, 0.22)
+			shrine_light.light_energy = 1.4
+			shrine_light.omni_range = 4.6
+			shrine_light.shadow_enabled = false
+			diorama.add_child(shrine_light)
+	if ResourceLoader.exists(PX_MID_THELA):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MID_THELA, 1.50, 84.0, Vector3(24.6, -0.05, -7.3),
+			{"name": "S01_VistaAHandcartThela", "roughness": 0.78, "tint": Color(0.46, 0.52, 0.60), "cast_shadow": false}
+		)
+	if ResourceLoader.exists(PX_MID_BRIDGE):
+		GlbAssetLoader.mount_uniform_grounded(
+			diorama, PX_MID_BRIDGE, 5.5, 0.0, Vector3(21.8, 2.35, -14.4),
+			{"name": "S01_VistaAArchedSkyBridge", "roughness": 0.88, "tint": Color(0.38, 0.44, 0.56), "cast_shadow": false}
+		)
 
 func _build_stage_02() -> Vector3:
 	# =========================================================================

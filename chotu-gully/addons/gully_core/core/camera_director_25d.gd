@@ -99,10 +99,20 @@ func _physics_process(delta: float) -> void:
 	)
 	global_position = global_position.lerp(goal_pos, clampf(follow_speed * real_dt, 0.0, 1.0))
 
-	# Subtle 3D Parallax Yaw: gently angles lens into receding Z-axis cross-alleys as Chotu moves!
+	# Multi-Angle 3D Diorama Parallax Yaw: smoothly angles the lens into receding Mughal Z-alleys
+	# and sweeps Foreground/Midground/Skyline layers at rich physical parallax angles as Chotu moves!
 	var lag_dx := _target.global_position.x - global_position.x
-	var desired_yaw := clampf((-facing * 1.45) + (lag_dx * -0.95), -parallax_yaw_max_deg, parallax_yaw_max_deg) * (1.0 - _death_blend)
-	_current_parallax_yaw = lerpf(_current_parallax_yaw, desired_yaw, clampf(2.6 * real_dt, 0.0, 1.0))
+	var vel_x := 0.0
+	if _target is CharacterBody3D:
+		vel_x = (_target as CharacterBody3D).velocity.x
+	var desired_yaw := clampf((-facing * 1.95) + (lag_dx * -1.35) + (vel_x * -0.42), -5.8, 5.8) * (1.0 - _death_blend)
+	_current_parallax_yaw = lerpf(_current_parallax_yaw, desired_yaw, clampf(2.9 * real_dt, 0.0, 1.0))
+
+	# Subtle pitch shift when Chotu crouches low or climbs elevated steps to accentuate 3D vertical depth
+	var crouch_pitch_bias := 0.0
+	if _target.has_method("is_crouching") and bool(_target.call("is_crouching")):
+		crouch_pitch_bias = 1.65
+	var final_pitch := lerpf(desired_pitch + crouch_pitch_bias, -9.0, _death_blend)
 
 	# Tension FOV tighten (-3 deg) + dramatic death zoom (-7.5 deg)
 	var final_fov := desired_fov - (_tension * 3.0) - (_death_blend * 7.5)
@@ -118,7 +128,7 @@ func _physics_process(delta: float) -> void:
 	var death_roll := _death_blend * 3.4 * _death_tilt_sign
 	_camera.position = Vector3(shake_x, shake_y, 0.0)
 	_camera.rotation_degrees = Vector3(
-		lerpf(_camera.rotation_degrees.x, lerpf(desired_pitch, -9.0, _death_blend), clampf(3.2 * real_dt, 0.0, 1.0)),
+		lerpf(_camera.rotation_degrees.x, final_pitch, clampf(3.2 * real_dt, 0.0, 1.0)),
 		_current_parallax_yaw,
 		shake_roll + death_roll
 	)

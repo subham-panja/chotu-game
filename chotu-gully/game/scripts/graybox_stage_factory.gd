@@ -2676,18 +2676,47 @@ static func add_z_axis_side_alley(
 		alley_anim.register_sway(sari_pivot, 0.085, 1.12, center_x * 0.5, Vector3(1.0, 0.0, 0.25))
 
 	# 3. Hero Z-axis Mughal / Rat Drain Archway GLB GROUNDED at Y = 0.0 right at the alley mouth!
+	# Plus Demo-1/Demo-2 glossy wet central stone gutter channel stretching straight back into the -Z mist!
+	var gutter_strip := MeshInstance3D.new()
+	gutter_strip.name = "ZAlleyWetGutterChannel"
+	var gbm := BoxMesh.new()
+	gbm.size = Vector3(0.56, 0.04, depth_z)
+	gutter_strip.mesh = gbm
+	gutter_strip.position = Vector3(0.0, 0.015, (start_z + end_z) * 0.5)
+	gutter_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.075, 0.115, 0.165)
+	gmat.roughness = 0.10
+	gmat.metallic = 0.35
+	gutter_strip.material_override = gmat
+	alley.add_child(gutter_strip)
+
+	for curb_side in [-1.0, 1.0]:
+		var gcurb := MeshInstance3D.new()
+		gcurb.name = "ZAlleyGutterCurb_%s" % ("L" if curb_side < 0.0 else "R")
+		var cbm := BoxMesh.new()
+		cbm.size = Vector3(0.14, 0.09, depth_z)
+		gcurb.mesh = cbm
+		gcurb.position = Vector3(curb_side * 0.34, 0.04, (start_z + end_z) * 0.5)
+		gcurb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.14, 0.15, 0.17)
+		cmat.roughness = 0.55
+		gcurb.material_override = cmat
+		alley.add_child(gcurb)
+
 	var chosen_arch := PX_MUGHAL_ARCH if ResourceLoader.exists(PX_MUGHAL_ARCH) else GLB_ARCH
 	if place_archway and ResourceLoader.exists(chosen_arch):
 		GlbAssetLoader.mount_box_fitted(
 			alley,
 			chosen_arch,
-			Vector3(width_x + 0.55, 4.45, 1.45),
+			Vector3(width_x + 0.72, 4.55, 1.35),
 			0.0,
-			Vector3(0.0, 0.0, start_z + 0.18),
+			Vector3(0.0, 0.0, start_z + 0.14),
 			{
 				"name": "ZAlleyEntranceArchway",
 				"align_bottom": true,
-				"roughness": 0.70,
+				"roughness": 0.68,
 				"tint": Color(0.92, 0.90, 0.92),
 				"enable_rim": true,
 				"cast_shadow": false,
@@ -3008,7 +3037,8 @@ static func add_distant_old_delhi_skyline(
 	parent: Node3D,
 	start_x: float,
 	end_x: float,
-	floor_y: float = 0.0
+	floor_y: float = 0.0,
+	opts: Dictionary = {}
 ) -> Node3D:
 	## True 5-Layer Old Delhi Cinematic 3D Parallax World matching Demo 1–4:
 	## - Wet Specular 3D Midground Courtyard Cobble Street (Z = -2.8..-24.0) catching amber streetlamps & Haveli glow
@@ -3138,10 +3168,12 @@ static func add_distant_old_delhi_skyline(
 	# -------------------------------------------------------------------------
 	# LAYER 3: MIDGROUND OLD DELHI COURTYARDS, HAVELIS, BAZAAR STALLS, LAMPS & TREES (Z = -7.0..-14.5)
 	# Tightened 14.5m rhythm so EVERY courtyard vista showcases rich overlapping 3D depth!
+	# (Stages with hand-crafted Hero Parallax Dioramas can pass skip_generic_midground = true.)
 	# -------------------------------------------------------------------------
+	var skip_mid := bool(opts.get("skip_generic_midground", false))
 	var mx := start_x + 6.5
 	var midx := 0
-	while mx < end_x - 2.0:
+	while (not skip_mid) and mx < end_x - 2.0:
 		var mz := -10.8 if (midx % 2 == 0) else -12.6
 		if has_px_haveli and (midx % 2 == 0 or not has_px_stalls):
 			var hav_yaw := float(((midx % 3) - 1) * 6)
@@ -3346,8 +3378,9 @@ static func add_distant_old_delhi_skyline(
 
 	# Hero Mughal Jama Masjid Dome & Minaret silhouettes framed cleanly in upper sky (Z = -30.5)
 	if has_px_jama:
-		for ji in range(2):
-			var jx := start_x + span_x * (0.22 if ji == 0 else 0.76)
+		var jama_xs: Array = opts.get("jama_xs", [start_x + span_x * 0.22, start_x + span_x * 0.76]) as Array
+		for ji in range(jama_xs.size()):
+			var jx := float(jama_xs[ji])
 			GlbAssetLoader.mount_uniform_grounded(
 				sky, PX_FAR_JAMA, 13.8, 0.0, Vector3(jx, floor_y - 0.5, -30.5),
 				{"name": "HeroJamaMasjidSkyline_%d" % ji, "roughness": 0.92, "tint": Color(0.38, 0.48, 0.64), "cast_shadow": false}
@@ -3362,7 +3395,7 @@ static func add_distant_old_delhi_skyline(
 	# HERO LANDMARK: OLD DELHI GHANTA GHAR CLOCKTOWER (Z = -29.5, height = 14.2m)
 	# Glowing amber clockface sits at Y ≈ 10.2m — dead-center in upper vista just like demo_4!
 	# -------------------------------------------------------------------------
-	var tower_x := start_x + span_x * 0.54
+	var tower_x := float(opts.get("clocktower_x", start_x + span_x * 0.54))
 	var clock_glow_mat := StandardMaterial3D.new()
 	clock_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	clock_glow_mat.albedo_color = Color(1.0, 0.86, 0.52)
@@ -3432,7 +3465,7 @@ static func add_distant_old_delhi_skyline(
 	# LAYER 4B: LUMINOUS MONSOON FULL MOON + WISPY DRIFTING STORM CLOUDS (Z = -42.5..-46.0)
 	# Calibrated at Y = +11.8m so the Full Moon hangs visibly between tenements just like demo_3!
 	# -------------------------------------------------------------------------
-	var moon_x := start_x + span_x * 0.30
+	var moon_x := float(opts.get("moon_x", start_x + span_x * 0.30))
 	var moon := MeshInstance3D.new()
 	moon.name = "MonsoonFullMoon"
 	var mm := SphereMesh.new()
