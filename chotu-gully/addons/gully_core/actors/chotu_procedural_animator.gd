@@ -69,6 +69,10 @@ enum ActionPose {
 	HIDE_CRAWL_ENTER,
 	HIDE_CRAWL_EXIT,
 	CAUGHT_STRUGGLE,
+	HEAVY_HOLD_IDLE,
+	HEAVY_HOLD_WALK,
+	HEAVY_THROW_WINDUP,
+	HEAVY_THROW_RELEASE,
 }
 
 class _ProceduralSkeletonModifier extends SkeletonModifier3D:
@@ -228,6 +232,10 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.HIDE_CRAWL_ENTER: return &"hide_crawl_enter"
 		ActionPose.HIDE_CRAWL_EXIT: return &"hide_crawl_exit"
 		ActionPose.CAUGHT_STRUGGLE: return &"caught_struggle"
+		ActionPose.HEAVY_HOLD_IDLE: return &"heavy_hold_idle"
+		ActionPose.HEAVY_HOLD_WALK: return &"heavy_hold_walk"
+		ActionPose.HEAVY_THROW_WINDUP: return &"heavy_throw_windup"
+		ActionPose.HEAVY_THROW_RELEASE: return &"heavy_throw_release"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
@@ -260,6 +268,8 @@ func _process(delta: float) -> void:
 		or current_pose == ActionPose.HIDE_CRAWL_ENTER
 		or current_pose == ActionPose.HIDE_CRAWL_EXIT
 		or current_pose == ActionPose.CAUGHT_STRUGGLE
+		or current_pose == ActionPose.HEAVY_THROW_WINDUP
+		or current_pose == ActionPose.HEAVY_THROW_RELEASE
 	)
 	var blend_rate := 18.0 if fast_blend else (12.5 if target_w > _pose_weight else 9.0)
 	_pose_weight = lerpf(_pose_weight, target_w, clampf(eff_dt * blend_rate, 0.0, 1.0))
@@ -334,6 +344,14 @@ func apply_skeleton_modification() -> void:
 			_pose_throw_windup(w, _action_progress)
 		ActionPose.THROW_RELEASE:
 			_pose_throw_release(w, _action_progress)
+		ActionPose.HEAVY_HOLD_IDLE:
+			_pose_heavy_hold_object(w, false)
+		ActionPose.HEAVY_HOLD_WALK:
+			_pose_heavy_hold_object(w, true)
+		ActionPose.HEAVY_THROW_WINDUP:
+			_pose_heavy_throw_windup(w, _action_progress)
+		ActionPose.HEAVY_THROW_RELEASE:
+			_pose_heavy_throw_release(w, _action_progress)
 		ActionPose.INSPECT_KNEEL:
 			_pose_inspect_kneel(w, _action_progress)
 		ActionPose.LEVER_PULL:
@@ -738,6 +756,57 @@ func _pose_throw_release(w: float, t: float) -> void:
 	_aim_bone_to_dir("LeftForeArm", Vector3(0.18, -0.28, -0.94).normalized(), w * snap)
 	_apply_finger_curl(lerpf(0.82, 0.05, snap) * w)
 
+func _pose_heavy_hold_object(w: float, walking: bool) -> void:
+	# Strained two-handed carry of a bulky heavy oil/ghee tin canister or concrete breaker block:
+	# deep counterbalance back-lean, wider hugged arms, heavy trudging bob!
+	var trudge := sin(_phase_time * (6.2 if walking else 2.2)) * (0.075 if walking else 0.022)
+	var sway := cos(_phase_time * 3.1) * (0.095 if walking else 0.015)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.22 + trudge * 0.45, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, -0.14, w)
+	_rotate_bone_armature("Spine2", Vector3.FORWARD, sway, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, 0.16, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.32, -0.52 + trudge, 0.78).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.32, -0.52 + trudge, 0.78).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.36, 0.04 + trudge, 0.92).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.36, 0.04 + trudge, 0.92).normalized(), w)
+	_apply_finger_curl(0.95 * w)
+
+func _pose_heavy_throw_windup(w: float, t: float) -> void:
+	# Realistic heavy two-handed heave windup: Chotu squats deep, dips the heavy tin canister down & back
+	# with both hands straining, shoulders trembling under the weight before heaving it forward!
+	var p := clampf(t, 0.0, 1.0)
+	var dip := sin(p * PI * 0.5)
+	var strain := sin(_phase_time * 28.0) * 0.018 * dip
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(-0.18, 0.34, dip) + strain, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(-0.10, 0.24, dip), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(0.10, -0.16, dip), w)
+	# Deep squat bracing both knees to muster leverage
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.14, lerpf(-0.82, -0.48, dip), lerpf(0.54, 0.86, dip)).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.06, -0.78, -0.62).normalized(), w * dip)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.14, lerpf(-0.82, -0.48, dip), lerpf(0.54, 0.86, dip)).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.06, -0.78, -0.62).normalized(), w * dip)
+	# Both arms swing down-and-back around the heavy canister
+	_aim_bone_to_dir("LeftArm", Vector3(0.34, lerpf(-0.46, -0.74, dip) + strain, lerpf(0.80, 0.32, dip)).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.34, lerpf(-0.46, -0.74, dip) - strain, lerpf(0.80, 0.32, dip)).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.24, lerpf(0.08, -0.52, dip), lerpf(0.92, 0.68, dip)).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.24, lerpf(0.08, -0.52, dip), lerpf(0.92, 0.68, dip)).normalized(), w)
+	_apply_finger_curl(0.98 * w)
+
+func _pose_heavy_throw_release(w: float, t: float) -> void:
+	# Explosive two-handed upward-forward chest heave: knees drive up straight, both arms shove forward-up
+	# and stumble slightly forward on follow-through!
+	var p := clampf(t, 0.0, 1.0)
+	var heave := sin(minf(p * 1.35, 1.0) * PI * 0.5)
+	var settle := clampf((p - 0.55) / 0.45, 0.0, 1.0)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.30, -0.18, heave) + 0.24 * settle, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(0.22, -0.12, heave) + 0.16 * settle, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.14, 0.12, heave), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.28, lerpf(-0.62, 0.38, heave), lerpf(0.45, 0.88, heave)).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.28, lerpf(-0.62, 0.38, heave), lerpf(0.45, 0.88, heave)).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.10, lerpf(-0.38, 0.46, heave), lerpf(0.75, 0.88, heave)).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.10, lerpf(-0.38, 0.46, heave), lerpf(0.75, 0.88, heave)).normalized(), w)
+	_apply_finger_curl(lerpf(0.95, 0.08, heave) * w)
+
 func _pose_inspect_kneel(w: float, t: float) -> void:
 	# Curious child kneeling to inspect a clay diya / clue on wet cobbles
 	var kneel := sin(clampf(t, 0.0, 1.0) * PI)
@@ -817,22 +886,29 @@ func _pose_edge_balance(w: float) -> void:
 	_apply_finger_curl(0.18 * w)
 
 func _pose_cover_huddle(w: float, tension: float) -> void:
-	# Tucked inside a dark crawlspace: raincoat shoulders drawn tight, anxious quickened breath, cautious peek out
+	# Realistic sitting-huddle inside hiding crate / dark crawlspace:
+	# Seated down with knees tucked compactly to chest, shins folded under, arms hugging knees & peeking cautiously out!
 	var t := clampf(tension, 0.0, 1.0)
-	var breath_freq := lerpf(3.2, 8.8, t)
-	var breath := sin(_phase_time * breath_freq) * lerpf(0.025, 0.055, t)
-	var tremble := sin(_phase_time * 24.0) * 0.018 * t
-	var peek := _threat_look_yaw * 0.65 + sin(_phase_time * 1.45) * 0.14
-	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.26 + breath, w)
-	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.24 + tremble, w)
+	var breath_freq := lerpf(3.0, 8.2, t)
+	var breath := sin(_phase_time * breath_freq) * lerpf(0.025, 0.052, t)
+	var tremble := sin(_phase_time * 24.0) * 0.016 * t
+	var peek := _threat_look_yaw * 0.65 + sin(_phase_time * 1.45) * 0.16
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.34 + breath, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.28 + tremble, w)
 	_rotate_bone_armature("Neck", Vector3.UP, peek * 0.45, w)
 	_rotate_bone_armature("Head", Vector3.UP, peek * 0.55, w)
-	_rotate_bone_armature("Head", Vector3.RIGHT, -0.22, w)
-	_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.72 + tremble, 0.65).normalized(), w)
-	_aim_bone_to_dir("RightArm", Vector3(-0.24, -0.72 - tremble, 0.65).normalized(), w)
-	_aim_bone_to_dir("LeftForeArm", Vector3(-0.56, 0.28, 0.78).normalized(), w)
-	_aim_bone_to_dir("RightForeArm", Vector3(0.56, 0.28, 0.78).normalized(), w)
-	_apply_finger_curl(lerpf(0.45, 0.85, t) * w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.34, w)
+	# Seated bent legs: thighs pitched steeply forward-up, shins tucked cleanly underneath seat!
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.16, 0.22, 0.96).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.06, -0.76, -0.64).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.16, 0.18, 0.97).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.06, -0.78, -0.62).normalized(), w)
+	# Arms wrapped snugly around tucked knees in protective seated huddle
+	_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.60 + tremble, 0.76).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.24, -0.60 - tremble, 0.76).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(-0.54, 0.18, 0.82).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(0.54, 0.18, 0.82).normalized(), w)
+	_apply_finger_curl(lerpf(0.52, 0.88, t) * w)
 
 func _pose_air_fall_flail(w: float, intensity: float) -> void:
 	# Plunging mid-air fall: windmilling arms & bicycling legs in startled horror
@@ -1192,22 +1268,37 @@ func _pose_death_collapse(w: float, t: float) -> void:
 		_apply_finger_curl(0.08 * w)
 
 func _pose_meter_open_door(w: float, t: float) -> void:
-	# Step 1 of Electric Meter sequence: right hand grips the latch & swings the left-hinged door wide open!
+	# Step 1 of Electric Meter sequence (RIGHT-hinged door -> latch on Chotu's LEFT / +X armature):
+	# Phase A (0.00..0.32): Left hand reaches directly onto the metal latch & clamps fingers BEFORE door moves!
+	# Phase B (0.32..1.00): Left hand physically pulls the door open across from left (+X) to right (-X), synced 1:1!
 	var p := clampf(t, 0.0, 1.0)
-	var sweep := p * p * (3.0 - 2.0 * p)
-	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.12, -0.06, sweep), w)
-	_rotate_bone_armature("Spine1", Vector3.UP, lerpf(-0.10, 0.24, sweep), w)
-	_rotate_bone_armature("Head", Vector3.RIGHT, -0.08, w)
-	_rotate_bone_armature("Head", Vector3.UP, lerpf(0.0, 0.14, sweep), w)
-	# Right hand pulls latch from center-right outward to left/back as door swings open
-	var rx := lerpf(-0.14, 0.42, sweep)
-	var rz := lerpf(0.95, 0.62, sweep)
-	_aim_bone_to_dir("RightArm", Vector3(rx, 0.14, rz).normalized(), w)
-	_aim_bone_to_dir("RightForeArm", Vector3(rx + 0.12, 0.22, rz).normalized(), w)
-	# Left hand steadies near the cabinet sill
-	_aim_bone_to_dir("LeftArm", Vector3(0.28, -0.18, 0.92).normalized(), w * 0.85)
-	_aim_bone_to_dir("LeftForeArm", Vector3(0.08, 0.04, 0.98).normalized(), w * 0.85)
-	_apply_finger_curl(lerpf(0.35, 0.86, sweep) * w)
+	if p < 0.32:
+		var reach := p / 0.32
+		var ease_r := reach * reach * (3.0 - 2.0 * reach)
+		_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.06, 0.14, ease_r), w)
+		_rotate_bone_armature("Spine1", Vector3.UP, lerpf(0.0, 0.14, ease_r), w)
+		_rotate_bone_armature("Head", Vector3.RIGHT, -0.10, w)
+		_rotate_bone_armature("Head", Vector3.UP, lerpf(0.0, 0.12, ease_r), w)
+		_aim_bone_to_dir("LeftArm", Vector3(lerpf(0.18, 0.28, ease_r), lerpf(-0.18, 0.14, ease_r), lerpf(0.75, 0.94, ease_r)).normalized(), w)
+		_aim_bone_to_dir("LeftForeArm", Vector3(lerpf(0.08, 0.22, ease_r), lerpf(-0.04, 0.20, ease_r), lerpf(0.84, 0.96, ease_r)).normalized(), w)
+		_aim_bone_to_dir("RightArm", Vector3(-0.26, -0.22, 0.92).normalized(), w * 0.85)
+		_aim_bone_to_dir("RightForeArm", Vector3(-0.10, 0.02, 0.98).normalized(), w * 0.85)
+		_apply_finger_curl(lerpf(0.18, 0.92, ease_r) * w)
+	else:
+		var u := (p - 0.32) / 0.68
+		var sweep := u * u * (3.0 - 2.0 * u)
+		_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.14, -0.08, sweep), w)
+		_rotate_bone_armature("Spine1", Vector3.UP, lerpf(0.14, -0.28, sweep), w)
+		_rotate_bone_armature("Head", Vector3.RIGHT, -0.08, w)
+		_rotate_bone_armature("Head", Vector3.UP, lerpf(0.12, -0.18, sweep), w)
+		# Left hand tracks the swinging latch arc outward & across to the right-hinged side (-X)!
+		var lx := lerpf(0.28, -0.34, sweep)
+		var lz := lerpf(0.94, 0.60, sweep)
+		_aim_bone_to_dir("LeftArm", Vector3(lx, 0.14, lz).normalized(), w)
+		_aim_bone_to_dir("LeftForeArm", Vector3(lx - 0.10, 0.22, lz).normalized(), w)
+		_aim_bone_to_dir("RightArm", Vector3(-0.28, -0.22, 0.90).normalized(), w * 0.82)
+		_aim_bone_to_dir("RightForeArm", Vector3(-0.12, 0.02, 0.96).normalized(), w * 0.82)
+		_apply_finger_curl(0.92 * w)
 
 func _pose_meter_cut_wire(w: float, t: float) -> void:
 	# Step 2 of Electric Meter sequence: lean closely inside cabinet to snip live copper wire, then flinch on spark!
@@ -1239,18 +1330,29 @@ func _pose_meter_cut_wire(w: float, t: float) -> void:
 		_apply_finger_curl(lerpf(0.70, 0.18, u) * w)
 
 func _pose_meter_close_door(w: float, t: float) -> void:
-	# Step 3 of Electric Meter sequence: catch the open left-hinged door and push it firmly shut!
+	# Step 3 of Electric Meter sequence: right hand catches the open right-hinged door (-X) & pushes it firmly shut (+X)!
 	var p := clampf(t, 0.0, 1.0)
-	var shut := p * p * (3.0 - 2.0 * p)
-	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.06, 0.16, shut), w)
-	_rotate_bone_armature("Spine1", Vector3.UP, lerpf(0.22, -0.10, shut), w)
-	_rotate_bone_armature("Head", Vector3.RIGHT, -0.06, w)
-	var lx := lerpf(0.46, 0.04, shut)
-	var lz := lerpf(0.68, 0.96, shut)
-	_aim_bone_to_dir("LeftArm", Vector3(lx, 0.14, lz).normalized(), w)
-	_aim_bone_to_dir("LeftForeArm", Vector3(lx - 0.12, 0.20, lz).normalized(), w)
-	_aim_bone_to_dir("RightArm", Vector3(-0.22, -0.34, 0.86).normalized(), w * 0.72)
-	_apply_finger_curl(lerpf(0.45, 0.18, shut) * w)
+	if p < 0.22:
+		var catch_u := p / 0.22
+		_rotate_bone_armature("Spine", Vector3.RIGHT, 0.04, w)
+		_rotate_bone_armature("Spine1", Vector3.UP, lerpf(0.0, -0.24, catch_u), w)
+		_rotate_bone_armature("Head", Vector3.UP, lerpf(0.0, -0.18, catch_u), w)
+		_aim_bone_to_dir("RightArm", Vector3(lerpf(-0.18, -0.44, catch_u), 0.14, lerpf(0.84, 0.62, catch_u)).normalized(), w)
+		_aim_bone_to_dir("RightForeArm", Vector3(lerpf(-0.08, -0.48, catch_u), 0.20, lerpf(0.88, 0.64, catch_u)).normalized(), w)
+		_aim_bone_to_dir("LeftArm", Vector3(0.24, -0.32, 0.86).normalized(), w * 0.72)
+		_apply_finger_curl(lerpf(0.20, 0.72, catch_u) * w)
+	else:
+		var u := (p - 0.22) / 0.78
+		var shut := u * u * (3.0 - 2.0 * u)
+		_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.04, 0.16, shut), w)
+		_rotate_bone_armature("Spine1", Vector3.UP, lerpf(-0.24, 0.12, shut), w)
+		_rotate_bone_armature("Head", Vector3.RIGHT, -0.06, w)
+		var rx := lerpf(-0.44, 0.14, shut)
+		var rz := lerpf(0.62, 0.96, shut)
+		_aim_bone_to_dir("RightArm", Vector3(rx, 0.14, rz).normalized(), w)
+		_aim_bone_to_dir("RightForeArm", Vector3(rx + 0.10, 0.20, rz).normalized(), w)
+		_aim_bone_to_dir("LeftArm", Vector3(0.22, -0.34, 0.86).normalized(), w * 0.72)
+		_apply_finger_curl(lerpf(0.72, 0.18, shut) * w)
 
 func _pose_sidestep_weave(w: float) -> void:
 	# Natural human crouch sidestep around the Auto-Rickshaw's solid front tire: angled shoulders & steady balance

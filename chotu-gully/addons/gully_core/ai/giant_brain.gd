@@ -576,7 +576,7 @@ func _begin_grab_and_eat(player: ChotuController25D) -> void:
 		settings_mgr.rumble(0.70, 0.90, 0.45)
 
 func _on_noise_emitted(world_pos: Vector3, intensity: float, _radius: float, tag: StringName) -> void:
-	if tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick":
+	if tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick" or tag == &"decoy_heavy_tin" or tag == &"decoy_heavy_block":
 		if absf(world_pos.x - _anchor_pos.x) <= hunt_trigger_radius + 26.0:
 			_distract_x = world_pos.x
 			_distract_timer = 8.2 if intensity >= 0.95 else 5.6

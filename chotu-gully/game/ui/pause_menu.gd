@@ -321,20 +321,27 @@ func _switch_tab(tab_id: String) -> void:
 	_graphics_panel.visible = (tab_id == "graphics")
 	_controls_panel.visible = (tab_id == "controls")
 
+	# Keep the main Pause screen ultra-clean; reveal the Graphics / Controls tab bar only inside Settings
+	if _tab_bar:
+		_tab_bar.visible = (tab_id != "paused")
+		if _tab_btns.has("paused"):
+			var back_btn: Button = _tab_btns["paused"]
+			back_btn.visible = not _standalone_mode
+			back_btn.text = "← BACK"
+
 	match tab_id:
 		"paused":
 			_title_lbl.text = "PAUSED"
 			var s_info := StageProgressManager.get_stage_info(StageProgressManager.current_stage_id)
-			_eyebrow_lbl.text = "CHOTU: GULLY OF SHADOWS  ·  STAGE %02d  ·  %s" % [int(s_info["id"]), String(s_info["name"]).to_upper()]
+			_eyebrow_lbl.text = "STAGE %02d  ·  %s" % [int(s_info["id"]), String(s_info["name"]).to_upper()]
 			if _stage_status_lbl:
-				var cp_id := String(CheckpointManager.active_checkpoint_id) if has_node("/root/CheckpointManager") else "START"
-				_stage_status_lbl.text = "ACTIVE CHECKPOINT: %s   ·   PRESS [ESC] TO RESUME" % cp_id
+				_stage_status_lbl.text = "PRESS [ESC] TO RESUME"
 		"graphics":
-			_title_lbl.text = "GRAPHICS SETTINGS"
+			_title_lbl.text = "SETTINGS"
 			_eyebrow_lbl.text = "DISPLAY  ·  SHADOWS  ·  MONSOON ATMOSPHERE"
 		"controls":
-			_title_lbl.text = "CONTROLLER & CONTROLS"
-			_eyebrow_lbl.text = "KEY REBINDING  ·  GAMEPAD  ·  AUDIO MIX"
+			_title_lbl.text = "SETTINGS"
+			_eyebrow_lbl.text = "CONTROLS  ·  GAMEPAD  ·  AUDIO"
 
 	for k in _tab_btns.keys():
 		var btn: Button = _tab_btns[k]
@@ -357,52 +364,36 @@ func _switch_tab(tab_id: String) -> void:
 func _build_paused_tab() -> Control:
 	var center := VBoxContainer.new()
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 8)
+	center.add_theme_constant_override("separation", 12)
 
 	_stage_status_lbl = Label.new()
 	_stage_status_lbl.text = "PRESS [ESC] TO RESUME"
 	_stage_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stage_status_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88, 0.72))
+	_stage_status_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88, 0.68))
 	_stage_status_lbl.add_theme_font_size_override("font_size", 11)
 	center.add_child(_stage_status_lbl)
 
 	var top_sp := Control.new()
-	top_sp.custom_minimum_size = Vector2(0, 4)
+	top_sp.custom_minimum_size = Vector2(0, 6)
 	center.add_child(top_sp)
 
-	_resume_btn = _add_primary_btn(center, "Resume Journey", func() -> void:
+	_resume_btn = _add_primary_btn(center, "Resume", func() -> void:
 		close_overlay()
 	, true)
-	_add_primary_btn(center, "Restart Last Checkpoint", func() -> void:
+	_add_primary_btn(center, "Restart Checkpoint", func() -> void:
 		close_overlay()
 		CheckpointManager.respawn_player_now()
 	)
-	_add_primary_btn(center, "Restart Chapter", func() -> void:
-		var sid := StageProgressManager.current_stage_id
-		_cancel_capture()
-		visible = false
-		get_tree().paused = false
-		StageProgressManager.load_stage(sid)
-	)
-	_add_primary_btn(center, "Chapter Select", func() -> void:
-		_cancel_capture()
-		visible = false
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://game/ui/stage_select.tscn")
-	)
-	_add_primary_btn(center, "Graphics Settings", func() -> void:
+	_add_primary_btn(center, "Settings", func() -> void:
 		_switch_tab("graphics")
 	)
-	_add_primary_btn(center, "Controller & Controls", func() -> void:
-		_switch_tab("controls")
-	)
-	_add_primary_btn(center, "Return to Main Menu", func() -> void:
+	_add_primary_btn(center, "Main Menu", func() -> void:
 		_cancel_capture()
 		visible = false
 		get_tree().paused = false
 		StageProgressManager.load_main_menu()
 	)
-	_add_primary_btn(center, "Quit to Desktop", func() -> void:
+	_add_primary_btn(center, "Quit Game", func() -> void:
 		get_tree().quit()
 	)
 	return center

@@ -111,27 +111,31 @@ func _physics_process(delta: float) -> void:
 	if _flushed:
 		return
 	_time += delta
-	# Lively pecking/shuffling behavior on the roost
+	# Natural perched roosting: stay strictly on clean "idle" with gentle organic head-turns & peck dips
+	# (avoids the leg-crossing artifact caused by sliding laterally during the GLB walk cycle!)
 	for b in _birds:
 		var bird := b["node"] as Node3D
 		if bird == null:
 			continue
 		var ph := float(b["phase"])
-		var cycle := fmod(_time + ph, 4.4)
+		var cycle := fmod(_time + ph, 5.2)
 		var base_p := b["base_pos"] as Vector3
 		var ap := b["ap"] as AnimationPlayer
 		var anims: Dictionary = b["anims"]
-		if cycle > 3.1:
-			bird.position.x = base_p.x + sin((cycle - 3.1) * 3.8) * 0.14
-			bird.rotation.y = float(b["base_yaw"]) + sin((cycle - 3.1) * 2.5) * 0.35
-			if ap and anims.has("walk") and String(b["cur_clip"]) != "walk":
-				ap.play(String(anims["walk"]), 0.15)
-				b["cur_clip"] = "walk"
+		bird.position.x = base_p.x
+		bird.position.y = base_p.y
+		if ap and anims.has("idle") and String(b["cur_clip"]) != "idle":
+			ap.play(String(anims["idle"]), 0.18)
+			ap.speed_scale = 0.85
+			b["cur_clip"] = "idle"
+		if cycle > 3.85:
+			# Subtle peck-down & look-around on roost
+			var peck_u := sin(((cycle - 3.85) / 1.35) * PI)
+			bird.rotation.x = peck_u * 0.24
+			bird.rotation.y = float(b["base_yaw"]) + sin((cycle - 3.85) * 2.2) * 0.28
 		else:
-			bird.position.x = lerpf(bird.position.x, base_p.x, clampf(delta * 4.0, 0.0, 1.0))
-			if ap and anims.has("idle") and String(b["cur_clip"]) != "idle":
-				ap.play(String(anims["idle"]), 0.18)
-				b["cur_clip"] = "idle"
+			bird.rotation.x = lerpf(bird.rotation.x, 0.0, clampf(delta * 5.0, 0.0, 1.0))
+			bird.rotation.y = lerp_angle(bird.rotation.y, float(b["base_yaw"]) + sin(_time * 0.7 + ph) * 0.14, clampf(delta * 3.0, 0.0, 1.0))
 
 	# Also startle if Chotu sprints closely past the roost
 	var players := get_tree().get_nodes_in_group("player")

@@ -35,15 +35,15 @@ func _ready() -> void:
 	_initial_transform = global_transform
 	collision_layer = 1 << 3 # Layer 4: Interactable
 	collision_mask = (1 << 0) | (1 << 3)
-	mass = 3.8 if prop_kind == "heavy_block" else (2.4 if prop_kind == "brick" else 1.6)
+	mass = 4.6 if is_heavy_object() else (2.4 if prop_kind == "brick" else 1.4)
 	linear_damp = 0.35
 	angular_damp = 1.2
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
 	var pmat := PhysicsMaterial.new()
-	pmat.friction = 0.80
-	pmat.bounce = 0.34 if prop_kind == "lota" else (0.08 if prop_kind == "heavy_block" else 0.16)
+	pmat.friction = 0.84 if is_heavy_object() else 0.78
+	pmat.bounce = 0.34 if prop_kind == "lota" else (0.12 if prop_kind == "heavy_tin" else (0.08 if prop_kind == "heavy_block" else 0.14))
 	physics_material_override = pmat
 	body_entered.connect(_on_rigid_body_impact)
 
@@ -55,7 +55,7 @@ func _ready() -> void:
 	_pickup_detector.collision_mask = 1 << 1
 	var col := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
-	sph.radius = 1.15 if prop_kind == "heavy_block" else 0.95
+	sph.radius = 1.18 if is_heavy_object() else 0.95
 	col.shape = sph
 	_pickup_detector.add_child(col)
 	add_child(_pickup_detector)
@@ -65,13 +65,15 @@ func _ready() -> void:
 	_setup_vfx()
 
 func is_heavy_object() -> bool:
-	return prop_kind == "heavy_block"
+	return prop_kind == "heavy_block" or prop_kind == "heavy_tin"
 
 func get_throw_speed_multiplier() -> float:
+	if prop_kind == "heavy_tin":
+		return 0.54
 	if prop_kind == "heavy_block":
-		return 0.78
+		return 0.58
 	if prop_kind == "brick":
-		return 0.92
+		return 0.88
 	return 1.0
 
 func _setup_vfx() -> void:
@@ -80,6 +82,8 @@ func _setup_vfx() -> void:
 		burst_col = Color(1.0, 0.84, 0.38, 0.95)
 	elif prop_kind == "brick":
 		burst_col = Color(0.74, 0.42, 0.30, 0.82)
+	elif prop_kind == "heavy_tin":
+		burst_col = Color(0.78, 0.56, 0.28, 0.90)
 	elif prop_kind == "heavy_block":
 		burst_col = Color(0.70, 0.74, 0.78, 0.92)
 	elif prop_kind == "diya":
@@ -90,7 +94,7 @@ func _setup_vfx() -> void:
 	_impact_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_impact_dust.one_shot = true
 	_impact_dust.explosiveness = 0.95
-	_impact_dust.amount = 28 if prop_kind == "heavy_block" else 20
+	_impact_dust.amount = 28 if is_heavy_object() else 22
 	_impact_dust.lifetime = 0.56
 	_impact_dust.emitting = false
 
@@ -169,7 +173,7 @@ func _physics_process(delta: float) -> void:
 			_trigger_impact(global_position)
 
 func _check_meter_box_hit(pos: Vector3) -> bool:
-	if prop_kind != "heavy_block" and prop_kind != "brick":
+	if not is_heavy_object() and prop_kind != "brick":
 		return false
 	var meters := get_tree().get_nodes_in_group("breakable_meter_box")
 	for m in meters:
@@ -269,6 +273,12 @@ func _trigger_impact(impact_pos: Vector3) -> void:
 		ring_col = Color(1.0, 0.84, 0.36, 0.84)
 		linear_velocity = Vector3(linear_velocity.x * 0.45, 2.2, linear_velocity.z * 0.45)
 		angular_velocity = Vector3(7.0, 9.0, -8.0)
+	elif prop_kind == "heavy_tin":
+		tag = &"decoy_heavy_tin"
+		trauma = 0.24
+		ring_col = Color(0.94, 0.74, 0.42, 0.86)
+		linear_velocity = Vector3(linear_velocity.x * 0.28, 0.95, linear_velocity.z * 0.28)
+		angular_velocity = Vector3(2.8, 3.2, -3.5)
 	elif prop_kind == "heavy_block":
 		tag = &"decoy_heavy_block"
 		trauma = 0.26
@@ -286,6 +296,8 @@ func _trigger_impact(impact_pos: Vector3) -> void:
 	GullyEventBus.camera_trauma_requested.emit(trauma, impact_pos)
 
 func _shatter_kulhad(impact_pos: Vector3) -> void:
+	## Authentic delicate terracotta clay pottery shatter: thin wafer-like triangular/curved shards
+	## (NEVER chunky bricks!) plus a soft terracotta clay-powder puff scattering across wet cobblestones.
 	_shattered = true
 	freeze = true
 	collision_layer = 0
@@ -300,33 +312,86 @@ func _shatter_kulhad(impact_pos: Vector3) -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var shard_mat := StandardMaterial3D.new()
-	shard_mat.albedo_color = Color(0.76, 0.38, 0.22)
-	shard_mat.roughness = 0.82
-	shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
-	for i in range(6):
+	# Fine warm terracotta clay dust puff right at shatter point
+	var dust := GPUParticles3D.new()
+	dust.name = "KulhadClayDust"
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dust.one_shot = true
+	dust.explosiveness = 0.94
+	dust.amount = 26
+	dust.lifetime = 0.62
+	var dpm := ParticleProcessMaterial.new()
+	dpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	dpm.emission_sphere_radius = 0.10
+	dpm.direction = Vector3(0.0, 0.75, 0.0)
+	dpm.spread = 85.0
+	dpm.initial_velocity_min = 0.45
+	dpm.initial_velocity_max = 1.65
+	dpm.gravity = Vector3(0.0, -2.6, 0.0)
+	dpm.scale_min = 0.45
+	dpm.scale_max = 1.15
+	dpm.color = Color(0.76, 0.43, 0.25, 0.65)
+	dust.process_material = dpm
+	var dqm := QuadMesh.new()
+	dqm.size = Vector2(0.06, 0.06)
+	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
+		var dsh := ShaderMaterial.new()
+		dsh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
+		dsh.set_shader_parameter("tint_color", Vector3(0.76, 0.43, 0.25))
+		dsh.set_shader_parameter("opacity", 0.58)
+		dsh.set_shader_parameter("softness", 2.6)
+		dsh.set_shader_parameter("hot_core", 0.08)
+		dqm.material = dsh
+	dust.draw_pass_1 = dqm
+	host.add_child(dust)
+	dust.global_position = impact_pos + Vector3(0.0, 0.05, 0.0)
+	dust.emitting = true
+	get_tree().create_timer(0.85).timeout.connect(func() -> void:
+		if is_instance_valid(dust):
+			dust.queue_free()
+	)
+
+	# 11 thin triangular terracotta pottery shards (wafer-thin wall thickness 0.009..0.014m!)
+	var shard_count := 11
+	for i in range(shard_count):
 		var shard := MeshInstance3D.new()
-		shard.name = "KulhadShard_%d" % i
-		var bm := BoxMesh.new()
-		bm.size = Vector3(randf_range(0.06, 0.11), randf_range(0.03, 0.06), randf_range(0.06, 0.10))
-		shard.mesh = bm
-		var mat := shard_mat.duplicate() as StandardMaterial3D
+		shard.name = "KulhadPotteryShard_%d" % i
+		var pm := PrismMesh.new()
+		pm.left_to_right = randf_range(0.18, 0.82)
+		var shard_w := randf_range(0.036, 0.082)
+		var shard_h := randf_range(0.030, 0.068)
+		var wall_thick := randf_range(0.008, 0.013)
+		pm.size = Vector3(shard_w, shard_h, wall_thick)
+		shard.mesh = pm
+
+		var mat := StandardMaterial3D.new()
+		var tone := randf_range(-0.06, 0.06)
+		mat.albedo_color = Color(clampf(0.74 + tone, 0.55, 0.88), clampf(0.38 + tone * 0.6, 0.26, 0.52), clampf(0.22 + tone * 0.4, 0.14, 0.34))
+		mat.roughness = 0.86
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		shard.material_override = mat
 		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(shard)
-		shard.global_position = impact_pos + Vector3(0.0, 0.08, 0.0)
+		shard.global_position = impact_pos + Vector3(randf_range(-0.04, 0.04), 0.06, randf_range(-0.04, 0.04))
+		shard.rotation_degrees = Vector3(randf_range(0, 360), randf_range(0, 360), randf_range(0, 360))
 
-		var ang := (TAU / 6.0) * float(i) + randf_range(-0.3, 0.3)
-		var dist := randf_range(0.55, 1.35)
-		var mid_pos := impact_pos + Vector3(cos(ang) * dist * 0.5, randf_range(0.32, 0.65), sin(ang) * dist * 0.5)
-		var end_pos := impact_pos + Vector3(cos(ang) * dist, 0.03, sin(ang) * dist)
+		var ang := (TAU / float(shard_count)) * float(i) + randf_range(-0.28, 0.28)
+		var dist := randf_range(0.32, 1.12)
+		var hop_y := randf_range(0.18, 0.46)
+		var mid_pos := impact_pos + Vector3(cos(ang) * dist * 0.48, hop_y, sin(ang) * dist * 0.48)
+		var skitter_pos := impact_pos + Vector3(cos(ang) * dist * 0.84, 0.018, sin(ang) * dist * 0.84)
+		var end_pos := impact_pos + Vector3(cos(ang) * dist, 0.009, sin(ang) * dist)
+		var final_rot := Vector3(90.0 + randf_range(-10.0, 10.0), randf_range(0.0, 360.0), randf_range(-12.0, 12.0))
+
 		var tw := shard.create_tween()
-		tw.tween_property(shard, "global_position", mid_pos, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(shard, "rotation_degrees", Vector3(randf_range(120, 320), randf_range(90, 270), randf_range(80, 260)), 0.42)
-		tw.tween_property(shard, "global_position", end_pos, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_interval(1.1)
-		tw.tween_property(mat, "albedo_color:a", 0.0, 0.55)
+		tw.tween_property(shard, "global_position", mid_pos, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(shard, "rotation_degrees", Vector3(randf_range(140, 340), randf_range(90, 310), randf_range(80, 290)), 0.34)
+		tw.tween_property(shard, "global_position", skitter_pos, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(shard, "global_position", end_pos, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(shard, "rotation_degrees", final_rot, 0.11)
+		tw.tween_interval(1.6)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.65)
 		tw.tween_callback(shard.queue_free)
 
 func _spawn_impact_shock_ring(impact_pos: Vector3, ring_color: Color) -> void:

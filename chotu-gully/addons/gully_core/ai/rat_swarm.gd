@@ -296,16 +296,20 @@ func _physics_process(delta: float) -> void:
 					GullyEventBus.survival_countdown_changed.emit(false, 0.0, hide_countdown_sec, 0.0, "")
 				if player != null:
 					var dx := player.global_position.x - _origin_pos.x
+					# Once Chotu has cleanly escaped past the rat drain (or is standing high on a ledge/bench), do NOT endlessly re-ambush!
+					var player_escaped_past := require_timed_hide and (player.global_position.x > _origin_pos.x + 2.2)
+					var player_elevated := (player.global_position.y > _origin_pos.y + 0.45)
 					var triggered := false
-					if require_timed_hide:
-						triggered = (player.global_position.x >= ambush_trigger_x and player.global_position.x <= _origin_pos.x - 1.2 and not player_hidden)
-					else:
-						triggered = (absf(dx) <= charge_trigger_range and absf(dx) > 1.2 and not player_hidden)
+					if not player_escaped_past and not player_elevated:
+						if require_timed_hide:
+							triggered = (player.global_position.x >= ambush_trigger_x and player.global_position.x <= _origin_pos.x - 1.2 and not player_hidden)
+						else:
+							triggered = (absf(dx) <= charge_trigger_range and absf(dx) > 1.2 and not player_hidden)
 					if triggered:
 						_charge_dir_x = ambush_charge_dir_x if require_timed_hide else (1.0 if dx >= 0.0 else -1.0)
 						_charge_target_x = _charge_dir_x * maxf(absf(dx) + 4.8, charge_run_span)
 						state = SwarmState.TELEGRAPH_HISS
-						_state_timer = hide_countdown_sec if require_timed_hide else 1.55
+						_state_timer = maxf(hide_countdown_sec, 5.5) if require_timed_hide else 1.85
 						_heartbeat_timer = 0.0
 						GullyAudioManager.play_sfx("sfx_rat_swarm_hiss_surge_oneshot", global_position, true, 24.0)
 						GullyEventBus.camera_trauma_requested.emit(0.22, global_position)
@@ -359,7 +363,8 @@ func _physics_process(delta: float) -> void:
 				global_position.x = _origin_pos.x + _charge_offset_x
 				if _retreat_blend > 0.92 and absf(_charge_offset_x) < 0.4:
 					state = SwarmState.COOLDOWN_SAFE
-					_state_timer = 10.5 if require_timed_hide else 7.0
+					# Generous safe escape window after a wave passes so Stage 01 feels tense yet fair!
+					_state_timer = 17.5 if require_timed_hide else 11.0
 
 			SwarmState.COOLDOWN_SAFE:
 				_retreat_blend = lerpf(_retreat_blend, 1.0, clampf(delta * 5.0, 0.0, 1.0))
@@ -401,12 +406,12 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 
-	# Active overlap kill check ONLY during active CHARGE_WAVE (never kills while hiding or during countdown!)
+	# Strict FOOT-LEVEL overlap kill check ONLY during active CHARGE_WAVE (rats NEVER grab Chotu in midair!)
 	if state == SwarmState.CHARGE_WAVE and monitoring and not player_hidden:
 		var dx_hit := absf(player.global_position.x - global_position.x)
 		var dz_hit := absf(player.global_position.z - global_position.z)
-		var dy_hit := absf(player.global_position.y - global_position.y)
-		if dx_hit < 1.08 and dz_hit < 0.85 and dy_hit < 0.62:
+		var dy_feet := player.global_position.y - _origin_pos.y
+		if dx_hit < 0.95 and dz_hit < 0.78 and dy_feet >= -0.25 and dy_feet < 0.28:
 			GullyEventBus.player_died.emit(&"rat_swarm", global_position)
 			return
 
@@ -493,9 +498,9 @@ func set_flushed(flushed: bool) -> void:
 	is_flushed = flushed
 
 func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
-	if tag == &"decoy_shatter" or tag == &"decoy_brick" or tag == &"decoy_clang":
-		if global_position.distance_to(world_pos) <= 6.8:
-			_decoy_scatter_timer = 4.6
+	if tag == &"decoy_shatter" or tag == &"decoy_brick" or tag == &"decoy_clang" or tag == &"decoy_heavy_tin" or tag == &"decoy_heavy_block":
+		if global_position.distance_to(world_pos) <= 7.8:
+			_decoy_scatter_timer = 6.5
 			if _flush_splash_vfx:
 				_flush_splash_vfx.restart()
 				_flush_splash_vfx.emitting = true
@@ -521,6 +526,10 @@ func reset_to_anchor() -> void:
 
 func _on_body_entered(body: Node3D) -> void:
 	if ambient_scurry_only or state != SwarmState.CHARGE_WAVE or not monitoring or not body.is_in_group("player"):
+		return
+	# Strictly ground/foot level only — jumping over or standing on a box/bench must NEVER get air-grabbed!
+	var dy_feet := body.global_position.y - _origin_pos.y
+	if dy_feet >= 0.28 or dy_feet < -0.30:
 		return
 	if body is ChotuController25D:
 		var ch := body as ChotuController25D

@@ -229,13 +229,16 @@ func _build_stage_01() -> Vector3:
 	# Rat Swarm ambush, wall-smashing Giant Colossus, and first-time button indicators.
 	# =========================================================================
 	var s01_wall_tint := Color(0.84, 0.75, 0.69)
-	# Rear Lakhori brick wall split cleanly around 4 Z-axis Old Delhi cross-alleys + Colossus Breach Alley!
+	# Rear Lakhori brick wall split cleanly around Z-axis cross-alleys + 2 open courtyard vistas (showcasing glowing Havelis, Moon & Clocktower!)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, -8.0, 3.4, 0.0, -3.15, S01_WALL, s01_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S01_SpawnCross", 5.4, 0.0, 4.0, 13.5, true, true,
 		{"wall_tint": s01_wall_tint, "lamp_color": Color(1.0, 0.68, 0.28), "lamp_energy": 2.4}
 	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 7.4, 34.3, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 7.4, 15.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	# Open courtyard low parapet (X = 15..28.5) revealing Old Delhi Haveli Jharokha balconies, misty full moon & deep parallax!
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage01_CourtyardVistaA", 15.0, 28.5, 0.0, -2.85, Color(0.42, 0.30, 0.24))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 28.5, 34.3, 0.0, -3.15, S01_WALL, s01_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S01_DiyaLane", 36.2, 0.0, 3.8, 14.0, true, true,
 		{"wall_tint": s01_wall_tint, "lamp_color": Color(1.0, 0.62, 0.24), "lamp_energy": 2.2}
@@ -257,9 +260,12 @@ func _build_stage_01() -> Vector3:
 		self, "ZAlley_S01_ColossusLair", 84.2, 0.0, 4.8, 14.5, false, false,
 		{"wall_tint": Color(0.72, 0.62, 0.58), "lamp_color": Color(1.0, 0.42, 0.20), "lamp_energy": 2.5, "second_archway": false}
 	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 86.6, 118.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 86.6, 92.5, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	# Open Haveli exit courtyard vista (X = 92.5..106.5) framing the glowing Haveli Beacon & Ghanta Ghar Clocktower!
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage01_HaveliVistaB", 92.5, 106.5, 0.0, -2.85, Color(0.42, 0.30, 0.24))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 106.5, 118.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
 
-	# 3D Parallax Foreground Silhouettes (+Z) & Far Old Delhi Skyline (-Z)
+	# 3D Parallax Foreground Silhouettes (+Z) & 4-Layer Old Delhi Skyline (-Z)
 	GrayboxStageFactory.add_foreground_parallax_framing(self, -4.0, 112.0, 0.0)
 	GrayboxStageFactory.add_distant_old_delhi_skyline(self, -8.0, 118.0, 0.0)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, -6.0, 112.0, 0.0)
@@ -386,12 +392,12 @@ func _build_stage_01() -> Vector3:
 	)
 	var auto_hl := SpotLight3D.new()
 	auto_hl.name = "S01_AutoHeadlight"
-	auto_hl.position = Vector3(1.85, 0.98, 0.0)
-	auto_hl.rotation_degrees = Vector3(-12.0, -90.0, 0.0)
+	auto_hl.position = Vector3(2.15, 0.94, 0.0)
+	auto_hl.rotation_degrees = Vector3(-8.0, -90.0, 0.0)
 	auto_hl.light_color = Color(1.0, 0.86, 0.54)
-	auto_hl.light_energy = 3.4
-	auto_hl.spot_range = 11.5
-	auto_hl.spot_angle = 30.0
+	auto_hl.light_energy = 2.6
+	auto_hl.spot_range = 6.2
+	auto_hl.spot_angle = 22.0
 	s01_auto.add_child(auto_hl)
 	GrayboxStageFactory.add_hiding_spot(
 		self, "HideSpot_SpawnRickshaw", Vector3(11.1, 0.0, -0.58), "Rickshaw Crate",
@@ -423,6 +429,7 @@ func _build_stage_01() -> Vector3:
 		self, "Stage01_ChaiBench", 20.6, 0.0, 2.6, 0.54, 0.85, S02_BENCH, 0.0, "",
 		{
 			"target_height": 1.38,
+			"roof_top_y_override": 0.72,
 			"ground_at_floor": true,
 			"visual_z": -0.22,
 			"roughness": 0.76,
@@ -737,15 +744,15 @@ func _build_stage_01() -> Vector3:
 	var s01_colossus := GIANT_SCENE.instantiate() as GiantBrain
 	s01_colossus.name = "GiantColossus_S01_Hunter"
 	s01_colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
-	s01_colossus.giant_height = 8.4
+	s01_colossus.giant_height = 8.8
 	s01_colossus.ambient_sighting_only = false
-	s01_colossus.alley_lurk_offset_z = -3.4
-	s01_colossus.hunt_trigger_radius = 9.5
+	s01_colossus.alley_lurk_offset_z = -4.8
+	s01_colossus.hunt_trigger_radius = 10.5
 	s01_colossus.patrol_walk_span_x = 6.2
 	s01_colossus.patrol_walk_speed = 0.48
-	s01_colossus.sweep_span_x = 7.5
+	s01_colossus.sweep_span_x = 7.8
 	s01_colossus.exposure_kill_sec = 1.65
-	s01_colossus.position = Vector3(84.2, -0.35, -3.35)
+	s01_colossus.position = Vector3(84.2, -0.35, -4.65)
 	add_child(s01_colossus)
 	s01_colossus.breakable_wall_path = s01_colossus.get_path_to(s01_break_wall)
 
@@ -816,7 +823,8 @@ func _build_stage_02() -> Vector3:
 		self, "ZAlley_S02_FloodCross", 142.8, 0.0, 4.2, 14.5, true, true,
 		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.62, 0.92, 0.86), "lamp_energy": 2.2}
 	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 144.9, 162.9, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	# Open scrapyard courtyard parapet (X = 144.9..162.9) opening directly onto midground parked rickshaws, full moon & skyline (Demo 3!)
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage02_YardMoonVista", 144.9, 162.9, 0.0, -2.85, Color(0.28, 0.34, 0.38))
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_CrateLane", 165.0, 0.0, 4.2, 14.0, true, true,
 		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.84, 0.94, 0.68), "lamp_energy": 2.3}
@@ -848,7 +856,7 @@ func _build_stage_02() -> Vector3:
 	)
 
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_02A", 104.0, 236.0, 0.0, 3.8, S01_COBBLE)
-	GrayboxStageFactory.add_foreground_parallax_framing(self, 108.0, 234.0, 0.0)
+	GrayboxStageFactory.add_foreground_parallax_framing(self, 108.0, 234.0, 0.0, "rickshaw_yard")
 	GrayboxStageFactory.add_distant_old_delhi_skyline(self, 102.0, 238.0, 0.0)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 106.0, 232.0, 0.0)
 
@@ -899,12 +907,12 @@ func _build_stage_02() -> Vector3:
 	)
 	var headlight := SpotLight3D.new()
 	headlight.name = "RickshawHeadlight"
-	headlight.position = Vector3(1.90, 1.05, 0.0)
-	headlight.rotation_degrees = Vector3(-12.0, -90.0, 0.0)
+	headlight.position = Vector3(2.18, 0.98, 0.0)
+	headlight.rotation_degrees = Vector3(-8.0, -90.0, 0.0)
 	headlight.light_color = Color(1.0, 0.88, 0.56)
-	headlight.light_energy = 4.2
-	headlight.spot_range = 15.0
-	headlight.spot_angle = 32.0
+	headlight.light_energy = 2.8
+	headlight.spot_range = 7.2
+	headlight.spot_angle = 22.0
 	rickshaw_vis.add_child(headlight)
 	GrayboxStageFactory.add_hiding_spot(
 		self, "HideSpot_YardAuto", Vector3(121.4, 0.0, -0.58), "Rickshaw Crate",
@@ -946,13 +954,18 @@ func _build_stage_02() -> Vector3:
 	meter_box.stand_z_offset = 0.52
 	meter_box.toggle_light_paths.append(meter_box.get_path_to(yard_flood))
 
-	# Wide Contextual 4-Way Yard covering Meter Box (X=127), Tin Cans (138), Dog Awning (154) & Veg Crate (165)!
+	# Focused tactical 4D pockets (Meter Box alcove & Dog bypass yard) instead of an oversized free-roam slab!
 	GrayboxStageFactory.add_depth_walk_zone(
-		self, "DepthZone_S02_RickshawYard", "Rickshaw Yard",
-		Vector3(148.0, 1.2, 0.0), Vector3(54.0, 3.6, 4.4), -1.75, 1.38, 0.0
+		self, "DepthZone_S02_MeterPocket", "Meter Alcove",
+		Vector3(127.0, 1.2, 0.0), Vector3(6.2, 3.6, 4.2), -1.72, 0.85, 0.0
 	)
-	# Purposeful throwables placed right in cover pockets before the Dog Stalker
+	GrayboxStageFactory.add_depth_walk_zone(
+		self, "DepthZone_S02_DogBypass", "Scrapyard Bypass",
+		Vector3(154.0, 1.2, 0.0), Vector3(14.5, 3.6, 4.2), -1.35, 1.25, 0.0
+	)
+	# Purposeful throwables including Heavy Ghee Tin Canister (strained 2-hand carry & heavy heave throw!)
 	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryKulhad", Vector3(123.6, 0.16, -0.32), "Clay Kulhad", "kulhad")
+	GrayboxStageFactory.add_carryable_prop(self, "HeavyGheeTin_S02", Vector3(135.2, 0.24, 0.14), "Heavy Ghee Tin", "heavy_tin")
 	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryLota", Vector3(145.6, 0.16, 0.45), "Brass Lota", "lota")
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S02_DogAwningRunoff", Vector3(154.0, 3.38, -0.58), 4.4)
 
@@ -1020,11 +1033,15 @@ func _build_stage_02() -> Vector3:
 	)
 	var dog := DOG_SCENE.instantiate() as DogStalker
 	dog.name = "DogStalker_02"
-	dog.position = Vector3(154.0, 0.0, -0.92)
-	dog.patrol_min_x = 130.0
-	dog.patrol_max_x = 198.0
-	dog.patrol_min_z = -1.35
-	dog.patrol_max_z = 1.28
+	dog.position = Vector3(154.0, 0.0, -0.62)
+	dog.start_sleeping = false
+	dog.ambient_only = false
+	dog.patrol_min_x = 146.5
+	dog.patrol_max_x = 162.5
+	dog.patrol_min_z = -1.15
+	dog.patrol_max_z = 1.15
+	dog.vision_range = 8.8
+	dog.chase_speed = 3.9
 	add_child(dog)
 	dog.set_yard_floodlight(yard_flood)
 
@@ -1087,6 +1104,7 @@ func _build_stage_02() -> Vector3:
 		self, "WoodenChaiBench", 194.0, 0.0, 2.8, 0.54, 0.85, S02_BENCH, 0.0, "",
 		{
 			"target_height": 1.44,
+			"roof_top_y_override": 0.78,
 			"ground_at_floor": true,
 			"visual_z": -0.06,
 			"roughness": 0.76,
@@ -1096,14 +1114,14 @@ func _build_stage_02() -> Vector3:
 	var s02_colossus := GIANT_SCENE.instantiate() as GiantBrain
 	s02_colossus.name = "GiantColossus_S02_Yard"
 	s02_colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
-	s02_colossus.giant_height = 8.6
+	s02_colossus.giant_height = 9.0
 	s02_colossus.ambient_sighting_only = false
-	s02_colossus.alley_lurk_offset_z = -3.8
+	s02_colossus.alley_lurk_offset_z = -5.2
 	s02_colossus.hunt_trigger_radius = 12.5
 	s02_colossus.patrol_walk_span_x = 6.5
 	s02_colossus.patrol_walk_speed = 0.40
 	s02_colossus.sweep_span_x = 8.5
-	s02_colossus.position = Vector3(186.0, -0.35, -3.55)
+	s02_colossus.position = Vector3(186.0, -0.35, -4.85)
 	add_child(s02_colossus)
 	s02_colossus.breakable_wall_path = s02_colossus.get_path_to(s02_break_wall)
 
@@ -1155,14 +1173,16 @@ func _build_stage_03() -> Vector3:
 	# =========================================================================
 	# STAGE 03: THE BOILING CHAI BAZAAR (X = 230 -> 350) — ALL 10 STAGE 03 GLBs
 	# =========================================================================
-	# Open bazaar terrace parapet from X = 272..318 so the 10.4m Chai Stall Giant towers in clear sight over the boiling counter!
+	# Open bazaar terrace parapet from X = 272..318 so the 10.6m Chai Stall Giant towers over the boiling counter with glowing Clocktower behind!
+	GrayboxStageFactory.add_distant_old_delhi_skyline(self, 224.0, 356.0, 2.90)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 224.0, 272.0, 2.5, -3.15, S01_WALL, Color(0.34, 0.22, 0.16))
 	GrayboxStageFactory.add_open_vista_parapet(self, "Stage03_ChaiGiantParapet", 272.0, 318.0, 2.90, -2.75, Color(0.46, 0.30, 0.22))
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 318.0, 354.0, 2.5, -3.15, S01_WALL, Color(0.34, 0.22, 0.16))
 	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(344.0, 20.5, -34.0), 6.2, 0.0)
+	GrayboxStageFactory.add_foreground_parallax_framing(self, 226.0, 352.0, 2.90, "chai_bazaar")
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 228.0, 350.0, 2.90)
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "ChaiCounterDeck", 228.0, 352.0, 2.90, 3.5, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.10
+		self, "ChaiCounterDeck", 228.0, 352.0, 2.90, 3.5, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.235
 	)
 	# Full unclipped chai stall corrugated awning silhouettes tucked along the rear wall for rich bazaar depth
 	for booth_idx in range(3):
@@ -1244,11 +1264,12 @@ func _build_stage_03() -> Vector3:
 	var giant := GIANT_SCENE.instantiate() as GiantBrain
 	giant.name = "ChaiStallGiant"
 	giant.glb_model_path = ENEMY_CHAI_GIANT
-	giant.giant_height = 10.4
+	giant.giant_height = 10.6
+	giant.alley_lurk_offset_z = -5.5
 	giant.hunt_trigger_radius = 28.0
 	giant.patrol_walk_span_x = 16.0
 	giant.patrol_walk_speed = 0.28
-	giant.position = Vector3(296.0, 1.35, -4.25)
+	giant.position = Vector3(296.0, 1.35, -5.45)
 	giant.sweep_span_x = 24.0
 	add_child(giant)
 	GrayboxStageFactory.add_camera_zone(
@@ -1280,7 +1301,7 @@ func _build_stage_03() -> Vector3:
 		{"box_size": Vector3(4.6, 1.24, 2.8), "roughness": 0.72, "enable_rim": true, "no_collision": true}
 	)
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.10
+		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.235
 	)
 
 	# 4D counter plazas, purposeful throwable decoys & Old Delhi wildlife
@@ -1297,9 +1318,11 @@ func _build_stage_03() -> Vector3:
 
 func _build_stage_04() -> Vector3:
 	# =========================================================================
-	# STAGE 04: THE HALWAI & SPICE LANE (X = 350 -> 470) — ALL 10 STAGE 04 GLBs
+	# STAGE 04: THE GROUNDED HALWAI & SPICE LANE (X = 350 -> 470) — ALL 10 STAGE 04 GLBs
+	# Zero floating spice sacks, zero void kadhais! Continuous grounded marble counters
+	# with 2 brick-and-mud sizzling Kadhai hearths, spice sack steps, sweet trunk cover & alley cat!
 	# =========================================================================
-	# Full Old Delhi Lakhori brick walls + 2 deep receding Z-axis side alleys + skyline + foreground parallax!
+	const S04_KADHAI_HEARTH_GLB := "res://assets/stage04/s04_halwai_kadhai_hearth_34.glb"
 	var s04_wall_tint := Color(0.62, 0.44, 0.30)
 	GrayboxStageFactory.add_distant_old_delhi_skyline(self, 344.0, 476.0, 2.90)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 344.0, 371.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
@@ -1307,22 +1330,33 @@ func _build_stage_04() -> Vector3:
 		self, "ZAlley_S04_HalwaiLane", 373.2, 2.90, 4.4, 14.0, true, true,
 		{"wall_tint": s04_wall_tint, "lamp_color": Color(1.0, 0.68, 0.28), "lamp_energy": 2.6}
 	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 375.4, 419.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 375.4, 389.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
+	# Open Halwai courtyard terrace parapet (X = 389..414) framing steaming hearths against Old Delhi skyline & moon!
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage04_HalwaiCourtyardVista", 389.0, 414.0, 2.90, -2.85, Color(0.46, 0.30, 0.20))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 414.0, 419.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S04_SpiceBazaar", 421.2, 2.90, 4.4, 14.0, true, true,
 		{"wall_tint": s04_wall_tint, "lamp_color": Color(1.0, 0.60, 0.24), "lamp_energy": 2.5}
 	)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 423.4, 474.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
-	GrayboxStageFactory.add_foreground_parallax_framing(self, 346.0, 472.0, 2.90)
+	GrayboxStageFactory.add_foreground_parallax_framing(self, 346.0, 472.0, 2.90, "halwai_lane")
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 348.0, 470.0, 2.90)
+
+	# Continuous grounded Halwai marble & sandstone counter decks split ONLY by 2 fair 2.2m grounded Kadhai hearth openings!
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "SpiceEntryFloor", 348.0, 387.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
+		self, "SpiceEntryFloor", 348.0, 391.3, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
+	)
+	GrayboxStageFactory.add_tiled_deck_glb(
+		self, "HalwaiCenterIsland", 393.5, 404.3, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
+	)
+	GrayboxStageFactory.add_tiled_deck_glb(
+		self, "SpiceLaneMain", 406.5, 472.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_04A", 4, Vector3(354.0, 3.10, 0.0))
 
 	# Warm golden Halwai lanterns & Painted Halwai Signboard hanging overhead
 	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_01", Vector3(366.0, 6.4, -2.08), Color(1.0, 0.68, 0.26), 2.8, 13.5)
-	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_Pit", Vector3(400.0, 6.8, -2.05), Color(1.0, 0.56, 0.20), 3.1, 15.0)
+	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_Hearths", Vector3(399.0, 6.8, -2.05), Color(1.0, 0.56, 0.20), 3.1, 15.0)
 	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_02", Vector3(434.0, 6.4, -2.08), Color(1.0, 0.66, 0.24), 2.8, 13.5)
 	GrayboxStageFactory.add_warm_lantern(self, "SpiceLantern_Exit", Vector3(460.0, 6.5, -2.08), Color(1.0, 0.72, 0.28), 3.0, 14.0)
 
@@ -1336,72 +1370,82 @@ func _build_stage_04() -> Vector3:
 		self, "OpenTurmericSack_Entry", Vector3(360.5, 2.90, -2.16), S04_TURMERIC_SACK, 1.65, 18.0,
 		{"roughness": 0.86, "solid_size": Vector3(1.45, 1.65, 1.20), "enable_rim": true}
 	)
-
 	GrayboxStageFactory.add_glb_prop(
 		self, "CopperMilkCauldron_Entry", Vector3(379.5, 2.90, -2.14), S04_CAULDRON, 2.25, -14.0,
 		{"roughness": 0.30, "metallic": 0.76, "solid_size": Vector3(1.80, 2.25, 1.25), "enable_rim": true}
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_01", Vector3(379.5, 4.75, -1.75), 0.92, Color(0.98, 0.95, 0.88))
 
-	# Boiling Halwai Iron Kadhai Pit spanned by 4 Swaying Hanging Spice Sacks (real GLB + ceiling ropes!)
-	GrayboxStageFactory.add_kill_pit(self, "SpicePit", Vector3(400.0, 0.65, 0.0), Vector3(26.0, 0.85, 3.4), &"kadhai_pit")
-	for k in range(2):
-		var kx := 394.5 + float(k) * 11.0
+	# 2 Grounded Sizzling Halwai Iron Kadhai Hearths (seated solidly on brick-and-mud clay chulha masonry, NEVER floating!)
+	var hearth_brick_mat := StandardMaterial3D.new()
+	hearth_brick_mat.albedo_color = Color(0.32, 0.19, 0.15)
+	hearth_brick_mat.roughness = 0.92
+	var coal_glow_mat := StandardMaterial3D.new()
+	coal_glow_mat.albedo_color = Color(1.0, 0.38, 0.10)
+	coal_glow_mat.emission_enabled = true
+	coal_glow_mat.emission = Color(1.0, 0.32, 0.08)
+	coal_glow_mat.emission_energy_multiplier = 2.8
+
+	var hearth_xs := [392.4, 405.4]
+	for k in range(hearth_xs.size()):
+		var kx: float = hearth_xs[k]
+		# Fair short boiling-ghee hazard strictly inside the sunken iron wok rim
+		GrayboxStageFactory.add_kill_pit(self, "KadhaiHearthHazard_%02d" % k, Vector3(kx, 2.38, 0.0), Vector3(1.65, 0.55, 2.6), &"kadhai_pit")
+
+		if ResourceLoader.exists(S04_KADHAI_HEARTH_GLB):
+			GrayboxStageFactory.add_glb_prop(
+				self, "HalwaiKadhaiHearth_%02d" % k, Vector3(kx, 0.35, -0.08), S04_KADHAI_HEARTH_GLB, 2.45, 0.0,
+				{"roughness": 0.55, "metallic": 0.35, "keep_emissive": true, "emissive_energy": 1.6, "no_collision": true}
+			)
+		else:
+			# Solid grounded brick-and-mud chulha pedestal rising from below counter up to the wok lip
+			var pedestal := MeshInstance3D.new()
+			pedestal.name = "KadhaiBrickHearth_%02d" % k
+			var pbm := BoxMesh.new()
+			pbm.size = Vector3(2.35, 2.35, 3.35)
+			pedestal.mesh = pbm
+			pedestal.position = Vector3(kx, 1.38, -0.05)
+			pedestal.material_override = hearth_brick_mat
+			add_child(pedestal)
+
+			# Glowing red charcoal ember grate visible inside the arched front hearth opening
+			var coal_bed := MeshInstance3D.new()
+			coal_bed.name = "KadhaiCoalBed_%02d" % k
+			var cbm := BoxMesh.new()
+			cbm.size = Vector3(1.32, 0.36, 0.32)
+			coal_bed.mesh = cbm
+			coal_bed.position = Vector3(kx, 1.82, 1.56)
+			coal_bed.material_override = coal_glow_mat
+			add_child(coal_bed)
+
+			# Real S04_KADHAI iron wok seated firmly on the brick hearth lip (zero air gap!)
+			GrayboxStageFactory.add_glb_prop(
+				self, "BoilingIronKadhai_%02d" % k, Vector3(kx, 1.72, -0.06), S04_KADHAI, 1.25, float(k) * 24.0,
+				{"roughness": 0.42, "metallic": 0.65, "no_collision": true}
+			)
+
+		GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_KadhaiSteam_%02d" % k, Vector3(kx, 2.88, -0.05), 1.45, Color(0.98, 0.86, 0.58))
+		GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_KadhaiCoals_%02d" % k, Vector3(kx, 2.25, 0.25))
+
+	# Grounded Burlap Spice Sack Clusters placed flush on the marble counters beside each hearth (natural launch/landing steps!)
+	var sack_spots := [
+		Vector3(389.6, 2.90, -0.95),
+		Vector3(395.2, 2.90, -0.95),
+		Vector3(402.6, 2.90, -0.95),
+		Vector3(408.2, 2.90, -0.95),
+	]
+	for si in range(sack_spots.size()):
 		GrayboxStageFactory.add_glb_prop(
-			self, "BoilingIronKadhai_%02d" % k, Vector3(kx, 0.25, -0.35), S04_KADHAI, 2.45, float(k) * 28.0,
-			{"roughness": 0.42, "metallic": 0.65, "no_collision": true}
+			self, "GroundedSpiceSacks_%02d" % si, sack_spots[si], S04_SPICE_SACKS, 1.15, float(si) * 28.0 - 20.0,
+			{"roughness": 0.86, "solid_size": Vector3(1.15, 0.88, 1.05), "enable_rim": true}
 		)
-		GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_KadhaiSteam_%02d" % k, Vector3(kx, 1.75, -0.15), 2.1, Color(0.98, 0.84, 0.56))
-		GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_KadhaiCoals_%02d" % k, Vector3(kx, 0.85, -0.35))
 
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_04_SpicePit", Vector3(400.0, 3.8, 0.0), Vector3(28.0, 5.5, 3.8),
-		Vector3(1.5, 2.15, 10.8), 42.0, -8.5
+		self, "CamZone_04_HalwaiHearths", Vector3(399.0, 4.1, 0.0), Vector3(26.0, 5.2, 3.8),
+		Vector3(1.2, 1.85, 8.8), 39.0, -7.5
 	)
 
-	var rope_mat := StandardMaterial3D.new()
-	rope_mat.albedo_color = Color(0.32, 0.24, 0.16)
-	rope_mat.roughness = 0.90
-	for i in range(6):
-		var sack := SwayingPlatform.new()
-		sack.name = "HangingSpiceSack_%02d" % i
-		sack.position = Vector3(389.65 + float(i) * 3.85, 2.85, 0.0)
-		sack.sway_axis = Vector3(0.32, 0.08, 0.0)
-		sack.phase_offset = float(i) * 1.05
-		var col := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(2.45, 0.72, 2.1)
-		col.shape = box
-		sack.add_child(col)
-		# Physical suspension rope up into the rafters
-		var rope := MeshInstance3D.new()
-		rope.name = "SuspensionRope"
-		var rm := CylinderMesh.new()
-		rm.top_radius = 0.04
-		rm.bottom_radius = 0.04
-		rm.height = 5.4
-		rope.mesh = rm
-		rope.position = Vector3(0.0, 2.95, 0.0)
-		rope.material_override = rope_mat
-		sack.add_child(rope)
-		var sack_mount := Node3D.new()
-		sack_mount.name = "ModelMount"
-		sack.add_child(sack_mount)
-		var mounted_sack: Node3D = null
-		if ResourceLoader.exists(S04_SPICE_SACKS):
-			mounted_sack = GlbAssetLoader.mount_box_fitted(
-				sack_mount, S04_SPICE_SACKS, Vector3(2.50, 1.35, 2.15), float(i) * 14.0, Vector3(0.0, 0.36, 0.0),
-				{"name": "SackGlb", "align_top": true, "roughness": 0.84, "enable_rim": true}
-			)
-		if mounted_sack == null:
-			GrayboxStageFactory.add_decor_box(sack, "SackVisual", Vector3.ZERO, Vector3(2.45, 0.72, 2.1), Color(0.64, 0.45, 0.18), S04_SPICE_SACKS)
-		add_child(sack)
-
-	# Main Halwai Marble Slab Lane (X = 411.55 -> 472) with Spice Shelf Units, Glass Candy Jars, Brass Scale & Thali Stack
-	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "SpiceLaneMain", 411.55, 472.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
-	)
-	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(416.0, 3.10, 0.0))
+	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(412.5, 3.10, 0.0))
 
 	# Wall-flush towering Wooden Spice Shelf Units (clean wall-side colliders behind Z=-1.60!)
 	GrayboxStageFactory.add_glb_prop(
@@ -1420,8 +1464,13 @@ func _build_stage_04() -> Vector3:
 		self, "OpenTurmericSack_Lane", Vector3(419.0, 2.90, -2.18), S04_TURMERIC_SACK, 1.55, -24.0,
 		{"roughness": 0.86, "solid_size": Vector3(1.40, 1.55, 1.15)}
 	)
+	# Grounded Brass Sweet-Trunk Hiding Spot for sneaking past the prowling Halwai Alley Cat!
+	GrayboxStageFactory.add_hiding_spot(
+		self, "HideSpot_HalwaiTrunk", Vector3(423.8, 2.90, -0.58), "Halwai Sweet Trunk",
+		Vector3(0.0, 0.0, -0.46), Vector3(0.0, 0.0, 0.56), Vector3(2.2, 1.9, 2.2), "trunk"
+	)
 
-	# Glass Candy Jars GLB Crawlspace (0.54m snug clearance shielding Chotu from AlleyCat_04 overhead!)
+	# Glass Candy Jars GLB Crawlspace (0.54m snug clearance grounded firmly on brick piers!)
 	GrayboxStageFactory.add_glb_crawlspace(
 		self, "GlassCandyJarsCover", 430.0, 2.90, 3.8, 0.54, 1.75, S04_CANDY_JARS, 0.0, "",
 		{
@@ -1435,11 +1484,14 @@ func _build_stage_04() -> Vector3:
 		}
 	)
 
-	# AlleyCat stalking along the high Halwai timber spice shelf beam
-	GrayboxStageFactory.add_decor_box(self, "S04_SpiceCatShelf", Vector3(436.0, 5.10, -0.10), Vector3(17.2, 0.24, 1.15), Color(0.30, 0.20, 0.14))
+	# Active AlleyCat prowling right along the Halwai marble lane between the candy jars & brass scale!
 	var cat := AlleyCat.new()
 	cat.name = "AlleyCat_04"
-	cat.position = Vector3(436.0, 5.22, 0.0)
+	cat.position = Vector3(437.5, 2.90, -0.25)
+	cat.patrol_span_x = 4.2
+	cat.patrol_speed = 1.25
+	cat.detect_radius_x = 3.2
+	cat.ambient_prowl_only = false
 	add_child(cat)
 
 	# Inspectable Brass Weighing Scale clue & Second Steaming Copper Milk Cauldron
@@ -1468,13 +1520,13 @@ func _build_stage_04() -> Vector3:
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_02", Vector3(461.5, 4.82, -1.78), 0.90, Color(0.98, 0.95, 0.88))
 
-	# Pushable Brass Thali Stack (real GLB) + 4D Halwai Courtyard + throwable Spice Jar + Wildlife
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S04_SpiceYard", "Halwai Courtyard", Vector3(438.0, 4.1, 0.0), Vector3(38.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(422.0, 3.06, 0.0), "Spice Jar", "kulhad")
+	# Pushable Brass Thali Stack (real GLB) + focused Halwai Courtyard 4D pocket + throwables + Wildlife
+	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S04_SpiceYard", "Halwai Courtyard", Vector3(436.0, 4.1, 0.0), Vector3(22.0, 3.4, 3.6), -1.15, 1.15, 0.0)
+	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(421.5, 3.06, 0.0), "Spice Jar", "kulhad")
 	GrayboxStageFactory.add_carryable_prop(self, "S04_BrassLota", Vector3(446.0, 3.06, -0.35), "Halwai Lota", "lota")
 	GrayboxStageFactory.add_decor_box(self, "S04_SignBeam", Vector3(372.0, 5.88, -2.15), Vector3(1.8, 0.22, 0.95), Color(0.28, 0.19, 0.14))
 	_spawn_ambient_crow("S04_SpiceCrow", Vector3(372.0, 5.99, -2.05))
-	_spawn_ambient_pigeons("S04_SpicePigeons", Vector3(420.0, 2.90, -1.20), 4, 0.0, 1.6)
+	_spawn_ambient_pigeons("S04_SpicePigeons", Vector3(418.0, 2.90, -1.20), 4, 0.0, 1.6)
 	GrayboxStageFactory.add_decor_box(self, "S04_BandarShelf", Vector3(458.0, 5.28, -2.20), Vector3(2.2, 0.24, 0.95), Color(0.30, 0.22, 0.18))
 	_spawn_ambient_bandar("S04_SpiceBandar", Vector3(458.0, 5.40, -2.12))
 	GrayboxStageFactory.add_glb_push_crate(self, "BrassThaliStack", Vector3(452.0, 3.40, 0.0), 445.0, 463.5, S04_THALI_STACK)

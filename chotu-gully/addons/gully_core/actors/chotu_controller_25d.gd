@@ -473,7 +473,9 @@ func _update_throw_aim_arc() -> void:
 	if fwd.length_squared() < 0.01:
 		fwd = Vector3(float(facing_sign), 0.0, 0.0)
 	var origin := global_position + fwd * 0.42 + Vector3(0.0, 0.42, 0.0)
-	var v0 := fwd * THROW_SPEED_HORIZ + Vector3(0.0, THROW_SPEED_UP, 0.0)
+	var spd_mult := _carried_prop.get_throw_speed_multiplier() if (_carried_prop != null and _carried_prop.has_method("get_throw_speed_multiplier")) else 1.0
+	var up_mult := 0.74 if (_carried_prop != null and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()) else 1.0
+	var v0 := fwd * (THROW_SPEED_HORIZ * spd_mult) + Vector3(0.0, THROW_SPEED_UP * up_mult, 0.0)
 	var g := ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) as float
 
 	var pts: Array[Vector3] = [origin]
@@ -866,6 +868,9 @@ func _process_hiding_state(delta: float) -> void:
 				_emit_exposure()
 		HidePhase.HIDING:
 			global_position = global_position.lerp(inside_pos, clampf(delta * 10.0, 0.0, 1.0))
+			# Lower Chotu's hips onto the wooden crate floor so he visibly SITS crouched inside!
+			if _visual_root:
+				_visual_root.position.y = lerpf(_visual_root.position.y, -0.14, clampf(delta * 10.0, 0.0, 1.0))
 			_target_visual_yaw = -PI * 0.5 # Peek carefully outward through the opening toward the alley (+Z)
 			_play_anim("idle", 0.16, 0.75)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
@@ -890,6 +895,8 @@ func _process_hiding_state(delta: float) -> void:
 			_hide_phase_timer += delta
 			var t := clampf(_hide_phase_timer / 0.26, 0.0, 1.0)
 			var ease_t := t * t * (3.0 - 2.0 * t)
+			if _visual_root:
+				_visual_root.position.y = lerpf(_visual_root.position.y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
 			var exit_raw := _active_hiding_spot.get_exit_world_position()
 			var exit_pos := Vector3(exit_raw.x, maxf(exit_raw.y, _hide_pre_pos.y), track_z_center if not is_4d_movement_active else clampf(exit_raw.z, z_bound_min, z_bound_max))
 			global_position = inside_pos.lerp(exit_pos, ease_t)
@@ -899,6 +906,8 @@ func _process_hiding_state(delta: float) -> void:
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
 			if _hide_phase_timer >= 0.26:
 				global_position = exit_pos
+				if _visual_root:
+					_visual_root.position.y = 0.0
 				_active_hiding_spot.set_occupied(false)
 				_active_hiding_spot = null
 				is_hidden_in_spot = false
@@ -963,10 +972,15 @@ func _physics_process(delta: float) -> void:
 				_visual_root.rotation_degrees.z = lerpf(0.0, -44.0 * _death_collapse_dir, buckle)
 		return
 
-	# Lightning boost on Chotu readability rim light
+	# Completely extinguish Chotu's personal rim light when tucked under a rickshaw/crawlspace or hiding in a crate
+	# so he stays authentically shrouded in dark monsoon shadow (matching demo_3.mp4!)
 	if _rim_light:
+		var in_dark_cover := is_in_crawlspace or is_hidden_in_spot
 		var flash := clampf(GullyChaosDirector.lightning_timer * 2.0, 0.0, 1.0)
-		_rim_light.light_energy = 0.46 + flash * 0.85
+		var target_energy := 0.0 if in_dark_cover else (0.42 + flash * 0.80)
+		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_energy, clampf(delta * 12.0, 0.0, 1.0))
+	if not is_hidden_in_spot and not is_dead and _visual_root and absf(_visual_root.position.y) > 0.002:
+		_visual_root.position.y = lerpf(_visual_root.position.y, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 
 	# Cold breath vapor puffs in midnight monsoon air
 	_process_ambient_body_vfx(delta)
@@ -1111,12 +1125,13 @@ func _physics_process(delta: float) -> void:
 			_tired_pant_timer = 0.0
 	_was_sprinting_last_frame = is_sprinting
 
-	# Horizontal speed
+	# Horizontal speed (carrying heavy tin canister / concrete block feels noticeably heavier!)
 	var move_speed := WALK_SPEED
 	if _grabbed_prop != null:
 		move_speed = GRAB_MOVE_SPEED
 	elif _carried_prop != null:
-		move_speed = HOLD_WALK_SPEED
+		var carrying_heavy := _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
+		move_speed = HOLD_WALK_SPEED * (0.62 if carrying_heavy else 1.0)
 	elif is_crouching:
 		move_speed = CROUCH_SPEED
 	elif is_sprinting:
@@ -1432,33 +1447,39 @@ func _process_carry_transition(delta: float) -> void:
 				_carry_phase = CarryPhase.NONE
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 		CarryPhase.THROW_WINDUP:
-			var t := clampf(_carry_timer / THROW_WINDUP_SEC, 0.0, 1.0)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.THROW_WINDUP, t, 0.0)
+			var is_heavy := _carried_prop != null and is_instance_valid(_carried_prop) and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
+			var windup_dur := 0.42 if is_heavy else THROW_WINDUP_SEC
+			var t := clampf(_carry_timer / windup_dur, 0.0, 1.0)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HEAVY_THROW_WINDUP if is_heavy else ChotuProceduralAnimator.ActionPose.THROW_WINDUP, t, 0.0)
 			if _carried_prop != null and is_instance_valid(_carried_prop):
 				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
 				var fwd := Vector3(cos(cur_yaw), 0.0, -sin(cur_yaw))
-				var wind_back := lerpf(_carried_prop.hold_offset_local.x, -0.14, t)
-				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.54, t)
+				var wind_back := lerpf(_carried_prop.hold_offset_local.x, 0.06 if is_heavy else -0.14, t)
+				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.22 if is_heavy else 0.54, t)
 				_carried_prop.global_position = global_position + fwd * wind_back + Vector3(0.0, wind_y, 0.0)
-			if _carry_timer >= THROW_WINDUP_SEC:
+			if _carry_timer >= windup_dur:
 				_carry_phase = CarryPhase.THROW_RELEASE
 				_carry_timer = 0.0
 				_throw_released_prop = false
 		CarryPhase.THROW_RELEASE:
-			var t := clampf(_carry_timer / THROW_RELEASE_SEC, 0.0, 1.0)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.THROW_RELEASE, t, 0.0)
-			if not _throw_released_prop and t >= 0.28 and _carried_prop != null and is_instance_valid(_carried_prop):
+			var is_heavy := _carried_prop != null and is_instance_valid(_carried_prop) and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
+			var rel_dur := 0.34 if is_heavy else THROW_RELEASE_SEC
+			var t := clampf(_carry_timer / rel_dur, 0.0, 1.0)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HEAVY_THROW_RELEASE if is_heavy else ChotuProceduralAnimator.ActionPose.THROW_RELEASE, t, 0.0)
+			if not _throw_released_prop and t >= (0.36 if is_heavy else 0.28) and _carried_prop != null and is_instance_valid(_carried_prop):
 				_throw_released_prop = true
 				var fwd := facing_dir.normalized()
 				if fwd.length_squared() < 0.01:
 					fwd = Vector3(float(facing_sign), 0.0, 0.0)
-				var release_pos := _safe_forward_point(fwd, 0.42, 0.42)
-				var impulse := fwd * THROW_SPEED_HORIZ + Vector3(0.0, THROW_SPEED_UP, 0.0)
+				var spd_mult := _carried_prop.get_throw_speed_multiplier() if _carried_prop.has_method("get_throw_speed_multiplier") else 1.0
+				var up_mult := 0.74 if is_heavy else 1.0
+				var release_pos := _safe_forward_point(fwd, 0.44, 0.42)
+				var impulse := fwd * (THROW_SPEED_HORIZ * spd_mult) + Vector3(0.0, THROW_SPEED_UP * up_mult, 0.0)
 				_carried_prop.release_carry(release_pos, impulse)
 				_carried_prop = null
-				_squash_y = 1.12
+				_squash_y = 1.06 if is_heavy else 1.12
 				_trigger_particle(_vfx_grab_dust)
-			if _carry_timer >= THROW_RELEASE_SEC:
+			if _carry_timer >= rel_dur:
 				_carry_phase = CarryPhase.NONE
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 
@@ -1471,12 +1492,12 @@ func _process_action_interaction(delta: float) -> void:
 	var prog := clampf(1.0 - (_action_anim_timer / maxf(_action_anim_duration, 0.01)), 0.0, 1.0)
 
 	if _is_meter_seq and _active_interact_target != null and is_instance_valid(_active_interact_target):
-		# Synchronized 5-Beat Wooden Ladder + Real GLB Meter Door Sequence:
+		# Synchronized 5-Beat Wooden Ladder + Hand-Grabbed GLB Meter Door Sequence:
 		# Beat 1 (0.00..0.22): Climb UP wooden ladder rungs to meter height
-		# Beat 2 (0.22..0.42): Open the real GLB electric meter front door
-		# Beat 3 (0.42..0.66): Reach inside wiring bay & cut live wire (fires interact_hold at 0.56!)
-		# Beat 4 (0.66..0.82): Swing the real GLB electric meter door firmly shut
-		# Beat 5 (0.82..1.00): Climb / drop cleanly back down wooden ladder to ground!
+		# Beat 2 (0.22..0.46): Left hand grabs latch FIRST (0.0..0.32), THEN pulls real GLB door open (0.32..1.0)!
+		# Beat 3 (0.46..0.68): Reach inside wiring bay & cut live wire (fires interact_hold at 0.56!)
+		# Beat 4 (0.68..0.84): Right hand catches open door (0.0..0.22), THEN pushes real GLB door shut (0.22..1.0)!
+		# Beat 5 (0.84..1.00): Climb / drop cleanly back down wooden ladder to ground!
 		velocity = Vector3.ZERO
 		facing_dir = Vector3(0.0, 0.0, -1.0)
 		_target_visual_yaw = PI * 0.5
@@ -1486,34 +1507,37 @@ func _process_action_interaction(delta: float) -> void:
 			var ease_u := u * u * (3.0 - 2.0 * u)
 			global_position = _meter_base_pos.lerp(_meter_top_pos, ease_u)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.VALVE_CLIMB_UP, ease_u, 0.0, 0.0)
-		elif prog < 0.42:
-			var u := (prog - 0.22) / 0.20
-			var door_t := u * u * (3.0 - 2.0 * u)
+		elif prog < 0.46:
+			var u := (prog - 0.22) / 0.24
+			# Door remains shut while Chotu's hand reaches onto the latch (u < 0.32), then swings open 1:1 with hand pull!
+			var pull_u := clampf((u - 0.32) / 0.68, 0.0, 1.0)
+			var door_t := pull_u * pull_u * (3.0 - 2.0 * pull_u)
 			global_position = global_position.lerp(_meter_top_pos, clampf(delta * 14.0, 0.0, 1.0))
-			if not _meter_door_open_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
+			if pull_u > 0.02 and not _meter_door_open_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
 				_meter_door_open_sfx_played = true
 				_active_interact_target.play_meter_door_sfx(true)
 			if _active_interact_target.has_method("set_meter_door_open"):
 				_active_interact_target.set_meter_door_open(door_t)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_OPEN_DOOR, u, 0.0, 0.0)
-		elif prog < 0.66:
-			var u := (prog - 0.42) / 0.24
+		elif prog < 0.68:
+			var u := (prog - 0.46) / 0.22
 			global_position = global_position.lerp(_meter_top_pos, clampf(delta * 14.0, 0.0, 1.0))
 			if _active_interact_target.has_method("set_meter_door_open"):
 				_active_interact_target.set_meter_door_open(1.0)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_CUT_WIRE, u, 0.0, 0.0)
-		elif prog < 0.82:
-			var u := (prog - 0.66) / 0.16
-			var door_t := 1.0 - (u * u * (3.0 - 2.0 * u))
+		elif prog < 0.84:
+			var u := (prog - 0.68) / 0.16
+			var push_u := clampf((u - 0.22) / 0.78, 0.0, 1.0)
+			var door_t := 1.0 - (push_u * push_u * (3.0 - 2.0 * push_u))
 			global_position = global_position.lerp(_meter_top_pos, clampf(delta * 14.0, 0.0, 1.0))
-			if not _meter_door_close_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
+			if push_u > 0.05 and not _meter_door_close_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
 				_meter_door_close_sfx_played = true
 				_active_interact_target.play_meter_door_sfx(false)
 			if _active_interact_target.has_method("set_meter_door_open"):
 				_active_interact_target.set_meter_door_open(door_t)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_CLOSE_DOOR, u, 0.0, 0.0)
 		else:
-			var u := (prog - 0.82) / 0.18
+			var u := (prog - 0.84) / 0.16
 			var drop_u := u * u
 			if _active_interact_target.has_method("set_meter_door_open"):
 				_active_interact_target.set_meter_door_open(0.0)
@@ -2157,14 +2181,15 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.GRAB_IDLE, 0.0, 0.0)
 		return
 
-	# Carrying / Holding Prop Idle + Holding Walk!
+	# Carrying / Holding Prop Idle + Holding Walk (distinct strained two-handed pose for heavy tin/blocks!)
 	if _carried_prop != null:
+		var is_heavy := _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
 		if moving:
-			_play_anim("walk", 0.12, clampf(horiz_speed / WALK_ANIM_STRIDE_SPEED, 0.72, 1.16))
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_WALK, 0.0, turn_look, interest_look)
+			_play_anim("walk", 0.12, clampf(horiz_speed / WALK_ANIM_STRIDE_SPEED, 0.56 if is_heavy else 0.72, 0.92 if is_heavy else 1.16))
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HEAVY_HOLD_WALK if is_heavy else ChotuProceduralAnimator.ActionPose.HOLD_WALK, 0.0, turn_look, interest_look)
 		else:
-			_play_anim("idle", 0.16, 0.85)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look, interest_look)
+			_play_anim("idle", 0.16, 0.78 if is_heavy else 0.85)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HEAVY_HOLD_IDLE if is_heavy else ChotuProceduralAnimator.ActionPose.HOLD_IDLE, 0.0, turn_look, interest_look)
 		return
 
 	# Expressive Little Nightmares procedural overlays:

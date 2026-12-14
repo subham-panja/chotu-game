@@ -57,11 +57,11 @@ func needs_climb_for_player(player_y: float) -> bool:
 	return (global_position.y - player_y) > 0.62
 
 func get_climb_base_pos(player_y: float) -> Vector3:
-	return Vector3(global_position.x, player_y, global_position.z + 0.30)
+	return Vector3(global_position.x, player_y, global_position.z + 0.34)
 
 func get_climb_top_pos() -> Vector3:
-	# Position Chotu's shoulders directly level with the red wheel center so his hands grip the physical rim!
-	return Vector3(global_position.x, maxf(floor_y + 0.10, global_position.y - 0.44), global_position.z + 0.28)
+	# Position Chotu's shoulders directly level with the front red steering wheel hub so his palms lock onto the rim!
+	return Vector3(global_position.x, maxf(floor_y + 0.10, global_position.y - 0.42), global_position.z + 0.36)
 
 func reset_crank_cycle() -> void:
 	_crank_cycle = 0.0

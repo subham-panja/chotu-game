@@ -270,15 +270,15 @@ func _physics_process(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 			_play_anim("idle", 0.28, 0.45)
 			var is_dark := _is_yard_dark()
-			var wake_dist := 1.45 if is_dark else 1.85
+			var wake_dist := 3.6 if is_dark else 5.2
 			var in_cover := false
 			if player is ChotuController25D:
 				var ch := player as ChotuController25D
 				in_cover = ch.is_in_crawlspace or ch.is_hidden_in_spot
 				if ch.is_crouching:
-					wake_dist = 0.85
+					wake_dist = 1.65
 				elif ch.is_sprinting:
-					wake_dist = 3.25
+					wake_dist = 7.8
 			if not in_cover and dist < wake_dist:
 				_enter_alerted(player.global_position)
 		DogState.CURIOUS:
@@ -306,19 +306,39 @@ func _physics_process(delta: float) -> void:
 			if _state_timer <= 0.0:
 				state = DogState.HUNTING if can_see else DogState.STALKING
 		DogState.STALKING:
-			_move_toward_pos(_target_pos, walk_speed * 1.18, delta)
-			var hspd_stalk := Vector2(velocity.x, velocity.z).length()
-			if hspd_stalk > 0.16:
-				_play_anim("sneak", 0.18, clampf(hspd_stalk / 1.56, 0.60, 1.20))
+			# Active prowling territory patrol when awake so Stage 02's street dog hunts & paces realistically!
+			if not start_sleeping and patrol_max_x > patrol_min_x + 1.0:
+				if _state_timer > 0.0:
+					_state_timer -= delta
+					velocity.x = move_toward(velocity.x, 0.0, 7.5 * delta)
+					velocity.z = move_toward(velocity.z, 0.0, 7.5 * delta)
+					_play_anim("idle", 0.22, 0.90)
+				else:
+					var goal_x := patrol_max_x if _ambient_dir > 0.0 else patrol_min_x
+					_target_pos = Vector3(goal_x, global_position.y, _anchor_pos.z)
+					_move_toward_pos(_target_pos, walk_speed * 1.05, delta)
+					var hspd_patrol := Vector2(velocity.x, velocity.z).length()
+					if hspd_patrol > 0.16:
+						_play_anim("sneak", 0.18, clampf(hspd_patrol / 1.56, 0.62, 1.18))
+					else:
+						_play_anim("idle", 0.22, 0.85)
+					if absf(global_position.x - goal_x) < 0.75:
+						_ambient_dir = -_ambient_dir
+						_state_timer = 1.45
 			else:
-				_play_anim("idle", 0.22, 0.85)
+				_move_toward_pos(_target_pos, walk_speed * 1.18, delta)
+				var hspd_stalk := Vector2(velocity.x, velocity.z).length()
+				if hspd_stalk > 0.16:
+					_play_anim("sneak", 0.18, clampf(hspd_stalk / 1.56, 0.60, 1.20))
+				else:
+					_play_anim("idle", 0.22, 0.85)
+				if _horiz_dist(global_position, _target_pos) < 1.0:
+					_lost_sight_timer += delta
+					if _lost_sight_timer >= 3.2:
+						state = DogState.RECOVERING
 			if can_see:
 				state = DogState.HUNTING
 				GullyAudioManager.play_sfx("sfx_dog_stalker_bark_aggro_oneshot", global_position, true, 20.0)
-			elif _horiz_dist(global_position, _target_pos) < 1.0:
-				_lost_sight_timer += delta
-				if _lost_sight_timer >= 3.2:
-					state = DogState.RECOVERING
 		DogState.HUNTING:
 			if can_see:
 				_target_pos = player.global_position
@@ -341,8 +361,11 @@ func _physics_process(delta: float) -> void:
 				_play_anim("walk", 0.20, clampf(hspd_rec / 1.48, 0.58, 1.15))
 			else:
 				_play_anim("idle", 0.24, 0.85)
-			if _horiz_dist(global_position, _anchor_pos) < 0.65:
+			if can_see:
+				_enter_alerted(player.global_position)
+			elif _horiz_dist(global_position, _anchor_pos) < 0.75:
 				state = DogState.SLEEPING if start_sleeping else DogState.STALKING
+				_state_timer = 0.9
 				velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 				velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 				if start_sleeping:
