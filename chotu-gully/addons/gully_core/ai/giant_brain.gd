@@ -519,8 +519,9 @@ func _physics_process(delta: float) -> void:
 
 	var dist_x := absf(player.global_position.x - _beam_x)
 	var beam_active := (state == GiantState.HUNT_SWEEP and _beam_node != null and _beam_node.visible)
-	var in_beam := beam_active and dist_x <= beam_half_width and not player_hidden
-	var close_snatch := (state == GiantState.HUNT_SWEEP and dist_x_to_giant <= 1.85 and not player_hidden)
+	var shielded_by_cover := player_hidden or _is_player_occluded_by_cover(player)
+	var in_beam := beam_active and dist_x <= beam_half_width and not shielded_by_cover
+	var close_snatch := (state == GiantState.HUNT_SWEEP and dist_x_to_giant <= 1.85 and not shielded_by_cover)
 	var proximity_p := maxf(_current_presence * 0.85, clampf(1.0 - (dist_x_to_giant / 28.0), 0.0, 0.85))
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 1.0 if (in_beam or close_snatch) else proximity_p)
 
@@ -545,6 +546,20 @@ func _physics_process(delta: float) -> void:
 			_beam_cone_mat.set_shader_parameter("shaft_color", Color(1.0, 0.80, 0.44, 1.0))
 			_beam_cone_mat.set_shader_parameter("intensity", 0.30)
 
+func _is_player_occluded_by_cover(player: ChotuController25D) -> bool:
+	# Physical 3D shadow occlusion (demo_4 00:02-00:04): ducking behind Cracked Kulhad,
+	# Stacked Steel Tumblers, or heavy counter props physically blocks the Giant's searchlight!
+	if player == null or not player.is_crouching:
+		return false
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var lamp_pos := global_position + Vector3(0.0, giant_height * 0.62, 1.2)
+	var chotu_pos := player.global_position + Vector3(0.0, 0.24, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(lamp_pos, chotu_pos, (1 << 0) | (1 << 3))
+	var hit := world.direct_space_state.intersect_ray(q)
+	return not hit.is_empty()
+
 func _begin_grab_and_eat(player: ChotuController25D) -> void:
 	if player == null or player.is_dead:
 		return
@@ -560,11 +575,12 @@ func _begin_grab_and_eat(player: ChotuController25D) -> void:
 	if settings_mgr and settings_mgr.has_method("rumble"):
 		settings_mgr.rumble(0.70, 0.90, 0.45)
 
-func _on_noise_emitted(world_pos: Vector3, _intensity: float, _radius: float, tag: StringName) -> void:
+func _on_noise_emitted(world_pos: Vector3, intensity: float, _radius: float, tag: StringName) -> void:
 	if tag == &"decoy_clang" or tag == &"decoy_shatter" or tag == &"decoy_brick":
-		if absf(world_pos.x - _anchor_pos.x) <= hunt_trigger_radius + 8.0:
+		if absf(world_pos.x - _anchor_pos.x) <= hunt_trigger_radius + 26.0:
 			_distract_x = world_pos.x
-			_distract_timer = 5.4
+			_distract_timer = 8.2 if intensity >= 0.95 else 5.6
+			_caught_timer = 0.0
 
 func reset_to_anchor() -> void:
 	state = GiantState.LURK_ALLEY

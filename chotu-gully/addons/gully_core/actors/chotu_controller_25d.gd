@@ -1253,7 +1253,7 @@ func _physics_process(delta: float) -> void:
 					_wheel_weave_dir_z = 1.0 if (z_bound_max - global_position.z) >= (global_position.z - z_bound_min) else -1.0
 				else:
 					_wheel_weave_dir_z = 1.0 if dz >= 0.0 else -1.0
-				_wheel_weave_timer = 0.28
+				_wheel_weave_timer = 0.40
 				break
 
 	# Keep Chotu cleanly clamped within active Z bounds
@@ -1781,6 +1781,7 @@ func _handle_interactions() -> void:
 					if can_do:
 						var is_switch := nearest.has_method("is_wall_switch") and bool(nearest.is_wall_switch())
 						var is_knock := nearest.has_method("is_knock_prop") and bool(nearest.is_knock_prop())
+						var is_kettle := nearest.has_method("is_tipping_kettle") and bool(nearest.is_tipping_kettle())
 						if is_switch:
 							_is_meter_seq = true
 							_meter_needs_climb = nearest.has_method("needs_climb_for_player") and bool(nearest.needs_climb_for_player(global_position.y))
@@ -1796,6 +1797,11 @@ func _handle_interactions() -> void:
 							_action_anim_duration = METER_SEQ_SEC
 							_interact_trigger_t = 0.56
 							GullyAudioManager.play_sfx("sfx_chotu_ledge_grab_hoist", global_position, true, 9.0)
+						elif is_kettle:
+							_is_meter_seq = false
+							_action_anim_pose = ChotuProceduralAnimator.ActionPose.GRAB_PULL_WALK
+							_action_anim_duration = 0.78
+							_interact_trigger_t = 0.22
 						elif is_knock:
 							_is_meter_seq = false
 							_action_anim_pose = ChotuProceduralAnimator.ActionPose.KNOCK_CHECK

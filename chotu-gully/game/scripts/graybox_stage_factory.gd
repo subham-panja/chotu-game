@@ -1833,9 +1833,12 @@ static func add_tiled_deck_glb(
 	glb_path: String,
 	fallback_color: Color = Color(0.24, 0.18, 0.14),
 	roughness: float = 0.46,
-	tile_width: float = 4.6
+	tile_width: float = 3.2,
+	clip_max_y: float = 999.0
 ) -> StaticBody3D:
 	## Builds a solid elevated Little Nightmares counter/marble deck tiled seamlessly with real GLB modules.
+	## Automatically strips overhead canopy roofs on s03_chai_stall_counter_34.glb (clip_max_y = -0.10)
+	## and NEVER spawns a colored strip DeckTopCap over real GLB geometry!
 	var span := maxf(end_x - start_x, 1.0)
 	var center_x := (start_x + end_x) * 0.5
 	var deck_h := 3.0
@@ -1851,53 +1854,244 @@ static func add_tiled_deck_glb(
 	col.shape = shape
 	body.add_child(col)
 
-	var base_box := MeshInstance3D.new()
-	base_box.name = "DeckSubstructure"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(span, deck_h - 0.18, depth_z)
-	base_box.mesh = bm
-	base_box.position = Vector3(0.0, -0.09, 0.0)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = fallback_color.darkened(0.28)
-	bmat.roughness = 0.78
-	base_box.material_override = bmat
-	body.add_child(base_box)
+	var has_glb := GlbAssetLoader.exists_or_fallback(glb_path)
+	var eff_clip_y := clip_max_y
+	if eff_clip_y >= 900.0 and glb_path.contains("s03_chai_stall_counter"):
+		# Strip the slanted corrugated awning roof above Y = -0.10 so the real wooden plank countertop sits flush at top_y!
+		eff_clip_y = -0.10
 
-	# Clean solid stone/wood deck cap (never floods walkable counters with a water shader)
-	var sheen := MeshInstance3D.new()
-	sheen.name = "DeckTopCap"
-	var sm := BoxMesh.new()
-	sm.size = Vector3(span, 0.02, depth_z + 0.04)
-	sheen.mesh = sm
-	sheen.position = Vector3(0.0, deck_h * 0.5 - 0.015, 0.0)
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = fallback_color
-	smat.roughness = maxf(roughness, 0.44)
-	smat.metallic = 0.05
-	sheen.material_override = smat
-	body.add_child(sheen)
+	if has_glb:
+		# Deep dark inset substructure strictly 0.55m below top_y solely to seal deep bottom light leaks
+		var sub_h := maxf(deck_h - 0.55, 0.8)
+		var base_box := MeshInstance3D.new()
+		base_box.name = "DeckSubstructure"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(span - 0.08, sub_h, maxf(depth_z - 0.42, 1.0))
+		base_box.mesh = bm
+		base_box.position = Vector3(0.0, -deck_h * 0.5 + sub_h * 0.5, 0.0)
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = fallback_color.darkened(0.55)
+		bmat.roughness = 0.88
+		base_box.material_override = bmat
+		body.add_child(base_box)
 
-	if ResourceLoader.exists(glb_path):
-		var count := maxi(1, int(ceil(span / tile_width)))
+		var count := maxi(1, int(ceil(span / maxf(tile_width, 1.8))))
 		var actual_w := span / float(count)
+		var tile_h := 1.48 if glb_path.contains("s04_halwai_marble_slab") else 1.85
 		for i in range(count):
 			var lx := -span * 0.5 + actual_w * (float(i) + 0.5)
-			GlbAssetLoader.mount_box_fitted(
+			GlbAssetLoader.mount_clipped_deck_tile(
 				body,
 				glb_path,
-				Vector3(actual_w + 0.08, 1.65, depth_z + 0.25),
-				0.0,
-				Vector3(lx, deck_h * 0.5 + 0.02, -0.04),
+				Vector3(actual_w + 0.06, tile_h, depth_z + 0.24),
+				Vector3(lx, deck_h * 0.5 + 0.004, -0.02),
+				eff_clip_y,
 				{
 					"name": "DeckTile_%02d" % i,
-					"align_top": true,
 					"roughness": roughness,
-					"metallic": 0.08,
+					"metallic": 0.06,
 				}
 			)
+	else:
+		# Fallback visual ONLY when no GLB exists on disk
+		var base_box := MeshInstance3D.new()
+		base_box.name = "DeckSubstructure"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(span, deck_h - 0.08, depth_z)
+		base_box.mesh = bm
+		base_box.position = Vector3(0.0, -0.04, 0.0)
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = fallback_color.darkened(0.28)
+		bmat.roughness = 0.78
+		base_box.material_override = bmat
+		body.add_child(base_box)
+
+		var sheen := MeshInstance3D.new()
+		sheen.name = "DeckTopCap"
+		var sm := BoxMesh.new()
+		sm.size = Vector3(span, 0.04, depth_z + 0.04)
+		sheen.mesh = sm
+		sheen.position = Vector3(0.0, deck_h * 0.5 - 0.02, 0.0)
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = fallback_color
+		smat.roughness = maxf(roughness, 0.44)
+		smat.metallic = 0.05
+		sheen.material_override = smat
+		body.add_child(sheen)
 
 	parent.add_child(body)
 	return body
+
+static func add_horizontal_samovar_steam_jet(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	dir_x: float = 1.0,
+	length_x: float = 3.2,
+	cycle_on: float = 2.4,
+	cycle_off: float = 2.2
+) -> SteamHazard:
+	## Demo 4 (00:01-00:02) rhythmic chest-height horizontal steam jet from a brass samovar nozzle.
+	## Crouching (is_crouching / crawl) passes cleanly underneath; standing upright scalds Chotu.
+	var steam := SteamHazard.new()
+	steam.name = node_name
+	steam.position = pos
+	steam.is_continuous = false
+	steam.cycle_on_sec = cycle_on
+	steam.cycle_off_sec = cycle_off
+	steam.jet_direction = Vector3(1.0 if dir_x >= 0.0 else -1.0, 0.0, 0.0)
+	steam.crouch_safe = true
+
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(length_x, 0.62, 1.35)
+	col.shape = box
+	steam.add_child(col)
+
+	var vis := MeshInstance3D.new()
+	vis.name = "SteamVisual"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.24
+	cyl.bottom_radius = 0.12
+	cyl.height = length_x
+	vis.mesh = cyl
+	vis.rotation_degrees = Vector3(0.0, 0.0, -90.0 if dir_x >= 0.0 else 90.0)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.90, 0.94, 0.99, 0.14)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	vis.material_override = smat
+	steam.add_child(vis)
+
+	parent.add_child(steam)
+	return steam
+
+static func add_seesaw_kettle_setpiece(
+	parent: Node3D,
+	seesaw_x: float,
+	floor_y: float,
+	kettle_glb_path: String,
+	steam_valve_glb_path: String = ""
+) -> Dictionary:
+	## Demo 4 (00:05-00:09) interactive set-piece:
+	## Wooden crate fulcrum -> tilting SeesawPlank -> elevated crate shelf -> TippingKettleProp.
+	## Chotu walks up the seesaw plank onto the shelf, tips the aluminum kettle [E],
+	## kettle falls & slams the seesaw plank -> huge overhead steam blast & ChaiStallGiant distraction!
+	var root := Node3D.new()
+	root.name = "SeesawKettleSetpiece"
+	parent.add_child(root)
+
+	# 1. Solid wooden crate fulcrum centered at seesaw_x
+	var fulcrum := StaticBody3D.new()
+	fulcrum.name = "SeesawFulcrumCrate"
+	fulcrum.collision_layer = 1
+	fulcrum.collision_mask = (1 << 1) | (1 << 2)
+	fulcrum.position = Vector3(seesaw_x, floor_y + 0.37, 0.0)
+	var fcol := CollisionShape3D.new()
+	var fbox := BoxShape3D.new()
+	fbox.size = Vector3(0.85, 0.74, 1.55)
+	fcol.shape = fbox
+	fulcrum.add_child(fcol)
+	var fmesh := MeshInstance3D.new()
+	var fbm := BoxMesh.new()
+	fbm.size = Vector3(0.85, 0.74, 1.55)
+	fmesh.mesh = fbm
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.28, 0.18, 0.11)
+	fmat.roughness = 0.88
+	fmesh.material_override = fmat
+	fulcrum.add_child(fmesh)
+	root.add_child(fulcrum)
+
+	# 2. Pivoting wooden SeesawPlank resting on the fulcrum
+	# rest_tilt_deg = +16.0 deg -> left (-X) end dips to floor_y + 0.21 (easy walk-on),
+	# right (+X) end reaches floor_y + 1.48 (flush with elevated crate shelf!).
+	var seesaw := SeesawPlank.new()
+	seesaw.name = "ChaiSeesawPlank"
+	seesaw.position = Vector3(seesaw_x, floor_y + 0.78, 0.0)
+	seesaw.plank_length = 4.6
+	seesaw.plank_width = 1.45
+	seesaw.plank_thickness = 0.14
+	seesaw.rest_tilt_deg = 16.0
+	seesaw.max_tilt_deg = 17.5
+	root.add_child(seesaw)
+
+	# 3. Elevated wooden crate shelf at seesaw_x + 3.25 (top flush at floor_y + 1.48)
+	var shelf := StaticBody3D.new()
+	shelf.name = "KettleCrateShelf"
+	shelf.collision_layer = 1
+	shelf.collision_mask = (1 << 1) | (1 << 2)
+	shelf.position = Vector3(seesaw_x + 3.25, floor_y + 0.74, 0.0)
+	var scol := CollisionShape3D.new()
+	var sbox := BoxShape3D.new()
+	sbox.size = Vector3(2.15, 1.48, 1.85)
+	scol.shape = sbox
+	shelf.add_child(scol)
+	var smesh := MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(2.15, 1.48, 1.85)
+	smesh.mesh = sbm
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.32, 0.21, 0.13)
+	smat.roughness = 0.86
+	smesh.material_override = smat
+	shelf.add_child(smesh)
+	root.add_child(shelf)
+
+	# 3b. Low kettle pedestal crate (0.26m tall, top at floor_y + 1.74) for crisp visible drop arc onto the seesaw!
+	var pedestal := StaticBody3D.new()
+	pedestal.name = "KettlePedestalCrate"
+	pedestal.collision_layer = 1
+	pedestal.collision_mask = (1 << 1) | (1 << 2)
+	pedestal.position = Vector3(seesaw_x + 2.48, floor_y + 1.61, 0.0)
+	var pcol := CollisionShape3D.new()
+	var pbox := BoxShape3D.new()
+	pbox.size = Vector3(0.86, 0.26, 0.92)
+	pcol.shape = pbox
+	pedestal.add_child(pcol)
+	var pmesh := MeshInstance3D.new()
+	var pbm := BoxMesh.new()
+	pbm.size = Vector3(0.86, 0.26, 0.92)
+	pmesh.mesh = pbm
+	pmesh.material_override = fmat
+	pedestal.add_child(pmesh)
+	root.add_child(pedestal)
+
+	# 4. Tipping Aluminum Chai Kettle perched on the pedestal edge of the elevated crate shelf
+	var kettle := TippingKettleProp.new()
+	kettle.name = "TippingChaiKettle"
+	kettle.position = Vector3(seesaw_x + 2.42, floor_y + 1.74, 0.0)
+	kettle.kettle_glb_path = kettle_glb_path
+	kettle.kettle_height = 1.15
+	kettle.tip_dir_x = -1.0
+	kettle.overhead_steam_pos = Vector3(seesaw_x + 0.1, floor_y + 3.02, -0.68)
+	root.add_child(kettle)
+	kettle.seesaw_path = kettle.get_path_to(seesaw)
+
+	# 5. Overhead industrial brass steam pipe & red valve directly above the seesaw (matching Demo 4 00:08!)
+	var pipe := MeshInstance3D.new()
+	pipe.name = "OverheadSteamPipe"
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.11
+	pm.bottom_radius = 0.11
+	pm.height = 7.2
+	pipe.mesh = pm
+	pipe.position = Vector3(seesaw_x + 0.4, floor_y + 3.45, -0.78)
+	pipe.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.36, 0.28, 0.20)
+	pmat.metallic = 0.68
+	pmat.roughness = 0.42
+	pipe.material_override = pmat
+	root.add_child(pipe)
+
+	if not steam_valve_glb_path.is_empty() and GlbAssetLoader.exists_or_fallback(steam_valve_glb_path):
+		add_glb_prop(
+			root, "OverheadRedSteamValve", Vector3(seesaw_x + 0.1, floor_y + 3.02, -0.68),
+			steam_valve_glb_path, 0.72, 0.0,
+			{"roughness": 0.40, "metallic": 0.58, "no_collision": true}
+		)
+
+	return {"root": root, "seesaw": seesaw, "kettle": kettle, "shelf": shelf, "fulcrum": fulcrum}
 
 static func add_angithi_ember_vfx(parent: Node3D, node_name: String, pos: Vector3) -> Node3D:
 	## Glowing Old Delhi charcoal brazier embers + flickering firelight + rising heat-haze shimmer.

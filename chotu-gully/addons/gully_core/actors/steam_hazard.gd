@@ -7,6 +7,8 @@ extends Area3D
 @export var cycle_on_sec: float = 2.6
 @export var cycle_off_sec: float = 2.4
 @export var disabled: bool = false
+@export var jet_direction: Vector3 = Vector3.UP
+@export var crouch_safe: bool = false
 
 var _initial_disabled: bool = false
 var _timer: float = 0.0
@@ -37,24 +39,26 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 func _setup_steam_particles() -> void:
+	var dir_n := jet_direction.normalized() if jet_direction.length_squared() > 0.001 else Vector3.UP
+	var is_horiz := absf(dir_n.y) < 0.45
 	_particles = GPUParticles3D.new()
 	_particles.name = "VFX_SteamJetHazard"
 	_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_particles.position = Vector3(0.0, -1.15, 0.0)
+	_particles.position = Vector3(-dir_n.x * 1.15, 0.0, -dir_n.z * 1.15) if is_horiz else Vector3(0.0, -1.15, 0.0)
 	_particles.amount = 72
 	_particles.lifetime = 0.95
 	_particles.emitting = true
 
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.32, 0.08, 0.22)
-	pm.direction = Vector3(0.0, 1.0, 0.0)
-	pm.spread = 18.0
-	pm.initial_velocity_min = 2.9
-	pm.initial_velocity_max = 4.8
+	pm.emission_box_extents = Vector3(0.10, 0.18, 0.18) if is_horiz else Vector3(0.32, 0.08, 0.22)
+	pm.direction = dir_n
+	pm.spread = 14.0 if is_horiz else 18.0
+	pm.initial_velocity_min = 3.2 if is_horiz else 2.9
+	pm.initial_velocity_max = 5.4 if is_horiz else 4.8
 	pm.gravity = Vector3(0.0, 0.48, 0.0)
-	pm.scale_min = 0.55
-	pm.scale_max = 1.42
+	pm.scale_min = 0.48 if is_horiz else 0.55
+	pm.scale_max = 1.25 if is_horiz else 1.42
 	pm.color = Color(0.92, 0.95, 0.99, 0.58)
 	_particles.process_material = pm
 
@@ -80,17 +84,17 @@ func _setup_steam_particles() -> void:
 	_pre_hiss_particles = GPUParticles3D.new()
 	_pre_hiss_particles.name = "VFX_SteamPreWarning"
 	_pre_hiss_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pre_hiss_particles.position = Vector3(0.0, -1.18, 0.0)
+	_pre_hiss_particles.position = Vector3(-dir_n.x * 1.18, 0.0, -dir_n.z * 1.18) if is_horiz else Vector3(0.0, -1.18, 0.0)
 	_pre_hiss_particles.amount = 16
 	_pre_hiss_particles.lifetime = 0.42
 	_pre_hiss_particles.emitting = false
 	var wpm := ParticleProcessMaterial.new()
 	wpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	wpm.emission_sphere_radius = 0.14
-	wpm.direction = Vector3(0.0, 1.0, 0.0)
-	wpm.spread = 32.0
-	wpm.initial_velocity_min = 0.75
-	wpm.initial_velocity_max = 1.45
+	wpm.direction = dir_n if is_horiz else Vector3(0.0, 1.0, 0.0)
+	wpm.spread = 24.0 if is_horiz else 32.0
+	wpm.initial_velocity_min = 0.85 if is_horiz else 0.75
+	wpm.initial_velocity_max = 1.65 if is_horiz else 1.45
 	wpm.gravity = Vector3(0.0, 0.3, 0.0)
 	wpm.scale_min = 0.25
 	wpm.scale_max = 0.55
@@ -106,15 +110,15 @@ func _setup_steam_particles() -> void:
 	_drip_particles = GPUParticles3D.new()
 	_drip_particles.name = "VFX_SteamCondensate"
 	_drip_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_drip_particles.position = Vector3(0.0, -1.05, 0.0)
+	_drip_particles.position = Vector3(-dir_n.x * 1.05, 0.0, -dir_n.z * 1.05) if is_horiz else Vector3(0.0, -1.05, 0.0)
 	_drip_particles.amount = 18
 	_drip_particles.lifetime = 0.55
 	_drip_particles.emitting = true
 	var dpm := ParticleProcessMaterial.new()
-	dpm.direction = Vector3(0.0, 1.0, 0.0)
-	dpm.spread = 45.0
-	dpm.initial_velocity_min = 1.4
-	dpm.initial_velocity_max = 2.8
+	dpm.direction = dir_n if is_horiz else Vector3(0.0, 1.0, 0.0)
+	dpm.spread = 32.0 if is_horiz else 45.0
+	dpm.initial_velocity_min = 1.6 if is_horiz else 1.4
+	dpm.initial_velocity_max = 3.0 if is_horiz else 2.8
 	dpm.gravity = Vector3(0.0, -9.8, 0.0)
 	dpm.scale_min = 0.025
 	dpm.scale_max = 0.05
@@ -170,6 +174,9 @@ func _physics_process(delta: float) -> void:
 		var is_active := phase < cycle_on_sec
 		var is_warning := (not is_active) and (phase >= total - 0.58)
 		_set_active(is_active, is_warning)
+	if _jet_active and monitoring:
+		for b in get_overlapping_bodies():
+			_try_scald_body(b)
 
 func shut_off() -> void:
 	disabled = true
@@ -197,5 +204,13 @@ func _set_active(active: bool, warning: bool = false) -> void:
 		_steam_light.light_energy = 1.05 if active else (0.42 if warning else 0.0)
 
 func _on_body_entered(body: Node3D) -> void:
-	if _jet_active and body.is_in_group("player"):
-		GullyEventBus.player_died.emit(&"steam_scald", global_position)
+	_try_scald_body(body)
+
+func _try_scald_body(body: Node3D) -> void:
+	if not _jet_active or not body.is_in_group("player"):
+		return
+	if crouch_safe and body is ChotuController25D:
+		var chotu := body as ChotuController25D
+		if chotu.is_crouching or chotu.is_in_crawlspace or chotu.is_hidden_in_spot:
+			return
+	GullyEventBus.player_died.emit(&"steam_scald", global_position)

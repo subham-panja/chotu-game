@@ -90,15 +90,23 @@ func get_ladder_top_pos() -> Vector3:
 func get_meter_stand_world_pos() -> Vector3:
 	return get_ladder_top_pos()
 
+# Exact verified GLB-local door bounds & right hinge of s02_delhi_electric_meter_box_34.glb
+const METER_GLB_DOOR_MIN := Vector3(-0.22, -0.46, 0.092)
+const METER_GLB_DOOR_MAX := Vector3(0.42, 0.52, 0.40)
+const METER_GLB_HINGE_LOCAL := Vector3(0.366, 0.036, 0.113)
+const METER_GLB_REST_OPEN_DEG := 17.3  # GLB door is sculpted 17.3 deg ajar; -17.3 deg closes it flush!
+const METER_GLB_SWING_OPEN_DEG := 88.0 # Swings 105.3 deg wide open from closed (-17.3 -> +88.0)
+
 func set_meter_door_open(open_t: float) -> void:
 	_ensure_switch_visual()
 	_door_open_amount = clampf(open_t, 0.0, 1.0)
 	if _meter_door_pivot != null and is_instance_valid(_meter_door_pivot):
-		# Swing the GLB-textured front door leaf smoothly open on its left hinge (-114 deg)!
-		_meter_door_pivot.rotation_degrees.y = lerpf(0.0, -114.0, _door_open_amount)
+		# Swing the REAL split GLB front door smoothly on its authentic right-edge hinges:
+		# closed (-17.3 deg flush against real cabinet) -> wide open (+88.0 deg revealing real GLB interior!)
+		_meter_door_pivot.rotation_degrees.y = lerpf(-METER_GLB_REST_OPEN_DEG, METER_GLB_SWING_OPEN_DEG, _door_open_amount)
 	if _interior_bay != null and is_instance_valid(_interior_bay):
-		# Reveal dark interior wiring bay ONLY while the real GLB door is swung open!
-		_interior_bay.visible = _door_open_amount > 0.04
+		# Reveal cuttable live copper wire inside the real GLB recessed meter cavity as door swings open!
+		_interior_bay.visible = _door_open_amount > 0.06
 
 func play_meter_door_sfx(opening: bool) -> void:
 	GullyAudioManager.play_sfx(
@@ -108,17 +116,11 @@ func play_meter_door_sfx(opening: bool) -> void:
 		10.0
 	)
 
-func _find_first_mesh_material(root: Node) -> Material:
-	if root is MeshInstance3D:
-		var mi := root as MeshInstance3D
-		if mi.material_override != null:
-			return mi.material_override
-		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			var sm := mi.get_active_material(0)
-			if sm != null:
-				return sm
+func _find_first_mesh_instance(root: Node) -> MeshInstance3D:
+	if root is MeshInstance3D and (root as MeshInstance3D).mesh != null:
+		return root as MeshInstance3D
 	for c in root.get_children():
-		var found := _find_first_mesh_material(c)
+		var found := _find_first_mesh_instance(c)
 		if found != null:
 			return found
 	return null
@@ -129,66 +131,67 @@ func _ensure_switch_visual() -> void:
 	_switch_built = true
 	_base_pos = position
 
-	# Measure the REAL mounted s02_delhi_electric_meter_box_34.glb so our door & wooden ladder
-	# align 1:1 with the GLB — ZERO procedural steel cabinet boxes covering the GLB!
+	# Split the REAL mounted s02_delhi_electric_meter_box_34.glb mesh directly into:
+	# 1) Stationary GLB cabinet (with conduits + real recessed interior dials at Z <= 0.092)
+	# 2) Hinged REAL GLB front door (3,071 original UV-mapped GLB triangles with yellow warning triangle!)
+	# ZERO coded BoxMesh door panels!
 	var mount := get_node_or_null("ModelMount") as Node3D
 	var aabb := AABB(Vector3(-0.28, 0.0, -0.24), Vector3(0.56, 1.42, 0.48))
-	var glb_mat: Material = null
+	var glb_mi: MeshInstance3D = null
 	if mount != null:
 		var measured := GlbAssetLoader.compute_local_aabb(mount)
 		if measured.size.y > 0.20:
 			aabb = measured
-		glb_mat = _find_first_mesh_material(mount)
+		glb_mi = _find_first_mesh_instance(mount)
 
 	_glb_door_center_y = aabb.position.y + aabb.size.y * 0.52
 	_glb_front_z = aabb.end.z
 
-	var door_w := clampf(aabb.size.x * 0.72, 0.34, 0.56)
 	var door_h := clampf(aabb.size.y * 0.44, 0.42, 0.72)
+	var wire_z := _glb_front_z * 0.34
 
-	# 1. Flush GLB-textured hinged door panel seated right on the front face of the real GLB
-	#    (invisible seam when closed — swings open as the actual GLB meter door when Chotu opens it!)
-	_meter_door_pivot = Node3D.new()
-	_meter_door_pivot.name = "GlbMeterDoorPivot"
-	_meter_door_pivot.position = Vector3(-door_w * 0.5, _glb_door_center_y, _glb_front_z + 0.008)
-	add_child(_meter_door_pivot)
+	if glb_mi != null:
+		var split := GlbAssetLoader.split_mesh_by_bounds(
+			glb_mi,
+			METER_GLB_DOOR_MIN,
+			METER_GLB_DOOR_MAX,
+			METER_GLB_HINGE_LOCAL
+		)
+		var body_mesh: ArrayMesh = split["body_mesh"]
+		var part_mesh: ArrayMesh = split["part_mesh"]
+		var shared_mat: Material = split["material"]
+		if body_mesh != null and part_mesh != null and int(split["part_tris"]) > 50:
+			# Replace original static GLB mesh with the stationary cabinet body mesh
+			glb_mi.mesh = body_mesh
+			if shared_mat != null:
+				glb_mi.set_surface_override_material(0, shared_mat)
 
-	var door_leaf := MeshInstance3D.new()
-	door_leaf.name = "GlbMeterDoorLeaf"
-	door_leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var leaf_box := BoxMesh.new()
-	leaf_box.size = Vector3(door_w, door_h, 0.014)
-	door_leaf.mesh = leaf_box
-	door_leaf.position = Vector3(door_w * 0.5, 0.0, 0.0)
-	if glb_mat is StandardMaterial3D:
-		var dmat := (glb_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-		dmat.roughness = clampf(dmat.roughness, 0.45, 0.75)
-		door_leaf.material_override = dmat
-	else:
-		var fmat := StandardMaterial3D.new()
-		fmat.albedo_color = Color(0.24, 0.28, 0.30)
-		fmat.roughness = 0.58
-		fmat.metallic = 0.42
-		door_leaf.material_override = fmat
-	_meter_door_pivot.add_child(door_leaf)
+			# Mount the REAL split GLB door mesh on its exact right hinge in glb_mi's local space!
+			_meter_door_pivot = Node3D.new()
+			_meter_door_pivot.name = "GlbMeterDoorPivot"
+			_meter_door_pivot.position = METER_GLB_HINGE_LOCAL
+			_meter_door_pivot.rotation_degrees.y = -METER_GLB_REST_OPEN_DEG # Start cleanly closed!
+			glb_mi.add_child(_meter_door_pivot)
 
-	# 2. Recessed dark interior wiring bay revealed ONLY while the GLB door swings open!
+			var door_mi := MeshInstance3D.new()
+			door_mi.name = "GlbMeterDoorMesh"
+			door_mi.mesh = part_mesh
+			if shared_mat != null:
+				door_mi.set_surface_override_material(0, shared_mat)
+			_meter_door_pivot.add_child(door_mi)
+
+			# Align wire cavity & door height directly with the scaled GLB interior plane (Z = +0.088 in GLB local)
+			var to_self := global_transform.affine_inverse() * glb_mi.global_transform
+			var interior_local := to_self * Vector3(0.02, 0.04, 0.086)
+			_glb_door_center_y = interior_local.y
+			wire_z = interior_local.z
+
+	# 2. Live cuttable copper + red wires mounted INSIDE the real GLB recessed cabinet cavity
 	_interior_bay = Node3D.new()
 	_interior_bay.name = "GlbMeterInteriorBay"
-	_interior_bay.position = Vector3(0.0, _glb_door_center_y, _glb_front_z - 0.002)
+	_interior_bay.position = Vector3(0.0, _glb_door_center_y, wire_z)
 	_interior_bay.visible = false
 	add_child(_interior_bay)
-
-	var recess := MeshInstance3D.new()
-	recess.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rbox := BoxMesh.new()
-	rbox.size = Vector3(door_w * 0.92, door_h * 0.92, 0.012)
-	recess.mesh = rbox
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.04, 0.05, 0.06)
-	rmat.roughness = 0.92
-	recess.material_override = rmat
-	_interior_bay.add_child(recess)
 
 	var copper_mat := StandardMaterial3D.new()
 	copper_mat.albedo_color = Color(0.95, 0.52, 0.22)
@@ -196,7 +199,7 @@ func _ensure_switch_visual() -> void:
 	copper_mat.roughness = 0.28
 	copper_mat.emission_enabled = true
 	copper_mat.emission = Color(1.0, 0.56, 0.18)
-	copper_mat.emission_energy_multiplier = 0.85
+	copper_mat.emission_energy_multiplier = 0.95
 
 	var red_wire_mat := StandardMaterial3D.new()
 	red_wire_mat.albedo_color = Color(0.84, 0.16, 0.14)
@@ -207,22 +210,22 @@ func _ensure_switch_visual() -> void:
 	var w_main := MeshInstance3D.new()
 	w_main.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var wcyl := CylinderMesh.new()
-	wcyl.top_radius = 0.012
-	wcyl.bottom_radius = 0.012
-	wcyl.height = door_h * 0.62
+	wcyl.top_radius = 0.011
+	wcyl.bottom_radius = 0.011
+	wcyl.height = door_h * 0.56
 	w_main.mesh = wcyl
-	w_main.position = Vector3(-0.02, 0.0, 0.018)
+	w_main.position = Vector3(-0.02, 0.0, 0.014)
 	w_main.material_override = copper_mat
 	_wire_intact_node.add_child(w_main)
 
 	var w_red := MeshInstance3D.new()
 	w_red.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rcyl := CylinderMesh.new()
-	rcyl.top_radius = 0.010
-	rcyl.bottom_radius = 0.010
-	rcyl.height = door_h * 0.58
+	rcyl.top_radius = 0.009
+	rcyl.bottom_radius = 0.009
+	rcyl.height = door_h * 0.52
 	w_red.mesh = rcyl
-	w_red.position = Vector3(0.04, 0.0, 0.016)
+	w_red.position = Vector3(0.04, 0.0, 0.012)
 	w_red.rotation_degrees = Vector3(0.0, 0.0, 6.0)
 	w_red.material_override = red_wire_mat
 	_wire_intact_node.add_child(w_red)
@@ -235,11 +238,11 @@ func _ensure_switch_visual() -> void:
 		var stub := MeshInstance3D.new()
 		stub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var scyl := CylinderMesh.new()
-		scyl.top_radius = 0.011
-		scyl.bottom_radius = 0.011
-		scyl.height = door_h * 0.22
+		scyl.top_radius = 0.010
+		scyl.bottom_radius = 0.010
+		scyl.height = door_h * 0.20
 		stub.mesh = scyl
-		stub.position = Vector3(-0.01, side_y * door_h * 0.22, 0.024)
+		stub.position = Vector3(-0.01, side_y * door_h * 0.20, 0.020)
 		stub.rotation_degrees = Vector3(side_y * 20.0, 0.0, -side_y * 24.0)
 		stub.material_override = copper_mat
 		_wire_snipped_node.add_child(stub)
@@ -248,7 +251,7 @@ func _ensure_switch_visual() -> void:
 	# Electrical arc flash OmniLight (fires ONLY on wire cut burst!)
 	_arc_flash_light = OmniLight3D.new()
 	_arc_flash_light.name = "ArcFlashLight"
-	_arc_flash_light.position = Vector3(0.0, _glb_door_center_y, _glb_front_z + 0.28)
+	_arc_flash_light.position = Vector3(0.0, _glb_door_center_y, _glb_front_z + 0.24)
 	_arc_flash_light.light_color = Color(0.58, 0.86, 1.0)
 	_arc_flash_light.light_energy = 0.0
 	_arc_flash_light.omni_range = 7.5

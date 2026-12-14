@@ -482,11 +482,14 @@ func _build_stage_01() -> Vector3:
 		Vector3(0.55, 0.96, 5.15), 33.0, -5.5
 	)
 
-	# Extinguished Clay Diya clue grounded cleanly by the courtyard entrance
+	# Walkable low stone plinth (Demo 1 / Demo 2 courtyard stone step) supporting the extinguished Clay Diya
+	GrayboxStageFactory.add_solid_box(
+		self, "DiyaStonePlinth", Vector3(36.2, 0.11, -0.82), Vector3(1.55, 0.22, 1.15), Color(0.26, 0.24, 0.22)
+	)
 	GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"StoryClue_ClayDiya",
-		Vector3(36.2, 0.0, -0.82),
+		Vector3(36.2, 0.22, -0.82),
 		"Examine Diya",
 		"An extinguished clay diya, wick soaked cold by the monsoon... a stray hound prowls just past the paan stall.",
 		S01_DIYA,
@@ -623,6 +626,12 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_hiding_spot(
 		self, "HideSpot_DrainShelter", Vector3(63.2, 0.0, -0.45), "Drain Hiding Box",
 		Vector3(0.0, 0.0, -0.46), Vector3(0.0, 0.0, 0.58), Vector3(2.6, 2.0, 2.4), "crate"
+	)
+
+	# Demo 1 (00:04) floor-level rusted storm drain grate flush on the cobbles before the Rat Drain Archway!
+	GrayboxStageFactory.add_glb_prop(
+		self, "FloorStormDrainGrate_S01", Vector3(68.5, 0.02, -0.05), S01_GRATE, 1.65, 0.0,
+		{"pitch_deg": 90.0, "roughness": 0.58, "metallic": 0.45, "no_collision": true}
 	)
 
 	# RatDrainArchway is now mounted as the full 3D receding ZAlley_S01_RatDrainTunnel archway at X = 71.2!
@@ -1096,8 +1105,15 @@ func _build_stage_03() -> Vector3:
 	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(344.0, 20.5, -34.0), 6.2, 0.0)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 228.0, 350.0, 2.90)
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "ChaiCounterDeck", 228.0, 352.0, 2.90, 3.5, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 5.2
+		self, "ChaiCounterDeck", 228.0, 352.0, 2.90, 3.5, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.10
 	)
+	# Full unclipped chai stall corrugated awning silhouettes tucked along the rear wall for rich bazaar depth
+	for booth_idx in range(3):
+		var bx := 245.0 + float(booth_idx) * 42.0
+		GrayboxStageFactory.add_glb_prop(
+			self, "RearChaiBoothCanopy_%02d" % booth_idx, Vector3(bx, 2.90, -2.55), S03_COUNTER, 4.10, 0.0,
+			{"roughness": 0.62, "metallic": 0.24, "no_collision": true}
+		)
 	GrayboxStageFactory.add_checkpoint(self, "CP_03A", 3, Vector3(234.0, 3.10, 0.0))
 
 	# Warm amber bazaar lanterns + wall-flush Parle biscuit jar rows & glowing Charcoal Angithi braziers
@@ -1136,6 +1152,10 @@ func _build_stage_03() -> Vector3:
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_SamovarSteam_01", Vector3(256.2, 5.95, -1.75), 0.75, Color(0.95, 0.91, 0.84))
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false, S03_STEAM_VALVE, 2.90)
+	# Demo 4 (00:01-00:02) rhythmic chest-height horizontal samovar steam jet: crouch cleanly underneath!
+	GrayboxStageFactory.add_horizontal_samovar_steam_jet(
+		self, "SamovarHorizontalSteam_01", Vector3(261.2, 3.54, 0.0), 1.0, 3.4, 2.4, 2.2
+	)
 
 	# Monumental Cracked Giant Kulhad Alcove & Stacked Steel Tumblers crawlspaces (0.54-0.55m snug clearance!)
 	GrayboxStageFactory.add_glb_crawlspace(
@@ -1168,17 +1188,18 @@ func _build_stage_03() -> Vector3:
 	giant.name = "ChaiStallGiant"
 	giant.glb_model_path = ENEMY_CHAI_GIANT
 	giant.giant_height = 10.4
-	giant.patrol_walk_span_x = 8.5
-	giant.patrol_walk_speed = 0.24
+	giant.hunt_trigger_radius = 28.0
+	giant.patrol_walk_span_x = 16.0
+	giant.patrol_walk_speed = 0.28
 	giant.position = Vector3(296.0, 1.35, -4.25)
-	giant.sweep_span_x = 18.0
+	giant.sweep_span_x = 24.0
 	add_child(giant)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_03_GiantSweep", Vector3(292.0, 4.4, 0.0), Vector3(44.0, 5.4, 3.6),
 		Vector3(1.8, 2.55, 11.6), 44.0, -4.5
 	)
 
-	# Second Brass Samovar + Tilted Metal Tea Tray smooth ramp + Pushable Giant Aluminum Chai Kettle!
+	# Second Brass Samovar + Tilted Metal Tea Tray smooth ramp + Demo 4 Seesaw-Plank & Tipping Chai Kettle Set-Piece!
 	GrayboxStageFactory.add_glb_prop(
 		self, "BrassSamovar_02", Vector3(336.0, 2.90, -2.16), S03_SAMOVAR, 3.60, -12.0,
 		{"roughness": 0.30, "metallic": 0.72, "solid_size": Vector3(1.85, 3.60, 1.25), "enable_rim": true}
@@ -1191,7 +1212,8 @@ func _build_stage_03() -> Vector3:
 		{"box_size": Vector3(4.5, 0.65, 2.6), "roughness": 0.34, "metallic": 0.72, "enable_rim": true, "no_collision": true}
 	)
 
-	GrayboxStageFactory.add_glb_push_crate(self, "AluminumKettleProp", Vector3(316.0, 3.40, 0.0), 307.0, 333.5, S03_KETTLE)
+	# Demo 4 (00:05-00:09): Walk up pivoting SeesawPlank -> elevated crate shelf -> tip Aluminum Chai Kettle -> crash & steam burst!
+	GrayboxStageFactory.add_seesaw_kettle_setpiece(self, 314.5, 2.90, S03_KETTLE, S03_STEAM_VALVE)
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(336.0, 4.2, 0.0), Vector3(332.0, 4.35, -0.5), true, S03_STEAM_VALVE, 2.90)
 
 	# Stepped Kulhad Platforms ascending smoothly to the Stage 03 Exit Portal
@@ -1201,7 +1223,7 @@ func _build_stage_03() -> Vector3:
 		{"box_size": Vector3(4.6, 1.24, 2.8), "roughness": 0.72, "enable_rim": true, "no_collision": true}
 	)
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 4.2
+		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.10
 	)
 
 	# 4D counter plazas, purposeful throwable decoys & Old Delhi wildlife
@@ -1220,10 +1242,24 @@ func _build_stage_04() -> Vector3:
 	# =========================================================================
 	# STAGE 04: THE HALWAI & SPICE LANE (X = 350 -> 470) — ALL 10 STAGE 04 GLBs
 	# =========================================================================
-	GrayboxStageFactory.add_backdrop_walls(self, 344.0, 474.0, 2.0, Color(0.36, 0.24, 0.16))
+	# Full Old Delhi Lakhori brick walls + 2 deep receding Z-axis side alleys + skyline + foreground parallax!
+	var s04_wall_tint := Color(0.62, 0.44, 0.30)
+	GrayboxStageFactory.add_distant_old_delhi_skyline(self, 344.0, 476.0, 2.90)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 344.0, 371.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S04_HalwaiLane", 373.2, 2.90, 4.4, 14.0, true, true,
+		{"wall_tint": s04_wall_tint, "lamp_color": Color(1.0, 0.68, 0.28), "lamp_energy": 2.6}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 375.4, 419.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
+	GrayboxStageFactory.add_z_axis_side_alley(
+		self, "ZAlley_S04_SpiceBazaar", 421.2, 2.90, 4.4, 14.0, true, true,
+		{"wall_tint": s04_wall_tint, "lamp_color": Color(1.0, 0.60, 0.24), "lamp_energy": 2.5}
+	)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 423.4, 474.0, 2.5, -3.15, S01_WALL, s04_wall_tint)
+	GrayboxStageFactory.add_foreground_parallax_framing(self, 346.0, 472.0, 2.90)
 	GrayboxStageFactory.add_alley_atmosphere_dressing(self, 348.0, 470.0, 2.90)
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "SpiceEntryFloor", 348.0, 387.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.32, 4.8
+		self, "SpiceEntryFloor", 348.0, 387.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_04A", 4, Vector3(354.0, 3.10, 0.0))
 
@@ -1306,7 +1342,7 @@ func _build_stage_04() -> Vector3:
 
 	# Main Halwai Marble Slab Lane (X = 411.55 -> 472) with Spice Shelf Units, Glass Candy Jars, Brass Scale & Thali Stack
 	GrayboxStageFactory.add_tiled_deck_glb(
-		self, "SpiceLaneMain", 411.55, 472.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.32, 4.8
+		self, "SpiceLaneMain", 411.55, 472.0, 2.90, 3.5, S04_MARBLE_SLAB, Color(0.28, 0.23, 0.19), 0.30, 3.0
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(416.0, 3.10, 0.0))
 

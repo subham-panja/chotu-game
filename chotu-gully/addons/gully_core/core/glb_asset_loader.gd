@@ -4,6 +4,7 @@ extends Object
 ## for Chotu: Gully of Shadows (Godot 4.8 Forward+ + Jolt Physics).
 
 static var _scene_cache: Dictionary = {}
+static var _clipped_mesh_cache: Dictionary = {}
 
 ## Cross-stage real GLB mapping: whenever a Stage 03-10 GLB is not yet present on disk,
 ## seamlessly substitute the closest architectural/prop GLB from the verified Stage 01/02 library
@@ -384,3 +385,186 @@ static func mount_box_fitted(
 	)
 	parent.add_child(wrapper)
 	return wrapper
+
+## Partitions a real GLB MeshInstance3D's triangles into a stationary body ArrayMesh and a movable
+## hinged part ArrayMesh (preserving exact vertices, normals, UVs & embedded texture material).
+static func split_mesh_by_bounds(
+	mesh_inst: MeshInstance3D,
+	part_min: Vector3,
+	part_max: Vector3,
+	pivot_local: Vector3
+) -> Dictionary:
+	var result := {
+		"body_mesh": null,
+		"part_mesh": null,
+		"material": null,
+		"body_tris": 0,
+		"part_tris": 0,
+	}
+	if mesh_inst == null or mesh_inst.mesh == null or mesh_inst.mesh.get_surface_count() <= 0:
+		return result
+
+	var src_mesh := mesh_inst.mesh
+	var mat := mesh_inst.get_active_material(0)
+	result["material"] = mat
+
+	var mdt := MeshDataTool.new()
+	if mdt.create_from_surface(src_mesh, 0) != OK:
+		return result
+
+	var st_body := SurfaceTool.new()
+	st_body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_part := SurfaceTool.new()
+	st_part.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var body_tris := 0
+	var part_tris := 0
+	var face_count := mdt.get_face_count()
+
+	for f in range(face_count):
+		var v0 := mdt.get_face_vertex(f, 0)
+		var v1 := mdt.get_face_vertex(f, 1)
+		var v2 := mdt.get_face_vertex(f, 2)
+		var p0 := mdt.get_vertex(v0)
+		var p1 := mdt.get_vertex(v1)
+		var p2 := mdt.get_vertex(v2)
+		var c := (p0 + p1 + p2) * (1.0 / 3.0)
+
+		var in_part := (
+			c.x >= part_min.x and c.x <= part_max.x
+			and c.y >= part_min.y and c.y <= part_max.y
+			and c.z >= part_min.z and c.z <= part_max.z
+		)
+		var st := st_part if in_part else st_body
+		var shift := pivot_local if in_part else Vector3.ZERO
+		for corner in [v0, v1, v2]:
+			st.set_normal(mdt.get_vertex_normal(corner))
+			st.set_uv(mdt.get_vertex_uv(corner))
+			st.add_vertex(mdt.get_vertex(corner) - shift)
+		if in_part:
+			part_tris += 1
+		else:
+			body_tris += 1
+
+	var body_mesh := ArrayMesh.new()
+	if body_tris > 0:
+		st_body.commit(body_mesh)
+		if mat != null:
+			body_mesh.surface_set_material(0, mat)
+
+	var part_mesh := ArrayMesh.new()
+	if part_tris > 0:
+		st_part.commit(part_mesh)
+		if mat != null:
+			part_mesh.surface_set_material(0, mat)
+
+	result["body_mesh"] = body_mesh
+	result["part_mesh"] = part_mesh
+	result["body_tris"] = body_tris
+	result["part_tris"] = part_tris
+	return result
+
+## Extracts and caches the lower walkable counter/deck portion of a GLB (stripping any overhead roof/canopy
+## above clip_max_y) and mounts it flush to target_size with top surface aligned exactly at local_offset.y.
+static func mount_clipped_deck_tile(
+	parent: Node3D,
+	res_path: String,
+	target_size: Vector3,
+	local_offset: Vector3,
+	clip_max_y: float = 999.0,
+	opts: Dictionary = {}
+) -> Node3D:
+	var resolved := resolve_glb_path(res_path)
+	if resolved.is_empty():
+		return null
+
+	var cache_key := "%s|%.3f" % [resolved, clip_max_y]
+	var cached: Dictionary = _clipped_mesh_cache.get(cache_key, {})
+	if cached.is_empty():
+		var inst := instantiate_glb(resolved)
+		if inst == null:
+			return null
+		fix_pbr_materials(
+			inst,
+			float(opts.get("roughness", 0.46)),
+			float(opts.get("metallic", 0.06)),
+			false,
+			1.0,
+			false,
+			opts.get("tint", Color.WHITE) as Color,
+			bool(opts.get("cast_shadow", true))
+		)
+		var first_mi := _find_first_mesh_instance(inst)
+		if first_mi == null or first_mi.mesh == null:
+			inst.queue_free()
+			return null
+
+		var mat := first_mi.get_active_material(0)
+		var out_mesh: ArrayMesh = null
+		if clip_max_y < 900.0:
+			var mdt := MeshDataTool.new()
+			if mdt.create_from_surface(first_mi.mesh, 0) == OK:
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				var kept := 0
+				for f in range(mdt.get_face_count()):
+					var v0 := mdt.get_face_vertex(f, 0)
+					var v1 := mdt.get_face_vertex(f, 1)
+					var v2 := mdt.get_face_vertex(f, 2)
+					var max_y := maxf(mdt.get_vertex(v0).y, maxf(mdt.get_vertex(v1).y, mdt.get_vertex(v2).y))
+					if max_y <= clip_max_y:
+						for corner in [v0, v1, v2]:
+							st.set_normal(mdt.get_vertex_normal(corner))
+							st.set_uv(mdt.get_vertex_uv(corner))
+							st.add_vertex(mdt.get_vertex(corner))
+						kept += 1
+				if kept > 0:
+					out_mesh = ArrayMesh.new()
+					st.commit(out_mesh)
+					if mat != null:
+						out_mesh.surface_set_material(0, mat)
+		if out_mesh == null:
+			out_mesh = first_mi.mesh.duplicate() as ArrayMesh
+			if mat != null and out_mesh.get_surface_count() > 0:
+				out_mesh.surface_set_material(0, mat)
+
+		var aabb := out_mesh.get_aabb()
+		cached = {"mesh": out_mesh, "aabb": aabb, "material": mat}
+		_clipped_mesh_cache[cache_key] = cached
+		inst.queue_free()
+
+	var deck_mesh: ArrayMesh = cached["mesh"]
+	var aabb: AABB = cached["aabb"]
+	if deck_mesh == null or aabb.size.length_squared() < 0.0001:
+		return null
+
+	var sx := target_size.x / maxf(aabb.size.x, 0.001)
+	var sy := target_size.y / maxf(aabb.size.y, 0.001)
+	var sz := target_size.z / maxf(aabb.size.z, 0.001)
+	var center := aabb.get_center()
+
+	var wrapper := Node3D.new()
+	wrapper.name = String(opts.get("name", "DeckTile"))
+	wrapper.position = local_offset
+
+	var mi := MeshInstance3D.new()
+	mi.name = "DeckGlbMesh"
+	mi.mesh = deck_mesh
+	mi.scale = Vector3(sx, sy, sz)
+	mi.position = Vector3(-center.x * sx, -aabb.end.y * sy, -center.z * sz)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(opts.get("cast_shadow", true)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if cached["material"] != null:
+		mi.set_surface_override_material(0, cached["material"])
+	wrapper.add_child(mi)
+	parent.add_child(wrapper)
+	return wrapper
+
+static func _find_first_mesh_instance(root: Node) -> MeshInstance3D:
+	if root is MeshInstance3D and (root as MeshInstance3D).mesh != null:
+		return root as MeshInstance3D
+	for c in root.get_children():
+		var found := _find_first_mesh_instance(c)
+		if found != null:
+			return found
+	return null
+
