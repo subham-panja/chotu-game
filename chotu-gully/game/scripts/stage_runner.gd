@@ -114,7 +114,7 @@ func _ready() -> void:
 
 	var cam := GullyCameraDirector.new()
 	cam.name = "GullyCameraDirector"
-	cam.position = spawn_pos + Vector3(0.65, 1.15, 5.75)
+	cam.position = spawn_pos + Vector3(0.65, 1.52, 6.45)
 	add_child(cam)
 	cam.target_path = cam.get_path_to(chotu)
 
@@ -408,7 +408,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_01", 12.6, 0.0, 2.8)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_GutterLeap", Vector3(15.55, 1.4, 0.0), Vector3(6.8, 3.8, 3.0),
-		Vector3(0.85, 1.28, 6.2), 34.5, -8.5
+		Vector3(0.85, 1.56, 6.65), 44.5, -3.5
 	)
 
 	# Beat 1.2: Active Crow Sentry + Wooden Chai Bench + Tin Can Noise Trap + Prowling Alley Cat + Fallen Shutter Crawl
@@ -482,7 +482,7 @@ func _build_stage_01() -> Vector3:
 	)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_ShutterCrawl", Vector3(32.0, 1.0, 0.0), Vector3(6.6, 3.0, 3.0),
-		Vector3(0.55, 0.96, 5.15), 33.0, -5.5
+		Vector3(0.55, 1.18, 5.65), 41.5, -3.2
 	)
 
 	# Walkable low stone plinth (Demo 1 / Demo 2 courtyard stone step) supporting the extinguished Clay Diya
@@ -630,7 +630,7 @@ func _build_stage_01() -> Vector3:
 	)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_PaanCourtyard", Vector3(45.5, 1.4, 0.0), Vector3(17.0, 4.2, 3.4),
-		Vector3(0.80, 1.25, 6.4), 35.0, -8.5
+		Vector3(0.80, 1.55, 6.85), 44.5, -3.8
 	)
 
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_ShutterRunoff", Vector3(32.0, 2.22, 0.62), 4.2)
@@ -668,7 +668,7 @@ func _build_stage_01() -> Vector3:
 	# RatDrainArchway is now mounted as the full 3D receding ZAlley_S01_RatDrainTunnel archway at X = 71.2!
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_RatDrain", Vector3(65.5, 1.5, 0.0), Vector3(15.0, 4.4, 3.2),
-		Vector3(0.85, 1.32, 6.5), 36.5, -8.0
+		Vector3(0.85, 1.58, 6.90), 45.0, -3.5
 	)
 	var rats := RAT_SCENE.instantiate() as RatSwarm
 	rats.name = "RatSwarm_01"
@@ -749,7 +749,7 @@ func _build_stage_01() -> Vector3:
 
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_ColossusHunt", Vector3(84.2, 1.9, 0.0), Vector3(17.5, 5.2, 3.6),
-		Vector3(0.95, 1.85, 8.2), 40.0, -4.5
+		Vector3(0.95, 1.85, 8.2), 47.0, -2.8
 	)
 
 	# Beat 1.5: MossyStoneSteps + Active Rooftop Bandar + Haveli Beacon + SEALED Stage Exit!
@@ -765,7 +765,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(114.0, 14.5, -28.0), 6.6, 0.0)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_HaveliVista", Vector3(101.8, 2.2, 0.0), Vector3(13.5, 4.8, 3.6),
-		Vector3(1.15, 1.68, 7.2), 37.5, -6.0
+		Vector3(1.15, 1.75, 7.4), 45.5, -3.2
 	)
 
 	# Active Rooftop Bandar guarding the Haveli landing wall ledge!
@@ -800,8 +800,10 @@ func _build_stage_02() -> Vector3:
 	# Visually distinct cold slate-teal concrete yard with mercury-vapor lamps & tin repair sheds!
 	# =========================================================================
 	var s02_wall_tint := Color(0.46, 0.56, 0.62)
-	# Rear weathered industrial yard wall split cleanly around 4 Z-axis cross-lanes + Colossus Yard Breach!
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 120.8, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	# Rear weathered industrial yard wall split cleanly around open moonlit yard vistas & Z-axis cross-lanes!
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 111.0, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	# Opening Demo-3 scrapyard vista right at Stage 02 entry showing parked rickshaws, tenements, colonial lamps & Moon!
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage02_EntryYardVista", 111.0, 120.8, 0.0, -2.85, Color(0.28, 0.34, 0.38))
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_YardEntry", 122.8, 0.0, 4.0, 13.5, true, true,
 		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.56, 0.88, 0.96), "lamp_energy": 2.4}
@@ -1011,7 +1013,7 @@ func _build_stage_02() -> Vector3:
 
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_02_DogYard", Vector3(158.0, 1.5, 0.0), Vector3(26.0, 4.6, 3.5),
-		Vector3(0.95, 1.38, 6.75), 36.0, -8.5
+		Vector3(0.95, 1.65, 7.15), 46.0, -3.0
 	)
 	var dog := DOG_SCENE.instantiate() as DogStalker
 	dog.name = "DogStalker_02"
@@ -1105,7 +1107,7 @@ func _build_stage_02() -> Vector3:
 
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_02_ColossusVista", Vector3(186.0, 1.9, 0.0), Vector3(19.5, 5.2, 3.6),
-		Vector3(0.95, 1.85, 8.25), 40.0, -4.5
+		Vector3(0.95, 1.85, 8.25), 47.0, -2.8
 	)
 
 	GrayboxStageFactory.add_glb_push_crate(self, "RaddiCrate_02", Vector3(204.0, 0.50, 0.0), 197.0, 217.5, S02_RADDI)
@@ -1137,7 +1139,7 @@ func _build_stage_02() -> Vector3:
 	GrayboxStageFactory.add_haveli_beacon_landmark(self, Vector3(234.0, 13.0, -24.0), 6.2, 0.0)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_02_ExitClimb", Vector3(221.0, 2.2, 0.0), Vector3(17.0, 5.5, 3.5),
-		Vector3(0.95, 1.75, 7.2), 37.5, -6.0
+		Vector3(0.95, 1.78, 7.35), 45.0, -3.4
 	)
 	GrayboxStageFactory.add_exit_portal(self, 2, Vector3(228.5, 4.1, 0.0))
 	GrayboxStageFactory.add_glb_prop(
@@ -1418,7 +1420,7 @@ func _build_stage_04() -> Vector3:
 
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_04_HalwaiHearths", Vector3(399.0, 4.1, 0.0), Vector3(26.0, 5.2, 3.8),
-		Vector3(1.2, 1.85, 8.8), 39.0, -7.5
+		Vector3(1.2, 1.92, 8.8), 45.0, -4.0
 	)
 
 	GrayboxStageFactory.add_checkpoint(self, "CP_04B", 4, Vector3(412.5, 3.10, 0.0))

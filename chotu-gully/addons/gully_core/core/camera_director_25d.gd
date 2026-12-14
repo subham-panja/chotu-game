@@ -4,13 +4,13 @@ extends Node3D
 ## micro-trauma shake, tension FOV tighten, and cinematic slow-mo death push-in.
 
 @export var target_path: NodePath
-@export var base_offset: Vector3 = Vector3(0.65, 1.18, 5.85)
-@export var base_fov: float = 36.0
-@export var pitch_degrees: float = -8.5
-@export var lead_ahead_x: float = 0.85
+@export var base_offset: Vector3 = Vector3(0.65, 1.52, 6.45)
+@export var base_fov: float = 44.0
+@export var pitch_degrees: float = -3.8
+@export var lead_ahead_x: float = 0.92
 @export var follow_speed: float = 3.2
 @export var min_floor_y: float = -0.35
-@export var parallax_yaw_max_deg: float = 3.6
+@export var parallax_yaw_max_deg: float = 5.2
 
 var _target: Node3D
 var _camera: Camera3D
@@ -54,12 +54,12 @@ func _ready() -> void:
 func _setup_dof() -> void:
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = bool(PlatformBridge.settings.get("dof_enabled", true))
-	attrs.dof_blur_far_distance = 10.2
-	attrs.dof_blur_far_transition = 7.5
-	attrs.dof_blur_amount = 0.11
+	attrs.dof_blur_far_distance = 13.5
+	attrs.dof_blur_far_transition = 12.0
+	attrs.dof_blur_amount = 0.14
 	attrs.dof_blur_near_enabled = true
-	attrs.dof_blur_near_distance = 2.6
-	attrs.dof_blur_near_transition = 1.4
+	attrs.dof_blur_near_distance = 3.65
+	attrs.dof_blur_near_transition = 1.55
 	_camera.attributes = attrs
 
 func _physics_process(delta: float) -> void:
