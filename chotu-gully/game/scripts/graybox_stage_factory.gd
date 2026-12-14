@@ -7,31 +7,147 @@ const GLB_COBBLE_SLAB := "res://assets/stage01/s01_wet_cobble_gutter_slab_34.glb
 const GLB_LAKHORI_WALL := "res://assets/stage01/s01_lakhori_brick_wall_34.glb"
 const GLB_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb"
 
-static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
+static func setup_monsoon_environment(root: Node3D, stage_id: int = 1) -> DirectionalLight3D:
+	# Per-stage AAA cinematic lighting & atmospheric profiles so EVERY stage has its own unmistakable identity!
+	var bg_col := Color(0.042, 0.068, 0.115)
+	var amb_col := Color(0.20, 0.28, 0.42)
+	var amb_energy := 1.18
+	var fog_col := Color(0.085, 0.125, 0.195)
+	var moon_col := Color(0.58, 0.72, 0.92)
+	var moon_energy := 1.42
+	var moon_rot := Vector3(-40.0, -26.0, 0.0)
+	var exposure := 1.24
+
+	match stage_id:
+		1:
+			# Stage 01: Old Delhi Monsoon Back-Alley — warm ochre lanterns cutting midnight indigo rain
+			bg_col = Color(0.045, 0.066, 0.112)
+			amb_col = Color(0.22, 0.27, 0.40)
+			amb_energy = 1.20
+			fog_col = Color(0.095, 0.125, 0.195)
+			moon_col = Color(0.60, 0.74, 0.94)
+			moon_energy = 1.42
+			moon_rot = Vector3(-40.0, -26.0, 0.0)
+			exposure = 1.24
+		2:
+			# Stage 02: Industrial Auto-Rickshaw Scrapyard — cold mercury-vapor teal & wet oil-slick slate!
+			bg_col = Color(0.026, 0.066, 0.076)
+			amb_col = Color(0.15, 0.30, 0.33)
+			amb_energy = 1.24
+			fog_col = Color(0.055, 0.120, 0.135)
+			moon_col = Color(0.46, 0.80, 0.84)
+			moon_energy = 1.50
+			moon_rot = Vector3(-48.0, 22.0, 0.0)
+			exposure = 1.26
+		3:
+			# Stage 03: Boiling Chai Bazaar — smoldering copper embers & warm terracotta steam
+			bg_col = Color(0.082, 0.046, 0.032)
+			amb_col = Color(0.36, 0.23, 0.15)
+			amb_energy = 1.26
+			fog_col = Color(0.165, 0.098, 0.062)
+			moon_col = Color(0.95, 0.74, 0.54)
+			moon_energy = 1.38
+			moon_rot = Vector3(-36.0, -18.0, 0.0)
+			exposure = 1.25
+		4:
+			# Stage 04: Halwai & Spice Lane — rich saffron-turmeric gold & warm bazaar shadow
+			bg_col = Color(0.078, 0.056, 0.026)
+			amb_col = Color(0.38, 0.28, 0.14)
+			amb_energy = 1.28
+			fog_col = Color(0.175, 0.128, 0.058)
+			moon_col = Color(0.98, 0.82, 0.52)
+			moon_energy = 1.40
+			moon_rot = Vector3(-38.0, 16.0, 0.0)
+			exposure = 1.26
+		5:
+			# Stage 05: Tailor's Cloth Gully — moody crimson-plum dye shadows & midnight indigo
+			bg_col = Color(0.058, 0.038, 0.074)
+			amb_col = Color(0.28, 0.19, 0.32)
+			amb_energy = 1.22
+			fog_col = Color(0.115, 0.076, 0.142)
+			moon_col = Color(0.76, 0.66, 0.92)
+			moon_energy = 1.38
+			moon_rot = Vector3(-42.0, -32.0, 0.0)
+			exposure = 1.25
+		6:
+			# Stage 06: Tangled Wire Ascent — high-altitude electric storm steel-violet sky
+			bg_col = Color(0.034, 0.052, 0.098)
+			amb_col = Color(0.22, 0.31, 0.48)
+			amb_energy = 1.28
+			fog_col = Color(0.078, 0.110, 0.192)
+			moon_col = Color(0.62, 0.78, 1.0)
+			moon_energy = 1.56
+			moon_rot = Vector3(-34.0, 28.0, 0.0)
+			exposure = 1.28
+		7:
+			# Stage 07: Bandar Rooftops — open silver-blue monsoon cloudbank moonlight
+			bg_col = Color(0.048, 0.068, 0.118)
+			amb_col = Color(0.26, 0.34, 0.48)
+			amb_energy = 1.30
+			fog_col = Color(0.095, 0.132, 0.210)
+			moon_col = Color(0.74, 0.84, 1.0)
+			moon_energy = 1.58
+			moon_rot = Vector3(-32.0, -20.0, 0.0)
+			exposure = 1.26
+		8:
+			# Stage 08: Flooded Storm Nala — deep subterranean emerald-slate culvert
+			bg_col = Color(0.022, 0.052, 0.062)
+			amb_col = Color(0.14, 0.26, 0.30)
+			amb_energy = 1.22
+			fog_col = Color(0.048, 0.105, 0.122)
+			moon_col = Color(0.45, 0.74, 0.82)
+			moon_energy = 1.35
+			moon_rot = Vector3(-52.0, -14.0, 0.0)
+			exposure = 1.24
+		9:
+			# Stage 09: Raddi Press & Giant Sweeper — dusty sepia newsprint & tungsten shadows
+			bg_col = Color(0.064, 0.054, 0.042)
+			amb_col = Color(0.30, 0.26, 0.20)
+			amb_energy = 1.24
+			fog_col = Color(0.132, 0.112, 0.088)
+			moon_col = Color(0.88, 0.80, 0.66)
+			moon_energy = 1.40
+			moon_rot = Vector3(-42.0, 20.0, 0.0)
+			exposure = 1.24
+		10:
+			# Stage 10: Haveli Courtyard Finale — dramatic crimson-gold beacon cutting black storm
+			bg_col = Color(0.055, 0.036, 0.048)
+			amb_col = Color(0.28, 0.20, 0.24)
+			amb_energy = 1.26
+			fog_col = Color(0.125, 0.082, 0.098)
+			moon_col = Color(0.92, 0.76, 0.68)
+			moon_energy = 1.48
+			moon_rot = Vector3(-38.0, -24.0, 0.0)
+			exposure = 1.26
+
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.042, 0.068, 0.115)
+	env.background_color = bg_col
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.20, 0.28, 0.42)
-	env.ambient_light_energy = 1.18
-	# Godot 4.8 Forward+ cinematic AgX tonemapping + balanced SSAO + Atmospheric Monsoon Fog
-	# (SSIL & full-frustum volumetric froxels disabled to guarantee smooth 60 FPS with zero frame lag)
+	env.ambient_light_color = amb_col
+	env.ambient_light_energy = amb_energy
+	# Godot 4.8 Forward+ AgX tonemapping + DEPTH-ONLY Fog starting past the core playable lane
+	# so gameplay on Z=0 stays 100% crisp and clear while receding Z-axis alleyways get rich depth fog!
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.24
+	env.tonemap_exposure = exposure
 	env.tonemap_white = 5.2
 	env.ssao_enabled = true
 	env.ssao_radius = 0.65
 	env.ssao_intensity = 1.15
 	env.ssao_power = 1.35
 	env.ssil_enabled = false
+	env.ssr_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.085, 0.125, 0.195)
-	env.fog_density = 0.015
-	env.fog_aerial_perspective = 0.35
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = fog_col
+	env.fog_depth_begin = 9.8
+	env.fog_depth_end = 34.0
+	env.fog_depth_curve = 1.15
+	env.fog_aerial_perspective = 0.30
 	env.volumetric_fog_enabled = false
 	env.glow_enabled = true
-	env.glow_intensity = 0.38
-	env.glow_bloom = 0.07
+	env.glow_intensity = 0.36
+	env.glow_bloom = 0.06
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -40,11 +156,11 @@ static func setup_monsoon_environment(root: Node3D) -> DirectionalLight3D:
 
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
-	moon.light_color = Color(0.58, 0.72, 0.92)
-	moon.light_energy = 1.42
+	moon.light_color = moon_col
+	moon.light_energy = moon_energy
 	moon.shadow_enabled = true
 	moon.shadow_blur = 1.8
-	moon.rotation_degrees = Vector3(-40.0, -26.0, 0.0)
+	moon.rotation_degrees = moon_rot
 	root.add_child(moon)
 
 	var storm := ThunderstormController.new()
@@ -620,7 +736,8 @@ static func add_glb_prop(
 	yaw_deg: float = 0.0,
 	opts: Dictionary = {}
 ) -> Node3D:
-	var wants_solid := opts.has("solid_size") or bool(opts.get("auto_solid", false)) or bool(opts.get("fit_solid_to_aabb", false))
+	# ALL world GLB props have solid collision by default (zero ghost-walking!) unless explicitly marked no_collision: true
+	var wants_solid := not bool(opts.get("no_collision", false))
 	var root_node: Node3D
 	if wants_solid:
 		var body := StaticBody3D.new()
@@ -725,7 +842,15 @@ static func add_glb_crawlspace(
 	var visual := Node3D.new()
 	visual.name = node_name + "_Visual"
 	var ground_at_floor := bool(opts.get("ground_at_floor", false))
+	var lower_glb_pre := glb_path.to_lower()
+	var is_auto_rickshaw := lower_glb_pre.contains("auto_rickshaw")
 	var lift_y := float(opts.get("visual_y_offset", 0.0))
+	if is_auto_rickshaw and ground_at_floor:
+		# s02_delhi_auto_rickshaw_34.glb front wheel sits ~5.6cm higher than rear tires:
+		# pitch nose down slightly & settle rubber contact patches firmly onto wet cobbles!
+		lift_y -= 0.036
+		var nose_sign := 1.0 if yaw_deg >= 0.0 else -1.0
+		visual.rotation_degrees.z = -1.75 * nose_sign
 	var visual_y := (floor_y + lift_y) if ground_at_floor else (floor_y + clearance_y + lift_y)
 	var visual_z := float(opts.get("visual_z", -0.18))
 	visual.position = Vector3(center_x, visual_y, visual_z)
@@ -1006,44 +1131,6 @@ static func add_inspectable_clue(
 		accent.flicker_speed = 3.2
 		prop.add_child(accent)
 
-		var motes := GPUParticles3D.new()
-		motes.name = "VFX_StoryMoteHint"
-		motes.position = Vector3(0.0, 0.28, 0.0)
-		motes.amount = 8
-		motes.lifetime = 1.8
-		motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m_pm := ParticleProcessMaterial.new()
-		m_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		m_pm.emission_sphere_radius = 0.36
-		m_pm.direction = Vector3(0.0, 1.0, 0.0)
-		m_pm.spread = 28.0
-		m_pm.initial_velocity_min = 0.18
-		m_pm.initial_velocity_max = 0.45
-		m_pm.gravity = Vector3(0.0, 0.06, 0.0)
-		m_pm.scale_min = 0.65
-		m_pm.scale_max = 1.15
-		m_pm.color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
-		motes.process_material = m_pm
-		var m_qm := QuadMesh.new()
-		m_qm.size = Vector2(0.036, 0.036)
-		if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
-			var m_sh := ShaderMaterial.new()
-			m_sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
-			m_sh.set_shader_parameter("tint_color", Vector3(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b))
-			m_sh.set_shader_parameter("opacity", 0.72)
-			m_sh.set_shader_parameter("softness", 2.4)
-			m_sh.set_shader_parameter("hot_core", 0.50)
-			m_qm.material = m_sh
-		else:
-			var m_mat := StandardMaterial3D.new()
-			m_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			m_mat.albedo_color = Color(prop.highlight_color.r, prop.highlight_color.g, prop.highlight_color.b, 0.76)
-			m_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m_qm.material = m_mat
-		motes.draw_pass_1 = m_qm
-		prop.add_child(motes)
-
 	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 		var mount_prop := Node3D.new()
 		mount_prop.name = "ModelMount"
@@ -1056,7 +1143,7 @@ static func add_inspectable_clue(
 			opts.get("model_offset", Vector3.ZERO) as Vector3,
 			opts
 		)
-		if bool(opts.get("solid_body", false)) and m_inst != null:
+		if not bool(opts.get("no_collision", false)) and m_inst != null:
 			var sbody := StaticBody3D.new()
 			sbody.name = "SolidPropCollider"
 			sbody.collision_layer = 1
@@ -1064,7 +1151,7 @@ static func add_inspectable_clue(
 			var aabb := GlbAssetLoader.compute_local_aabb(mount_prop)
 			var scol := CollisionShape3D.new()
 			var sbox := BoxShape3D.new()
-			sbox.size = Vector3(maxf(aabb.size.x * 0.92, 0.34), maxf(aabb.size.y * 0.96, 0.40), maxf(aabb.size.z * 0.90, 0.26))
+			sbox.size = Vector3(maxf(aabb.size.x * 0.90, 0.28), maxf(aabb.size.y * 0.94, 0.28), maxf(aabb.size.z * 0.88, 0.24))
 			scol.position = aabb.get_center()
 			scol.shape = sbox
 			sbody.add_child(scol)

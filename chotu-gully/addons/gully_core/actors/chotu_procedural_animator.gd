@@ -66,6 +66,9 @@ enum ActionPose {
 	METER_CUT_WIRE,
 	METER_CLOSE_DOOR,
 	SIDESTEP_WEAVE,
+	HIDE_CRAWL_ENTER,
+	HIDE_CRAWL_EXIT,
+	CAUGHT_STRUGGLE,
 }
 
 class _ProceduralSkeletonModifier extends SkeletonModifier3D:
@@ -222,6 +225,9 @@ static func get_pose_name(pose: ActionPose) -> StringName:
 		ActionPose.METER_CUT_WIRE: return &"meter_cut_wire"
 		ActionPose.METER_CLOSE_DOOR: return &"meter_close_door"
 		ActionPose.SIDESTEP_WEAVE: return &"sidestep_weave"
+		ActionPose.HIDE_CRAWL_ENTER: return &"hide_crawl_enter"
+		ActionPose.HIDE_CRAWL_EXIT: return &"hide_crawl_exit"
+		ActionPose.CAUGHT_STRUGGLE: return &"caught_struggle"
 		_: return &"locomotion"
 
 func _process(delta: float) -> void:
@@ -251,6 +257,9 @@ func _process(delta: float) -> void:
 		or current_pose == ActionPose.METER_CUT_WIRE
 		or current_pose == ActionPose.METER_CLOSE_DOOR
 		or current_pose == ActionPose.SIDESTEP_WEAVE
+		or current_pose == ActionPose.HIDE_CRAWL_ENTER
+		or current_pose == ActionPose.HIDE_CRAWL_EXIT
+		or current_pose == ActionPose.CAUGHT_STRUGGLE
 	)
 	var blend_rate := 18.0 if fast_blend else (12.5 if target_w > _pose_weight else 9.0)
 	_pose_weight = lerpf(_pose_weight, target_w, clampf(eff_dt * blend_rate, 0.0, 1.0))
@@ -381,6 +390,12 @@ func apply_skeleton_modification() -> void:
 			_pose_meter_close_door(w, _action_progress)
 		ActionPose.SIDESTEP_WEAVE:
 			_pose_sidestep_weave(w)
+		ActionPose.HIDE_CRAWL_ENTER:
+			_pose_hide_crawl_enter(w, _action_progress)
+		ActionPose.HIDE_CRAWL_EXIT:
+			_pose_hide_crawl_exit(w, _action_progress)
+		ActionPose.CAUGHT_STRUGGLE:
+			_pose_caught_struggle(w)
 
 # =============================================================================
 # PROCEDURAL ACTION POSES (Armature Space: +Z Forward, +Y Up, +X Left)
@@ -657,16 +672,16 @@ func _pose_fear_flinch(w: float, t: float) -> void:
 	_apply_finger_curl(lerpf(0.15, 0.72, t) * w)
 
 func _pose_fear_flee(w: float) -> void:
-	# Terrified sprint: hunched forward with quick panicked glances back over shoulder toward pursuer!
-	var panic_cycle := sin(_phase_time * 2.4)
-	var look_back := clampf(panic_cycle, 0.0, 1.0) * 0.75
+	# Tense upright athletic sprint with occasional quick glance over shoulder — head stays up, NEVER pitched face-down!
+	var panic_cycle := sin(_phase_time * 2.2)
+	var look_back := clampf(panic_cycle, 0.0, 1.0) * 0.58
 	var look_sign := -1.0 if _threat_look_yaw < 0.0 else 1.0
-	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.22, w)
-	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.16, w)
-	_rotate_bone_armature("Spine2", Vector3.UP, look_back * 0.28 * look_sign, w)
-	_rotate_bone_armature("Neck", Vector3.UP, look_back * 0.45 * look_sign, w)
-	_rotate_bone_armature("Head", Vector3.UP, look_back * 0.55 * look_sign, w)
-	_rotate_bone_armature("Head", Vector3.RIGHT, -0.16, w)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.08, w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, 0.06, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, look_back * 0.22 * look_sign, w)
+	_rotate_bone_armature("Neck", Vector3.UP, look_back * 0.36 * look_sign, w)
+	_rotate_bone_armature("Head", Vector3.UP, look_back * 0.44 * look_sign, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.14, w)
 
 func _pose_land_heavy(w: float, t: float) -> void:
 	# Deep impact squat steadying hands near wet cobbles after high drop
@@ -1247,6 +1262,55 @@ func _pose_sidestep_weave(w: float) -> void:
 	_aim_bone_to_dir("LeftArm", Vector3(0.46, -0.58, 0.66).normalized(), w * 0.76)
 	_aim_bone_to_dir("RightArm", Vector3(-0.34, -0.44, 0.82).normalized(), w * 0.76)
 	_apply_finger_curl(0.28 * w)
+
+func _pose_hide_crawl_enter(w: float, t: float) -> void:
+	# Realistic crate/alcove crawl-in: duck low, hands grip wooden crate lip, crawl head-first into opening!
+	var p := clampf(t, 0.0, 1.0)
+	var crawl_step := sin(p * PI * 2.0)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.28, 0.46, p), w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(0.20, 0.34, p), w)
+	_rotate_bone_armature("Spine2", Vector3.UP, crawl_step * 0.14, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.18, -0.32, p), w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.22, -0.38 + crawl_step * 0.10, 0.88).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.22, -0.38 - crawl_step * 0.10, 0.88).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.08, -0.68, 0.72).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.08, -0.68, 0.72).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.14, -0.48, 0.86).normalized(), w * 0.85)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.14, -0.58, 0.80).normalized(), w * 0.85)
+	_apply_finger_curl(0.55 * w)
+
+func _pose_hide_crawl_exit(w: float, t: float) -> void:
+	# Realistic crate/alcove crawl-out: peek carefully past opening, push off crate floor, step out crouched!
+	var p := clampf(t, 0.0, 1.0)
+	var rise := p * p * (3.0 - 2.0 * p)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, lerpf(0.42, 0.18, rise), w)
+	_rotate_bone_armature("Spine1", Vector3.RIGHT, lerpf(0.30, 0.12, rise), w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, lerpf(-0.26, -0.06, rise), w)
+	_rotate_bone_armature("Head", Vector3.UP, sin(p * PI) * 0.24, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.26, -0.52, 0.80).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.26, -0.52, 0.80).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.12, -0.76, 0.62).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.12, -0.76, 0.62).normalized(), w)
+	_apply_finger_curl(0.32 * w)
+
+func _pose_caught_struggle(w: float) -> void:
+	# Helpless dangling struggle in the Alley Cat's jaws: arched back, kicking legs, flailing hands!
+	var kick := sin(_phase_time * 18.0)
+	var thrash := cos(_phase_time * 14.0)
+	_rotate_bone_armature("Spine", Vector3.RIGHT, -0.22 + kick * 0.12, w)
+	_rotate_bone_armature("Spine1", Vector3.FORWARD, thrash * 0.22, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, kick * 0.26, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.34, w)
+	_rotate_bone_armature("Head", Vector3.UP, -thrash * 0.30, w)
+	_aim_bone_to_dir("LeftArm", Vector3(0.56, 0.42 + kick * 0.34, 0.60).normalized(), w)
+	_aim_bone_to_dir("RightArm", Vector3(-0.56, 0.42 - kick * 0.34, 0.60).normalized(), w)
+	_aim_bone_to_dir("LeftForeArm", Vector3(0.30, 0.78, 0.52).normalized(), w)
+	_aim_bone_to_dir("RightForeArm", Vector3(-0.30, 0.78, 0.52).normalized(), w)
+	_aim_bone_to_dir("LeftUpLeg", Vector3(0.18, -0.66 + kick * 0.32, 0.62 * kick).normalized(), w)
+	_aim_bone_to_dir("RightUpLeg", Vector3(-0.18, -0.66 - kick * 0.32, -0.62 * kick).normalized(), w)
+	_aim_bone_to_dir("LeftLeg", Vector3(0.10, -0.82, -0.52 + kick * 0.35).normalized(), w)
+	_aim_bone_to_dir("RightLeg", Vector3(-0.10, -0.82, -0.52 - kick * 0.35).normalized(), w)
+	_apply_finger_curl(0.14 * w)
 
 # =============================================================================
 # LOW-LEVEL ARMATURE-SPACE SKELETON HELPERS

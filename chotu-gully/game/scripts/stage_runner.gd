@@ -94,7 +94,7 @@ var _hud: HudPostProcessController = null
 func _ready() -> void:
 	GullyAudioManager.stop_all_spatial_loops()
 	TutorialPromptZone.reset_session_tutorials()
-	GrayboxStageFactory.setup_monsoon_environment(self)
+	GrayboxStageFactory.setup_monsoon_environment(self, stage_id)
 
 	# Mount HUD BEFORE stage triggers & Chotu so initial key-hint prompts & ESC pause work from frame 1!
 	_hud = HudPostProcessController.new()
@@ -201,7 +201,6 @@ func _build_gym() -> Vector3:
 		{"box_size": Vector3(4.0, 2.0, 2.5), "solid_size": Vector3(4.0, 2.0, 2.5), "roughness": 0.75}
 	)
 	GrayboxStageFactory.add_climbable(self, "GymCable", Vector3(42.0, 2.2, 0.0), Vector3(1.0, 4.4, 1.2), "Climb Cable", "catenary_cable.glb")
-	GrayboxStageFactory.add_ground_mist_band(self, "GymMist_01", Vector3(16.0, 0.22, -0.4), Vector2(28.0, 4.6), 0.16)
 	GrayboxStageFactory.add_awning_rain_runoff(self, "GymShutterRunoff", Vector3(16.0, 2.15, 0.6), 4.2)
 	# Wide courtyard zone in the Gym for testing 4-directional W/A/S/D movement & 360 facing
 	GrayboxStageFactory.add_depth_walk_zone(
@@ -322,7 +321,7 @@ func _build_stage_01() -> Vector3:
 		{"roughness": 0.86, "fit_solid_to_aabb": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
-		self, "ScrapTires_PaanWest", Vector3(38.4, 0.0, -2.22), S02_TIRES, 1.62, -32.0,
+		self, "ScrapTires_PaanWest", Vector3(37.4, 0.0, -2.22), S02_TIRES, 1.62, -32.0,
 		{"roughness": 0.82, "fit_solid_to_aabb": true}
 	)
 	GrayboxStageFactory.add_glb_prop(
@@ -530,32 +529,15 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 	GrayboxStageFactory.add_hiding_spot(
-		self, "HideSpot_PaanAlcove", Vector3(40.0, 0.0, -0.68), "Paan Stall Crate",
+		self, "HideSpot_PaanAlcove", Vector3(41.2, 0.0, -0.68), "Paan Stall Crate",
 		Vector3(0.0, 0.0, -0.52), Vector3(0.0, 0.0, 0.54), Vector3(2.0, 1.85, 2.1), "crate"
 	)
 
-	# Walkable stone steps climbing up to the Stage 01 Electric Meter Box so Chotu steps UP to chest height before opening door & cutting wire!
-	var s01_meter_ramp := GrayboxStageFactory.add_smooth_step_ramp(self, "S01_MeterStepsRamp", 46.15, 47.45, 0.0, 0.66, 1.10)
-	s01_meter_ramp.position.z = -1.62
-	var s01_meter_landing := StaticBody3D.new()
-	s01_meter_landing.name = "S01_MeterStepLanding"
-	s01_meter_landing.collision_layer = 1
-	s01_meter_landing.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
-	s01_meter_landing.position = Vector3(48.05, 0.33, -1.62)
-	var s01_ml_col := CollisionShape3D.new()
-	var s01_ml_box := BoxShape3D.new()
-	s01_ml_box.size = Vector3(1.25, 0.66, 1.05)
-	s01_ml_col.shape = s01_ml_box
-	s01_meter_landing.add_child(s01_ml_col)
-	add_child(s01_meter_landing)
-	GrayboxStageFactory.add_glb_prop(
-		self, "S01_MeterStoneSteps_Visual", Vector3(47.35, 0.0, -1.62), S01_STEPS, 0.68, -90.0,
-		{"box_size": Vector3(2.55, 0.68, 1.08), "roughness": 0.72, "enable_rim": true}
-	)
+	# Elevated Real GLB Electric Meter Box with built-in Wooden Ladder safely WEST of the sleeping Hound!
 	var s01_meter_box := GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"ElectricMeterBox_01",
-		Vector3(48.05, 0.68, -2.18),
+		Vector3(39.35, 0.92, -2.26),
 		"Cut Meter Wire",
 		"Wire snipped! The courtyard sodium lamp sparks dark — slip past the stray hound in shadow.",
 		S02_METER,
@@ -565,27 +547,28 @@ func _build_stage_01() -> Vector3:
 			"inspected_label": "Reconnect Wire",
 			"sfx_id": "sfx_s2_valve_wheel_turn_oneshot",
 			"highlight_color": Color(0.55, 0.82, 1.0),
-			"highlight_energy": 1.1,
+			"highlight_energy": 0.0,
+			"no_light": true,
 			"roughness": 0.52,
 			"metallic": 0.4,
 			"solid_body": true,
-			"trigger_size": Vector3(1.9, 1.9, 1.6),
-			"trigger_offset": Vector3(0.0, 0.45, 0.62),
+			"trigger_size": Vector3(2.2, 2.4, 2.1),
+			"trigger_offset": Vector3(0.0, 0.25, 0.72),
 		}
 	)
-	s01_meter_box.stand_y_offset = -0.02
-	s01_meter_box.stand_z_offset = 0.56
+	s01_meter_box.floor_y = 0.0
+	s01_meter_box.stand_y_offset = -0.10
+	s01_meter_box.stand_z_offset = 0.52
 	s01_meter_box.toggle_light_paths.append(s01_meter_box.get_path_to(paan_flood))
-	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_01", Vector3(48.05, 1.32, -1.82))
 
 	GrayboxStageFactory.add_carryable_prop(self, "S01_CarryLota", Vector3(38.0, 0.16, 0.28), "Brass Lota", "lota")
 
-	# Active Stray Hound Stalker sleeping/prowling in the Paan Courtyard!
+	# Active Stray Hound Stalker sleeping/prowling safely east of the Meter Box in the Paan Courtyard!
 	var s01_dog := DOG_SCENE.instantiate() as DogStalker
 	s01_dog.name = "DogStalker_S01"
-	s01_dog.position = Vector3(47.4, 0.0, -0.42)
-	s01_dog.patrol_min_x = 39.5
-	s01_dog.patrol_max_x = 54.5
+	s01_dog.position = Vector3(48.8, 0.0, -0.45)
+	s01_dog.patrol_min_x = 42.0
+	s01_dog.patrol_max_x = 55.2
 	s01_dog.patrol_min_z = -0.95
 	s01_dog.patrol_max_z = 1.20
 	s01_dog.start_sleeping = true
@@ -616,8 +599,6 @@ func _build_stage_01() -> Vector3:
 		Vector3(0.80, 1.25, 6.4), 35.0, -8.5
 	)
 
-	GrayboxStageFactory.add_ground_mist_band(self, "S01_Mist_Alley", Vector3(18.0, 0.22, -0.4), Vector2(30.0, 4.6), 0.14)
-	GrayboxStageFactory.add_ground_mist_band(self, "S01_Mist_Drain", Vector3(68.0, 0.25, -0.3), Vector2(28.0, 4.8), 0.16, Color(0.38, 0.56, 0.74, 1.0))
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_ShutterRunoff", Vector3(32.0, 2.22, 0.62), 4.2)
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S01_PaanRunoff", Vector3(43.2, 3.60, -0.78), 3.6)
 
@@ -711,7 +692,7 @@ func _build_stage_01() -> Vector3:
 	GrayboxStageFactory.add_smooth_step_ramp(self, "MossyStepsRamp", 91.2, 95.9, 0.0, 1.20, 3.2)
 	GrayboxStageFactory.add_glb_prop(
 		self, "MossyStoneSteps_Visual", Vector3(93.6, 0.0, -0.05), S01_STEPS, 1.24, -90.0,
-		{"box_size": Vector3(4.85, 1.24, 3.25), "roughness": 0.68, "enable_rim": true}
+		{"box_size": Vector3(4.85, 1.24, 3.25), "roughness": 0.68, "enable_rim": true, "no_collision": true}
 	)
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "ElevatedLanding_01", 95.9, 111.5, 1.2, 3.6, S01_COBBLE)
 
@@ -738,7 +719,6 @@ func _build_stage_01() -> Vector3:
 		self, "DepthZone_S01_HaveliLanding", "Haveli Landing",
 		Vector3(101.8, 2.4, 0.0), Vector3(10.5, 3.4, 3.6), -1.10, 1.10, 0.0
 	)
-	GrayboxStageFactory.add_ground_mist_band(self, "S01_Mist_Vista", Vector3(102.0, 1.42, -0.3), Vector2(18.0, 4.4), 0.14, Color(0.68, 0.58, 0.44, 1.0))
 
 	# Warm exit portal + SOLID RightExitStormGrate directly behind it so Chotu can NEVER walk off the end!
 	GrayboxStageFactory.add_exit_portal(self, 1, Vector3(107.8, 2.7, 0.0))
@@ -755,36 +735,51 @@ func _build_stage_01() -> Vector3:
 
 func _build_stage_02() -> Vector3:
 	# =========================================================================
-	# STAGE 02: AUTO-RICKSHAW YARD & CHAI OUTSKIRTS (X = 110 -> 230) — 3D PARALLAX YARD
+	# STAGE 02: COLD INDUSTRIAL AUTO-RICKSHAW SCRAPYARD (X = 110 -> 230)
+	# Visually distinct cold slate-teal concrete yard with mercury-vapor lamps & tin repair sheds!
 	# =========================================================================
-	var s02_wall_tint := Color(0.76, 0.70, 0.68)
-	# Rear Lakhori brick wall split cleanly around 4 Z-axis Old Delhi cross-alleys + Colossus Yard Breach Alley!
+	var s02_wall_tint := Color(0.46, 0.56, 0.62)
+	# Rear weathered industrial yard wall split cleanly around 4 Z-axis cross-lanes + Colossus Yard Breach!
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 102.0, 120.8, 0.0, -3.15, S01_WALL, s02_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_YardEntry", 122.8, 0.0, 4.0, 13.5, true, true,
-		{"wall_tint": s02_wall_tint, "lamp_color": Color(1.0, 0.68, 0.28), "lamp_energy": 2.3}
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.56, 0.88, 0.96), "lamp_energy": 2.4}
 	)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 124.8, 140.7, 0.0, -3.15, S01_WALL, s02_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_FloodCross", 142.8, 0.0, 4.2, 14.5, true, true,
-		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.72, 0.84, 1.0), "lamp_energy": 2.1}
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.62, 0.92, 0.86), "lamp_energy": 2.2}
 	)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 144.9, 162.9, 0.0, -3.15, S01_WALL, s02_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_CrateLane", 165.0, 0.0, 4.2, 14.0, true, true,
-		{"wall_tint": s02_wall_tint, "lamp_color": Color(1.0, 0.64, 0.24), "lamp_energy": 2.3}
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.84, 0.94, 0.68), "lamp_energy": 2.3}
 	)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 167.1, 183.6, 0.0, -3.15, S01_WALL, s02_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_ColossusYardLair", 186.0, 0.0, 4.8, 14.5, false, false,
-		{"wall_tint": Color(0.68, 0.60, 0.58), "lamp_color": Color(1.0, 0.44, 0.22), "lamp_energy": 2.5, "second_archway": false}
+		{"wall_tint": Color(0.42, 0.50, 0.56), "lamp_color": Color(0.98, 0.50, 0.28), "lamp_energy": 2.5, "second_archway": false}
 	)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 188.4, 198.7, 0.0, -3.15, S01_WALL, s02_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_BazaarPass", 200.8, 0.0, 4.2, 14.0, true, true,
-		{"wall_tint": s02_wall_tint, "lamp_color": Color(1.0, 0.66, 0.26), "lamp_energy": 2.4}
+		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.58, 0.88, 0.96), "lamp_energy": 2.4}
 	)
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 202.9, 236.0, 0.0, -3.15, S01_WALL, s02_wall_tint)
+
+	# Corrugated tin industrial scrapyard repair-bay overhangs along the yard wall (unmistakable Stage 02 silhouette!)
+	GrayboxStageFactory.add_glb_prop(
+		self, "YardRepairBayShed_01", Vector3(116.5, 0.0, -2.35), S02_AWNING, 3.65, 0.0,
+		{"roughness": 0.58, "metallic": 0.42, "solid_size": Vector3(3.2, 0.75, 1.45), "solid_offset": Vector3(0.0, 3.15, 0.0)}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "YardRepairBayShed_02", Vector3(135.2, 0.0, -2.35), S02_AWNING, 3.65, 0.0,
+		{"roughness": 0.58, "metallic": 0.42, "solid_size": Vector3(3.2, 0.75, 1.45), "solid_offset": Vector3(0.0, 3.15, 0.0)}
+	)
+	GrayboxStageFactory.add_glb_prop(
+		self, "YardRepairBayShed_03", Vector3(174.5, 0.0, -2.35), S02_AWNING, 3.65, 0.0,
+		{"roughness": 0.58, "metallic": 0.42, "solid_size": Vector3(3.2, 0.75, 1.45), "solid_offset": Vector3(0.0, 3.15, 0.0)}
+	)
 
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WalkFloor_02A", 104.0, 236.0, 0.0, 3.8, S01_COBBLE)
 	GrayboxStageFactory.add_foreground_parallax_framing(self, 108.0, 234.0, 0.0)
@@ -794,7 +789,7 @@ func _build_stage_02() -> Vector3:
 	# First-Time Contextual AAA Button Indicators for Stage 02 mechanics
 	GrayboxStageFactory.add_tutorial_prompt_zone(
 		self, "s02_meter_power", Vector3(127.0, 1.0, 0.0), Vector3(3.4, 2.6, 3.6),
-		"W  ·  E", "Cut Yard Floodlight Power", "Step up with [W] and press [E] at the sparking meter box to kill the floodlight.",
+		"W  ·  E", "Cut Yard Floodlight Power", "Approach the wooden ladder and press [E] to climb and cut the meter wire.",
 		&"", &"interact"
 	)
 	GrayboxStageFactory.add_tutorial_prompt_zone(
@@ -814,13 +809,13 @@ func _build_stage_02() -> Vector3:
 		{"solid_size": Vector3(1.0, 4.2, 4.2), "roughness": 0.62, "metallic": 0.35}
 	)
 
-	# Yard Lighting Pools (including a bright floodlight controlled by the Electric Meter Box!)
-	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Entry", Vector3(114.0, 3.8, -2.20), Color(1.0, 0.70, 0.30), 2.4, 11.0)
-	var yard_flood := GrayboxStageFactory.add_warm_lantern(self, "YardFloodlight_Switchable", Vector3(136.0, 4.7, -1.95), Color(0.88, 0.94, 1.0), 3.4, 15.5)
-	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Awning", Vector3(154.0, 3.5, -1.55), Color(1.0, 0.62, 0.24), 2.3, 10.5)
-	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Shell", Vector3(178.0, 3.8, -2.15), Color(1.0, 0.68, 0.28), 2.4, 11.0)
-	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Chai", Vector3(198.0, 3.9, -2.10), Color(1.0, 0.66, 0.26), 2.7, 12.0)
-	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Exit", Vector3(222.0, 5.2, -2.05), Color(1.0, 0.72, 0.30), 3.0, 14.0)
+	# Cold Industrial Mercury-Vapor & Pale Sodium Yard Lighting Pools (unmistakably different from Stage 01!)
+	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Entry", Vector3(114.0, 3.8, -2.20), Color(0.56, 0.88, 0.96), 2.5, 12.0)
+	var yard_flood := GrayboxStageFactory.add_warm_lantern(self, "YardFloodlight_Switchable", Vector3(136.0, 4.7, -1.95), Color(0.76, 0.94, 1.0), 3.4, 15.5)
+	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Awning", Vector3(154.0, 3.5, -1.55), Color(0.84, 0.96, 0.68), 2.4, 11.5)
+	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Shell", Vector3(178.0, 3.8, -2.15), Color(0.54, 0.86, 0.96), 2.5, 12.0)
+	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Chai", Vector3(198.0, 3.9, -2.10), Color(0.92, 0.88, 0.56), 2.7, 12.5)
+	GrayboxStageFactory.add_warm_lantern(self, "YardLantern_Exit", Vector3(222.0, 5.2, -2.05), Color(0.62, 0.90, 1.0), 3.0, 14.0)
 
 	# Beat 2A: Grounded DelhiAutoRickshaw_01 Crawlspace + HidingSpot
 	var rickshaw_vis := GrayboxStageFactory.add_glb_crawlspace(
@@ -855,48 +850,13 @@ func _build_stage_02() -> Vector3:
 		Vector3(118.0, 1.0, 0.0), Vector3(6.6, 2.6, 3.2), -0.95, 0.95, 0.0
 	)
 
-	GrayboxStageFactory.add_inspectable_clue(
-		self,
-		"RickshawClue_02",
-		Vector3(115.0, 0.0, -0.35),
-		"Check Rickshaw",
-		"Engine ticking warm on brick repair blocks. Slip low beneath its chassis or hide in cover if the hound charges.",
-		"",
-		0.5,
-		0.0,
-		{
-			"inspected_label": "Warm Auto-Rickshaw",
-			"highlight_color": Color(1.0, 0.82, 0.36),
-			"highlight_energy": 0.5,
-			"trigger_size": Vector3(2.0, 1.8, 2.2),
-		}
-	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_02A", 2, Vector3(118.0, 0.2, 0.0))
 
-	# Walkable stone steps leading up to the Stage 02 Electric Meter Box so Chotu climbs up to chest height before opening door & cutting wire!
-	var s02_meter_ramp := GrayboxStageFactory.add_smooth_step_ramp(self, "S02_MeterStepsRamp", 125.10, 126.40, 0.0, 0.68, 1.12)
-	s02_meter_ramp.position.z = -1.62
-	var s02_meter_landing := StaticBody3D.new()
-	s02_meter_landing.name = "S02_MeterStepLanding"
-	s02_meter_landing.collision_layer = 1
-	s02_meter_landing.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
-	s02_meter_landing.position = Vector3(127.0, 0.34, -1.62)
-	var s02_ml_col := CollisionShape3D.new()
-	var s02_ml_box := BoxShape3D.new()
-	s02_ml_box.size = Vector3(1.28, 0.68, 1.08)
-	s02_ml_col.shape = s02_ml_box
-	s02_meter_landing.add_child(s02_ml_col)
-	add_child(s02_meter_landing)
-	GrayboxStageFactory.add_glb_prop(
-		self, "S02_MeterStoneSteps_Visual", Vector3(126.30, 0.0, -1.62), S01_STEPS, 0.70, -90.0,
-		{"box_size": Vector3(2.60, 0.70, 1.10), "roughness": 0.72, "enable_rim": true}
-	)
-
-	# Interactive Sparking Delhi Electric Meter Box bolted flush onto rear brick wall (with solid body & animated hinged door!)
+	# Elevated Real GLB Electric Meter Box with built-in Wooden Ladder & animated GLB front door!
 	var meter_box := GrayboxStageFactory.add_inspectable_clue(
 		self,
 		"ElectricMeterBox_02",
-		Vector3(127.0, 0.70, -2.18),
+		Vector3(127.0, 0.92, -2.26),
 		"Cut Meter Wire",
 		"Wire snipped! The harsh yard floodlight dies — shadows cover your approach.",
 		S02_METER,
@@ -906,19 +866,19 @@ func _build_stage_02() -> Vector3:
 			"inspected_label": "Reconnect Wire",
 			"sfx_id": "sfx_s2_valve_wheel_turn_oneshot",
 			"highlight_color": Color(0.55, 0.82, 1.0),
-			"highlight_energy": 1.2,
+			"highlight_energy": 0.0,
+			"no_light": true,
 			"roughness": 0.52,
 			"metallic": 0.4,
 			"solid_body": true,
-			"trigger_size": Vector3(2.0, 2.0, 1.7),
-			"trigger_offset": Vector3(0.0, 0.45, 0.62),
+			"trigger_size": Vector3(2.2, 2.4, 2.1),
+			"trigger_offset": Vector3(0.0, 0.25, 0.72),
 		}
 	)
-	meter_box.stand_y_offset = -0.02
-	meter_box.stand_z_offset = 0.56
+	meter_box.floor_y = 0.0
+	meter_box.stand_y_offset = -0.10
+	meter_box.stand_z_offset = 0.52
 	meter_box.toggle_light_paths.append(meter_box.get_path_to(yard_flood))
-	GrayboxStageFactory.add_warm_lantern(self, "MeterSparkLight", Vector3(127.0, 1.82, -1.78), Color(0.52, 0.84, 1.0), 1.4, 5.2, true, false)
-	GrayboxStageFactory.add_meter_spark_vfx(self, "VFX_MeterBoxSparks_02", Vector3(127.0, 1.42, -1.80))
 
 	# Wide Contextual 4-Way Yard covering Meter Box (X=127), Tin Cans (138), Dog Awning (154) & Veg Crate (165)!
 	GrayboxStageFactory.add_depth_walk_zone(
@@ -928,8 +888,6 @@ func _build_stage_02() -> Vector3:
 	# Purposeful throwables placed right in cover pockets before the Dog Stalker
 	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryKulhad", Vector3(123.6, 0.16, -0.32), "Clay Kulhad", "kulhad")
 	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryLota", Vector3(145.6, 0.16, 0.45), "Brass Lota", "lota")
-	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardA", Vector3(135.0, 0.22, -0.35), Vector2(36.0, 4.8), 0.16)
-	GrayboxStageFactory.add_ground_mist_band(self, "S02_Mist_YardB", Vector3(186.0, 0.22, -0.35), Vector2(38.0, 4.8), 0.15)
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S02_DogAwningRunoff", Vector3(154.0, 3.38, -0.58), 4.4)
 
 	GrayboxStageFactory.add_puddle(self, "PuddleZone_02A", 132.0, 0.0, 2.8)
@@ -1230,7 +1188,7 @@ func _build_stage_03() -> Vector3:
 	GrayboxStageFactory.add_smooth_step_ramp(self, "TiltedTeaTrayRamp", 299.2, 303.6, 2.90, 3.45, 2.6)
 	GrayboxStageFactory.add_glb_prop(
 		self, "TiltedTeaTray_Visual", Vector3(301.4, 2.90, -0.04), S03_TEA_TRAY, 0.72, 0.0,
-		{"box_size": Vector3(4.5, 0.65, 2.6), "roughness": 0.34, "metallic": 0.72, "enable_rim": true}
+		{"box_size": Vector3(4.5, 0.65, 2.6), "roughness": 0.34, "metallic": 0.72, "enable_rim": true, "no_collision": true}
 	)
 
 	GrayboxStageFactory.add_glb_push_crate(self, "AluminumKettleProp", Vector3(316.0, 3.40, 0.0), 307.0, 333.5, S03_KETTLE)
@@ -1240,14 +1198,13 @@ func _build_stage_03() -> Vector3:
 	GrayboxStageFactory.add_smooth_step_ramp(self, "KulhadStepsRamp", 340.5, 345.0, 2.90, 4.05, 2.8)
 	GrayboxStageFactory.add_glb_prop(
 		self, "KulhadStepPlatforms_Exit", Vector3(342.8, 2.90, -0.06), S03_KULHAD_STEPS, 1.28, 0.0,
-		{"box_size": Vector3(4.6, 1.24, 2.8), "roughness": 0.72, "enable_rim": true}
+		{"box_size": Vector3(4.6, 1.24, 2.8), "roughness": 0.72, "enable_rim": true, "no_collision": true}
 	)
 	GrayboxStageFactory.add_tiled_deck_glb(
 		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 4.2
 	)
 
-	# Atmospheric mist, 4D counter plazas, purposeful throwable decoys & Old Delhi wildlife
-	GrayboxStageFactory.add_ground_mist_band(self, "S03_SteamMist", Vector3(290.0, 3.12, -0.3), Vector2(68.0, 4.6), 0.16, Color(0.76, 0.68, 0.56, 1.0))
+	# 4D counter plazas, purposeful throwable decoys & Old Delhi wildlife
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaA", "Chai Counter Plaza", Vector3(248.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaB", "Kettle Deck", Vector3(316.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryKulhad", Vector3(243.5, 3.06, 0.0), "Chai Kulhad", "kulhad")
@@ -1278,7 +1235,7 @@ func _build_stage_04() -> Vector3:
 
 	GrayboxStageFactory.add_glb_prop(
 		self, "PaintedHalwaiSignboard", Vector3(368.0, 5.25, -2.28), S04_SIGNBOARD, 2.15, 0.0,
-		{"roughness": 0.58, "enable_rim": true}
+		{"roughness": 0.58, "enable_rim": true, "no_collision": true}
 	)
 
 	# Open Turmeric Sacks & Steaming Copper Milk Cauldron on entry marble slab
@@ -1286,7 +1243,6 @@ func _build_stage_04() -> Vector3:
 		self, "OpenTurmericSack_Entry", Vector3(360.5, 2.90, -2.16), S04_TURMERIC_SACK, 1.65, 18.0,
 		{"roughness": 0.86, "solid_size": Vector3(1.45, 1.65, 1.20), "enable_rim": true}
 	)
-	GrayboxStageFactory.add_spice_dust_vfx(self, "VFX_TurmericDust_Entry", Vector3(364.0, 4.2, -0.8), 16.0, Color(0.98, 0.72, 0.18))
 
 	GrayboxStageFactory.add_glb_prop(
 		self, "CopperMilkCauldron_Entry", Vector3(379.5, 2.90, -2.14), S04_CAULDRON, 2.25, -14.0,
@@ -1300,7 +1256,7 @@ func _build_stage_04() -> Vector3:
 		var kx := 394.5 + float(k) * 11.0
 		GrayboxStageFactory.add_glb_prop(
 			self, "BoilingIronKadhai_%02d" % k, Vector3(kx, 0.25, -0.35), S04_KADHAI, 2.45, float(k) * 28.0,
-			{"roughness": 0.42, "metallic": 0.65}
+			{"roughness": 0.42, "metallic": 0.65, "no_collision": true}
 		)
 		GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_KadhaiSteam_%02d" % k, Vector3(kx, 1.75, -0.15), 2.1, Color(0.98, 0.84, 0.56))
 		GrayboxStageFactory.add_angithi_ember_vfx(self, "VFX_KadhaiCoals_%02d" % k, Vector3(kx, 0.85, -0.35))
@@ -1371,7 +1327,6 @@ func _build_stage_04() -> Vector3:
 		self, "OpenTurmericSack_Lane", Vector3(419.0, 2.90, -2.18), S04_TURMERIC_SACK, 1.55, -24.0,
 		{"roughness": 0.86, "solid_size": Vector3(1.40, 1.55, 1.15)}
 	)
-	GrayboxStageFactory.add_spice_dust_vfx(self, "VFX_TurmericDust_Lane", Vector3(438.0, 4.3, -0.6), 34.0, Color(0.96, 0.62, 0.18))
 
 	# Glass Candy Jars GLB Crawlspace (0.54m snug clearance shielding Chotu from AlleyCat_04 overhead!)
 	GrayboxStageFactory.add_glb_crawlspace(
@@ -1421,7 +1376,6 @@ func _build_stage_04() -> Vector3:
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_02", Vector3(461.5, 4.82, -1.78), 0.90, Color(0.98, 0.95, 0.88))
 
 	# Pushable Brass Thali Stack (real GLB) + 4D Halwai Courtyard + throwable Spice Jar + Wildlife
-	GrayboxStageFactory.add_ground_mist_band(self, "S04_SpiceMist", Vector3(440.0, 3.12, -0.3), Vector2(54.0, 4.6), 0.15, Color(0.76, 0.56, 0.32, 1.0))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S04_SpiceYard", "Halwai Courtyard", Vector3(438.0, 4.1, 0.0), Vector3(38.0, 3.4, 3.6), -1.15, 1.15, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(422.0, 3.06, 0.0), "Spice Jar", "kulhad")
 	GrayboxStageFactory.add_carryable_prop(self, "S04_BrassLota", Vector3(446.0, 3.06, -0.35), "Halwai Lota", "lota")
@@ -1462,7 +1416,7 @@ func _build_stage_05() -> Vector3:
 	)
 	GrayboxStageFactory.add_glb_prop(
 		self, "HangingTarpCanopy_01", Vector3(494.0, 2.85, -0.65), S05_TARP_CANOPY, 1.65, 0.0,
-		{"roughness": 0.82, "cast_shadow": false}
+		{"roughness": 0.82, "cast_shadow": false, "no_collision": true}
 	)
 	GrayboxStageFactory.add_glb_crawlspace(
 		self, "HangingSariCover_01", 494.0, 0.0, 4.4, 0.54, 2.25, S05_SARI_CURTAINS, 0.0, "sfx_s1_jute_sack_rustle_oneshot",
@@ -1521,7 +1475,6 @@ func _build_stage_05() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_02", Vector3(514.0, 4.1, -2.05), Color(1.0, 0.66, 0.30), 2.4, 11.5)
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_03", Vector3(548.0, 4.0, -2.05), Color(1.0, 0.68, 0.28), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_04", Vector3(578.0, 4.1, -2.05), Color(1.0, 0.70, 0.32), 2.6, 12.5)
-	GrayboxStageFactory.add_ground_mist_band(self, "S05_ClothMist", Vector3(536.0, 0.22, -0.3), Vector2(56.0, 4.6), 0.14)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S05_TailorYard", "Tailor's Courtyard", Vector3(550.0, 1.2, 0.0), Vector3(42.0, 3.4, 3.8), -1.25, 1.20, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S05_CarryLota", Vector3(531.5, 0.16, -0.30), "Brass Lota", "lota")
 	GrayboxStageFactory.add_decor_box(self, "S05_TailorShelf", Vector3(506.0, 3.33, -2.20), Vector3(6.8, 0.24, 0.95), Color(0.26, 0.20, 0.22))
@@ -1549,7 +1502,7 @@ func _build_stage_06() -> Vector3:
 	for fx in [602.0, 624.0, 646.0, 672.0, 696.0]:
 		GrayboxStageFactory.add_glb_prop(
 			self, "S06_UpperFacade_%d" % int(fx), Vector3(fx, 3.6, -2.55), S06_UPPER_FACADE, 5.4, 0.0,
-			{"roughness": 0.80, "enable_rim": true}
+			{"roughness": 0.80, "enable_rim": true, "no_collision": true}
 		)
 
 	GrayboxStageFactory.add_tiled_cobble_floor(self, "WireBaseFloor", 588.0, 626.0, 0.0, 3.8, S01_COBBLE)
@@ -1621,8 +1574,6 @@ func _build_stage_06() -> Vector3:
 		self, "JharokhaBalcony", 664.0, 708.0, 3.60, 2.8, S06_TIN_ROOF, Color(0.32, 0.28, 0.26), 0.54, 5.2
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_06B", 6, Vector3(668.0, 3.8, 0.0))
-	GrayboxStageFactory.add_meter_spark_vfx(self, "S06_WireSparks_01", Vector3(632.0, 4.4, -0.4))
-	GrayboxStageFactory.add_meter_spark_vfx(self, "S06_WireSparks_02", Vector3(658.0, 4.2, -0.4))
 	GrayboxStageFactory.add_awning_rain_runoff(self, "S06_TinRoofRunoff", Vector3(636.0, 3.6, 1.2), 14.0)
 	GrayboxStageFactory.add_warm_lantern(self, "S06_WireLantern_01", Vector3(616.0, 4.8, -1.9), Color(1.0, 0.72, 0.34), 2.5, 12.0)
 	GrayboxStageFactory.add_warm_lantern(self, "S06_WireLantern_02", Vector3(652.0, 6.2, -1.9), Color(0.56, 0.78, 1.0), 2.2, 12.0, true, true)
@@ -1669,7 +1620,6 @@ func _build_stage_07() -> Vector3:
 	_spawn_ambient_cat("AmbientCat_Parapet", Vector3(750.0, 3.80, -1.25), 5.0, 1.8)
 	_spawn_ambient_crow("AmbientCrow_Chimney", Vector3(760.2, 6.56, -0.55))
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S07_Terrace", "Rooftop Terrace", Vector3(804.0, 5.0, 0.0), Vector3(32.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S07_RooftopMist", Vector3(772.0, 4.1, -0.3), Vector2(64.0, 4.8), 0.16)
 	GrayboxStageFactory.add_crawlspace(self, "BambooCharpaiCover", 814.0, 3.8, 3.6, 0.54, 0.72, Color(0.42, 0.32, 0.22), "s07_bamboo_charpai_bed.glb")
 	GrayboxStageFactory.add_exit_portal(self, 7, Vector3(828.0, 5.2, 0.0))
 	return Vector3(712.0, 4.0, 0.0)
@@ -1723,7 +1673,6 @@ func _build_stage_08() -> Vector3:
 	_spawn_ambient_rats("S08_PierRats", Vector3(842.0, 0.0, -1.10), 4)
 	GrayboxStageFactory.add_decor_box(self, "S08_DrainPipePerch", Vector3(890.0, 2.92, -2.25), Vector3(1.6, 0.24, 1.0), Color(0.24, 0.26, 0.28))
 	_spawn_ambient_crow("S08_NalaCrow", Vector3(890.0, 3.04, -2.05))
-	GrayboxStageFactory.add_ground_mist_band(self, "S08_NalaMist", Vector3(892.0, -0.55, -0.2), Vector2(88.0, 5.2), 0.16, Color(0.36, 0.54, 0.70, 1.0))
 	GrayboxStageFactory.add_climbable(self, "CulvertExitLadder", Vector3(944.0, 2.2, 0.0), Vector3(1.2, 4.6, 1.2), "Climb Out", "s08_culvert_exit_grate_ladder.glb")
 	GrayboxStageFactory.add_exit_portal(self, 8, Vector3(948.0, 2.5, 0.0))
 	return Vector3(832.0, 0.2, 0.0)
@@ -1767,7 +1716,6 @@ func _build_stage_09() -> Vector3:
 	)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_01", Vector3(984.0, 4.4, -2.1), Color(1.0, 0.70, 0.30), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_02", Vector3(1036.0, 4.6, -2.1), Color(1.0, 0.66, 0.26), 2.8, 13.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S09_PressMist", Vector3(1018.0, 0.22, -0.3), Vector2(56.0, 4.8), 0.16)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S09_RaddiYard", "Raddi Press Yard", Vector3(1022.0, 1.2, 0.0), Vector3(34.0, 3.4, 3.6), -1.20, 1.20, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S09_CarryLota", Vector3(1012.0, 0.16, 0.0), "Brass Lota", "lota")
 	_spawn_ambient_rats("S09_PaperRats", Vector3(982.0, 0.0, -1.15), 4)
@@ -1814,7 +1762,6 @@ func _build_stage_10() -> Vector3:
 
 	GrayboxStageFactory.add_warm_lantern(self, "HaveliLantern_01", Vector3(1088.0, 4.6, -2.1), Color(1.0, 0.72, 0.30), 3.0, 14.0)
 	GrayboxStageFactory.add_warm_lantern(self, "HaveliLantern_02", Vector3(1148.0, 4.6, -2.1), Color(1.0, 0.68, 0.28), 3.0, 14.0)
-	GrayboxStageFactory.add_ground_mist_band(self, "S10_HaveliMist", Vector3(1134.0, 0.24, -0.3), Vector2(76.0, 5.2), 0.16)
 	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S10_HaveliCourtyard", "Haveli Courtyard", Vector3(1102.0, 1.2, 0.0), Vector3(50.0, 3.6, 4.0), -1.40, 1.35, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S10_CarryLota", Vector3(1086.0, 0.16, -0.35), "Brass Lota", "lota")
 	_spawn_ambient_pigeons("S10_CourtyardPigeons", Vector3(1084.0, 0.0, -1.45), 4, 0.0, 2.0)

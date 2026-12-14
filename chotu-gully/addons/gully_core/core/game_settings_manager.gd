@@ -310,16 +310,22 @@ func _apply_graphics_to_node(node: Node) -> void:
 		env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		env.glow_enabled = bloom_enabled
 		env.ssao_enabled = (quality_preset >= 1)
-		env.ssil_enabled = (quality_preset >= 2)
-		env.ssr_enabled = (quality_preset >= 3)
-		env.volumetric_fog_enabled = (quality_preset >= 1 and rain_density >= 1)
+		env.ssil_enabled = false
+		env.ssr_enabled = false
+		env.volumetric_fog_enabled = false
+		env.fog_enabled = true
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_curve = 1.15
 		match rain_density:
 			0:
-				env.fog_density = minf(env.fog_density, 0.010)
+				env.fog_depth_begin = maxf(env.fog_depth_begin, 11.5)
+				env.fog_depth_end = maxf(env.fog_depth_end, 40.0)
 			1:
-				env.fog_density = clampf(env.fog_density, 0.011, 0.018)
+				env.fog_depth_begin = maxf(env.fog_depth_begin, 10.0)
+				env.fog_depth_end = maxf(env.fog_depth_end, 34.0)
 			_:
-				env.fog_density = clampf(env.fog_density, 0.014, 0.024)
+				env.fog_depth_begin = maxf(env.fog_depth_begin, 9.6)
+				env.fog_depth_end = maxf(env.fog_depth_end, 31.0)
 	elif node is DirectionalLight3D:
 		match shadow_quality:
 			0:

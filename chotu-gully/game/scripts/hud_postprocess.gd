@@ -1314,7 +1314,7 @@ func _death_caption_for_cause(cause: StringName) -> String:
 		&"giant_devour":
 			return "DEVOURED IN THE DARK"
 		&"alley_cat":
-			return "AMBUSHED FROM ABOVE"
+			return "CAUGHT BY THE ALLEY CAT"
 		&"rooftop_bandar":
 			return "PELTED BY THE MACAQUE"
 		&"steam_scald":

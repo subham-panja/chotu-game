@@ -11,7 +11,7 @@ extends CharacterBody3D
 # Atmospheric haunted stealth pacing — tuned 1:1 to tiny 0.66m Chotu's leg stride (ZERO sliding/gliding!)
 const WALK_SPEED := 0.86
 const CROUCH_SPEED := 0.50
-const SPRINT_SPEED := 1.78
+const SPRINT_SPEED := 1.36
 const GRAB_MOVE_SPEED := 0.52
 const HOLD_WALK_SPEED := 0.68
 const CLIMB_SPEED := 1.40
@@ -19,7 +19,7 @@ const CLIMB_SPEED := 1.40
 # Calibrated 1.0x animation ground coverage at 0.66m height (natural stride cadence, zero spin-wheel legs!)
 const WALK_ANIM_STRIDE_SPEED := 0.78
 const CROUCH_ANIM_STRIDE_SPEED := 0.48
-const SPRINT_ANIM_STRIDE_SPEED := 1.56
+const SPRINT_ANIM_STRIDE_SPEED := 1.38
 
 const GROUND_ACCEL := 10.5
 const GROUND_DECEL := 16.0
@@ -43,7 +43,7 @@ const THROW_SPEED_HORIZ := 7.4
 const THROW_SPEED_UP := 4.35
 const INSPECT_ANIM_SEC := 0.85
 const LEVER_ANIM_SEC := 0.95
-const METER_SEQ_SEC := 2.15
+const METER_SEQ_SEC := 2.95
 const DEATH_ANIM_SEC := 1.15
 const KNOCK_ANIM_SEC := 0.78
 const FEAR_FLINCH_SEC := 0.48
@@ -65,6 +65,7 @@ const DEFAULT_CHARACTER_GLB := "res://assets/characters/chotu_front.glb"
 enum LedgePhase { NONE, HANG, PULL_UP, SETTLE_DOWN }
 enum CarryPhase { NONE, PICKUP_DOWN, LIFT_UP, HOLDING, PUT_DOWN, THROW_WINDUP, THROW_RELEASE }
 enum ValvePhase { NONE, CLIMB_UP, CRANKING, DROP_DOWN }
+enum HidePhase { NONE, APPROACH_OPENING, CRAWL_IN, HIDING, CRAWL_OUT }
 
 @export var character_glb_path: String = DEFAULT_CHARACTER_GLB
 @export var model_target_height: float = 0.66
@@ -85,6 +86,7 @@ var is_in_puddle: bool = false
 var is_in_crawlspace: bool = false
 var is_hidden_in_spot: bool = false
 var is_grabbed_by_giant: bool = false
+var is_grabbed_by_cat: bool = false
 var is_climbing: bool = false
 var is_hoisting_ledge: bool = false
 var is_dead: bool = false
@@ -109,8 +111,12 @@ var _is_turning_valve: bool = false
 var _nearby_interactables: Array[Node] = []
 var _nearby_hiding_spots: Array[HidingSpot] = []
 var _active_hiding_spot: HidingSpot = null
+var _hide_phase: HidePhase = HidePhase.NONE
+var _hide_phase_timer: float = 0.0
 var _hide_hold_timer: float = 0.0
+var _hide_require_release: bool = false
 var _hide_pre_pos: Vector3 = Vector3.ZERO
+var _hide_approach_start: Vector3 = Vector3.ZERO
 var _active_cable: ClimbableCable = null
 var _external_wind_x: float = 0.0
 var _target_visual_yaw: float = 0.0
@@ -125,7 +131,7 @@ var _last_air_vy: float = 0.0
 var _air_fall_time: float = 0.0
 var _is_edge_teetering: bool = false
 var _death_tween: Tween = null
-var _breath_timer: float = 0.0
+var _breath_timer: float = 6.5
 var _coat_shake_timer: float = 4.2
 var _current_tension: float = 0.0
 var _prev_tension: float = 0.0
@@ -141,6 +147,9 @@ var _active_interact_target: Node = null
 var _interact_fired: bool = false
 var _interact_trigger_t: float = 0.48
 var _is_meter_seq: bool = false
+var _meter_needs_climb: bool = false
+var _meter_base_pos: Vector3 = Vector3.ZERO
+var _meter_top_pos: Vector3 = Vector3.ZERO
 var _meter_door_open_sfx_played: bool = false
 var _meter_door_close_sfx_played: bool = false
 var _death_anim_timer: float = 0.0
@@ -299,41 +308,41 @@ func _setup_vfx_rig() -> void:
 	_vfx_raincoat_shake = _make_droplet_emitter(rig, "VFX_RaincoatShake", Vector3(0, 0.50, 0), 9, 0.30, 0.55, 1.25, 78.0, Color(0.74, 0.88, 1.0, 0.74), 0.020, 0.040)
 	_vfx_grab_dust = _make_droplet_emitter(rig, "VFX_GrabDustBurst", Vector3(0, 0.30, 0), 10, 0.34, 0.45, 1.15, 60.0, Color(0.82, 0.74, 0.62, 0.65), 0.028, 0.058)
 
-	# Soft cold monsoon breath vapor from Chotu's hood
+	# Subtle occasional cold monsoon breath vapor from Chotu's hood
 	_vfx_cold_breath = GPUParticles3D.new()
 	_vfx_cold_breath.name = "VFX_ColdBreathVapor"
 	_vfx_cold_breath.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_vfx_cold_breath.position = Vector3(0.0, 0.54, 0.0)
 	_vfx_cold_breath.one_shot = true
 	_vfx_cold_breath.explosiveness = 0.72
-	_vfx_cold_breath.amount = 4
-	_vfx_cold_breath.lifetime = 1.05
+	_vfx_cold_breath.amount = 3
+	_vfx_cold_breath.lifetime = 0.85
 	_vfx_cold_breath.emitting = false
 
 	var bpm := ParticleProcessMaterial.new()
-	bpm.direction = Vector3(1.0, 0.35, 0.0)
-	bpm.spread = 22.0
-	bpm.initial_velocity_min = 0.28
-	bpm.initial_velocity_max = 0.55
-	bpm.gravity = Vector3(0.0, 0.25, 0.0)
-	bpm.scale_min = 0.14
-	bpm.scale_max = 0.34
-	bpm.color = Color(0.86, 0.92, 0.98, 0.26)
+	bpm.direction = Vector3(1.0, 0.30, 0.0)
+	bpm.spread = 20.0
+	bpm.initial_velocity_min = 0.22
+	bpm.initial_velocity_max = 0.42
+	bpm.gravity = Vector3(0.0, 0.22, 0.0)
+	bpm.scale_min = 0.12
+	bpm.scale_max = 0.26
+	bpm.color = Color(0.86, 0.92, 0.98, 0.15)
 	_vfx_cold_breath.process_material = bpm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.26, 0.26)
+	qm.size = Vector2(0.20, 0.20)
 	if ResourceLoader.exists("res://game/assets/vfx/steam_plume_soft.gdshader"):
 		var sh := ShaderMaterial.new()
 		sh.shader = load("res://game/assets/vfx/steam_plume_soft.gdshader")
 		sh.set_shader_parameter("steam_color", Color(0.84, 0.92, 0.99))
-		sh.set_shader_parameter("softness", 2.1)
+		sh.set_shader_parameter("softness", 2.3)
 		qm.material = sh
 	else:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.albedo_color = Color(0.86, 0.92, 0.98, 0.26)
+		mat.albedo_color = Color(0.86, 0.92, 0.98, 0.15)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		qm.material = mat
 	_vfx_cold_breath.draw_pass_1 = qm
@@ -771,8 +780,31 @@ func enter_giant_grab() -> void:
 		_collision_shape.set_deferred("disabled", true)
 	GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
 
+func enter_cat_grab(_cat: Node3D) -> void:
+	if is_dead:
+		return
+	is_grabbed_by_cat = true
+	if is_hidden_in_spot:
+		_exit_hiding_spot_immediately()
+	_release_grab()
+	if _carried_prop != null and is_instance_valid(_carried_prop):
+		_carried_prop.release_carry(global_position + Vector3(0.0, 0.25, 0.0), Vector3.ZERO)
+		_carried_prop = null
+	_carry_phase = CarryPhase.NONE
+	_ledge_phase = LedgePhase.NONE
+	_valve_phase = ValvePhase.NONE
+	_active_interact_target = null
+	_is_meter_seq = false
+	is_climbing = false
+	velocity = Vector3.ZERO
+	if _collision_shape:
+		_collision_shape.set_deferred("disabled", true)
+	GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+
 func _exit_hiding_spot_immediately() -> void:
 	is_hidden_in_spot = false
+	_hide_phase = HidePhase.NONE
+	_hide_phase_timer = 0.0
 	_hide_hold_timer = 0.0
 	if _active_hiding_spot != null and is_instance_valid(_active_hiding_spot):
 		_active_hiding_spot.set_occupied(false)
@@ -787,36 +819,102 @@ func _process_hiding_state(delta: float) -> void:
 	if _active_hiding_spot == null or not is_instance_valid(_active_hiding_spot):
 		_exit_hiding_spot_immediately()
 		return
-	var target_pos := _active_hiding_spot.get_hide_world_position()
-	global_position = global_position.lerp(target_pos, clampf(delta * 10.0, 0.0, 1.0))
-	_target_visual_yaw = PI * 0.5 # Peek subtly outward toward the camera/alley while huddled in shadow
-	_apply_crouch_capsule(true)
-	is_crouching = true
-	_play_anim("crouch_walk", 0.14, 0.0)
-	_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
 
 	var hold_btn := Input.is_action_pressed("hide_cover") or Input.is_action_pressed("interact")
-	var req := maxf(_active_hiding_spot.hold_exit_duration, 0.22)
-	if hold_btn:
-		_hide_hold_timer += delta
-		var pct := clampi(int(round((_hide_hold_timer / req) * 100.0)), 0, 100)
-		GullyEventBus.interaction_hint_changed.emit(true, "Exiting Cover (%d%%)" % pct, global_position + Vector3(0.0, 0.72, 0.0))
-		if _hide_hold_timer >= req:
-			var exit_pos := _active_hiding_spot.get_exit_world_position()
-			_active_hiding_spot.set_occupied(false)
-			_active_hiding_spot = null
-			is_hidden_in_spot = false
-			_hide_hold_timer = 0.0
-			global_position = Vector3(exit_pos.x, maxf(exit_pos.y, _hide_pre_pos.y), track_z_center if not is_4d_movement_active else clampf(exit_pos.z, z_bound_min, z_bound_max))
-			if _collision_shape:
-				_collision_shape.disabled = false
-			GullyAudioManager.play_sfx("sfx_chotu_hide_exit", global_position, true, 8.0)
-			GullyEventBus.hide_state_changed.emit(false, "")
+	if _hide_require_release and not hold_btn:
+		_hide_require_release = false
+
+	_apply_crouch_capsule(true)
+	is_crouching = true
+
+	var front_open_pos := _active_hiding_spot.get_entry_front_world_position()
+	var inside_pos := _active_hiding_spot.get_hide_world_position()
+
+	match _hide_phase:
+		HidePhase.APPROACH_OPENING:
+			# Step 1: Crouch naturally to the crate's front opening and check inside (never ghost through solid side walls!)
+			_hide_phase_timer += delta
+			var t := clampf(_hide_phase_timer / 0.22, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			global_position = _hide_approach_start.lerp(front_open_pos, ease_t)
+			_target_visual_yaw = PI * 0.5 # Face straight into the dark crate opening (-Z)
+			_play_anim("crouch_walk", 0.10, 0.85)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.CROUCH_PEEK, ease_t, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			_emit_exposure()
-	else:
-		_hide_hold_timer = maxf(0.0, _hide_hold_timer - delta * 2.5)
-		GullyEventBus.interaction_hint_changed.emit(true, "Hold to Unhide", global_position + Vector3(0.0, 0.72, 0.0))
+			if _hide_phase_timer >= 0.22:
+				_hide_phase = HidePhase.CRAWL_IN
+				_hide_phase_timer = 0.0
+				if _collision_shape:
+					_collision_shape.disabled = true
+				_active_hiding_spot.set_occupied(true)
+				GullyAudioManager.play_sfx("sfx_chotu_hide_enter", global_position, true, 8.0)
+		HidePhase.CRAWL_IN:
+			# Step 2: Duck head-first directly through the front opening into the dark shadow pocket!
+			_hide_phase_timer += delta
+			var t := clampf(_hide_phase_timer / 0.28, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			global_position = front_open_pos.lerp(inside_pos, ease_t)
+			_target_visual_yaw = PI * 0.5
+			_play_anim("crouch_walk", 0.10, 0.72)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_ENTER, ease_t, 0.0, 0.0)
+			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+			if _hide_phase_timer >= 0.28:
+				global_position = inside_pos
+				_hide_phase = HidePhase.HIDING
+				_hide_phase_timer = 0.0
+				GullyEventBus.hide_state_changed.emit(true, _active_hiding_spot.spot_label)
+				_emit_exposure()
+		HidePhase.HIDING:
+			global_position = global_position.lerp(inside_pos, clampf(delta * 10.0, 0.0, 1.0))
+			_target_visual_yaw = -PI * 0.5 # Peek carefully outward through the opening toward the alley (+Z)
+			_play_anim("crouch_walk", 0.14, 0.0)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
+
+			var req := maxf(_active_hiding_spot.hold_exit_duration, 0.26)
+			if hold_btn and not _hide_require_release:
+				_hide_hold_timer += delta
+				var pct := clampi(int(round((_hide_hold_timer / req) * 100.0)), 0, 100)
+				GullyEventBus.interaction_hint_changed.emit(true, "Exiting Cover (%d%%)" % pct, global_position + Vector3(0.0, 0.72, 0.0))
+				if _hide_hold_timer >= req:
+					_hide_hold_timer = 0.0
+					_hide_require_release = true
+					_hide_phase = HidePhase.CRAWL_OUT
+					_hide_phase_timer = 0.0
+					GullyAudioManager.play_sfx("sfx_chotu_hide_exit", global_position, true, 8.0)
+					GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+			else:
+				_hide_hold_timer = maxf(0.0, _hide_hold_timer - delta * 2.8)
+				GullyEventBus.interaction_hint_changed.emit(true, "Hold to Unhide", global_position + Vector3(0.0, 0.72, 0.0))
+		HidePhase.CRAWL_OUT:
+			# Step 3: Crawl straight back OUT through the front opening, then re-enable collision!
+			_hide_phase_timer += delta
+			var t := clampf(_hide_phase_timer / 0.26, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			var exit_raw := _active_hiding_spot.get_exit_world_position()
+			var exit_pos := Vector3(exit_raw.x, maxf(exit_raw.y, _hide_pre_pos.y), track_z_center if not is_4d_movement_active else clampf(exit_raw.z, z_bound_min, z_bound_max))
+			global_position = inside_pos.lerp(exit_pos, ease_t)
+			_target_visual_yaw = -PI * 0.5
+			_play_anim("crouch_walk", 0.10, 0.78)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_EXIT, ease_t, 0.0, 0.0)
+			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+			if _hide_phase_timer >= 0.26:
+				global_position = exit_pos
+				_active_hiding_spot.set_occupied(false)
+				_active_hiding_spot = null
+				is_hidden_in_spot = false
+				_hide_phase = HidePhase.NONE
+				_hide_phase_timer = 0.0
+				_hide_hold_timer = 0.0
+				_hide_require_release = true
+				if _collision_shape:
+					_collision_shape.disabled = false
+				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+				GullyEventBus.hide_state_changed.emit(false, "")
+				GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
+				_emit_exposure()
+		_:
+			_hide_phase = HidePhase.HIDING
 
 func _on_tension_changed(tension: float, _tier: int) -> void:
 	if tension - _prev_tension >= 0.25 and tension >= 0.45:
@@ -884,6 +982,13 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_play_anim("jump", 0.08, 1.35)
 		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.AIR_FALL_FLAIL, 1.0, 0.0, 0.0)
+		return
+
+	# 0a2. Caught in the Alley Cat's jaws — thrashing struggle as she lifts & devours Chotu!
+	if is_grabbed_by_cat:
+		velocity = Vector3.ZERO
+		_play_anim("jump", 0.06, 1.15)
+		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.CAUGHT_STRUGGLE, 1.0, 0.0, 0.0)
 		return
 
 	# 0b. Safely tucked inside a HidingSpot alcove (invisible to Rats, Dogs, Giants, Cats, Bandars!)
@@ -1186,14 +1291,16 @@ func _physics_process(delta: float) -> void:
 	_update_secondary_motion(delta, input_x, horiz_speed, yaw_rate)
 
 func _process_ambient_body_vfx(delta: float) -> void:
-	# Cold breath vapor puffs faster under high tension
+	# Realistic occasional cold monsoon breath vapor — rare soft exhale, slightly more frequent only when panting or tense
 	_breath_timer -= delta
-	var interval := lerpf(2.8, 0.95, clampf(_current_tension, 0.0, 1.0))
 	if _breath_timer <= 0.0 and _vfx_cold_breath:
-		_breath_timer = interval
+		if _tired_pant_timer > 0.0 or _current_tension > 0.65:
+			_breath_timer = randf_range(4.5, 7.5)
+		else:
+			_breath_timer = randf_range(9.5, 15.0)
 		var bpm := _vfx_cold_breath.process_material as ParticleProcessMaterial
 		if bpm:
-			bpm.direction = Vector3(facing_dir.x, 0.35, facing_dir.z).normalized()
+			bpm.direction = Vector3(facing_dir.x, 0.30, facing_dir.z).normalized()
 		_vfx_cold_breath.position = Vector3(facing_dir.x * 0.12, 0.30 if is_crouching else 0.54, facing_dir.z * 0.12)
 		_trigger_particle(_vfx_cold_breath)
 
@@ -1360,13 +1467,58 @@ func _process_carry_transition(delta: float) -> void:
 func _process_action_interaction(delta: float) -> void:
 	# Smoothly plant Chotu facing the meter box / clue / shutter while performing the full-body action animation,
 	# firing interact_hold() on the EXACT contact frame!
-	if _is_meter_seq and _active_interact_target != null and is_instance_valid(_active_interact_target) and _active_interact_target.has_method("get_meter_stand_world_pos"):
-		# Step cleanly onto the top of the meter steps right in front of the hinged sheet-metal cabinet facing -Z!
-		var stand_pos: Vector3 = _active_interact_target.get_meter_stand_world_pos()
-		global_position = global_position.lerp(stand_pos, clampf(delta * 10.0, 0.0, 1.0))
+	_action_anim_timer = maxf(0.0, _action_anim_timer - delta)
+	var prog := clampf(1.0 - (_action_anim_timer / maxf(_action_anim_duration, 0.01)), 0.0, 1.0)
+
+	if _is_meter_seq and _active_interact_target != null and is_instance_valid(_active_interact_target):
+		# Synchronized 5-Beat Wooden Ladder + Real GLB Meter Door Sequence:
+		# Beat 1 (0.00..0.22): Climb UP wooden ladder rungs to meter height
+		# Beat 2 (0.22..0.42): Open the real GLB electric meter front door
+		# Beat 3 (0.42..0.66): Reach inside wiring bay & cut live wire (fires interact_hold at 0.56!)
+		# Beat 4 (0.66..0.82): Swing the real GLB electric meter door firmly shut
+		# Beat 5 (0.82..1.00): Climb / drop cleanly back down wooden ladder to ground!
 		velocity = Vector3.ZERO
 		facing_dir = Vector3(0.0, 0.0, -1.0)
 		_target_visual_yaw = PI * 0.5
+		_play_anim("idle", 0.10, 0.30)
+		if prog < 0.22:
+			var u := prog / 0.22
+			var ease_u := u * u * (3.0 - 2.0 * u)
+			global_position = _meter_base_pos.lerp(_meter_top_pos, ease_u)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.VALVE_CLIMB_UP, ease_u, 0.0, 0.0)
+		elif prog < 0.42:
+			var u := (prog - 0.22) / 0.20
+			var door_t := u * u * (3.0 - 2.0 * u)
+			global_position = global_position.lerp(_meter_top_pos, clampf(delta * 14.0, 0.0, 1.0))
+			if not _meter_door_open_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
+				_meter_door_open_sfx_played = true
+				_active_interact_target.play_meter_door_sfx(true)
+			if _active_interact_target.has_method("set_meter_door_open"):
+				_active_interact_target.set_meter_door_open(door_t)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_OPEN_DOOR, u, 0.0, 0.0)
+		elif prog < 0.66:
+			var u := (prog - 0.42) / 0.24
+			global_position = global_position.lerp(_meter_top_pos, clampf(delta * 14.0, 0.0, 1.0))
+			if _active_interact_target.has_method("set_meter_door_open"):
+				_active_interact_target.set_meter_door_open(1.0)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_CUT_WIRE, u, 0.0, 0.0)
+		elif prog < 0.82:
+			var u := (prog - 0.66) / 0.16
+			var door_t := 1.0 - (u * u * (3.0 - 2.0 * u))
+			global_position = global_position.lerp(_meter_top_pos, clampf(delta * 14.0, 0.0, 1.0))
+			if not _meter_door_close_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
+				_meter_door_close_sfx_played = true
+				_active_interact_target.play_meter_door_sfx(false)
+			if _active_interact_target.has_method("set_meter_door_open"):
+				_active_interact_target.set_meter_door_open(door_t)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_CLOSE_DOOR, u, 0.0, 0.0)
+		else:
+			var u := (prog - 0.82) / 0.18
+			var drop_u := u * u
+			if _active_interact_target.has_method("set_meter_door_open"):
+				_active_interact_target.set_meter_door_open(0.0)
+			global_position = _meter_top_pos.lerp(_meter_base_pos, drop_u)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.VALVE_DROP_DOWN, u, 0.0, 0.0)
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 16.0, 0.0, 1.0))
@@ -1381,40 +1533,7 @@ func _process_action_interaction(delta: float) -> void:
 				if absf(facing_dir.x) > 0.12:
 					facing_sign = 1 if facing_dir.x > 0.0 else -1
 				_target_visual_yaw = atan2(-facing_dir.z, facing_dir.x)
-
-	_action_anim_timer = maxf(0.0, _action_anim_timer - delta)
-	var prog := clampf(1.0 - (_action_anim_timer / maxf(_action_anim_duration, 0.01)), 0.0, 1.0)
-	_play_anim("idle", 0.10, 0.30)
-
-	if _is_meter_seq and _active_interact_target != null and is_instance_valid(_active_interact_target):
-		# Synchronized 3-Beat Hinged Meter Box Sequence:
-		# Beat 1 (0.00..0.30): Open hinged metal cabinet door
-		# Beat 2 (0.30..0.68): Reach inside, snip glowing live copper wire (triggers spark & power cut at 0.54!)
-		# Beat 3 (0.68..1.00): Swing hinged cabinet door firmly shut!
-		if prog < 0.30:
-			var u := prog / 0.30
-			var door_t := u * u * (3.0 - 2.0 * u)
-			if not _meter_door_open_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
-				_meter_door_open_sfx_played = true
-				_active_interact_target.play_meter_door_sfx(true)
-			if _active_interact_target.has_method("set_meter_door_open"):
-				_active_interact_target.set_meter_door_open(door_t)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_OPEN_DOOR, u, 0.0, 0.0)
-		elif prog < 0.68:
-			var u := (prog - 0.30) / 0.38
-			if _active_interact_target.has_method("set_meter_door_open"):
-				_active_interact_target.set_meter_door_open(1.0)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_CUT_WIRE, u, 0.0, 0.0)
-		else:
-			var u := (prog - 0.68) / 0.32
-			var door_t := 1.0 - (u * u * (3.0 - 2.0 * u))
-			if not _meter_door_close_sfx_played and _active_interact_target.has_method("play_meter_door_sfx"):
-				_meter_door_close_sfx_played = true
-				_active_interact_target.play_meter_door_sfx(false)
-			if _active_interact_target.has_method("set_meter_door_open"):
-				_active_interact_target.set_meter_door_open(door_t)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.METER_CLOSE_DOOR, u, 0.0, 0.0)
-	else:
+		_play_anim("idle", 0.10, 0.30)
 		_proc_anim.set_pose_state(_action_anim_pose, prog, 0.0, 0.0)
 
 	# Fire the world effect right at physical hand contact!
@@ -1433,11 +1552,21 @@ func _process_action_interaction(delta: float) -> void:
 	_update_secondary_motion(delta, 0.0, 0.0, 0.0)
 
 	if _action_anim_timer <= 0.0:
-		if _is_meter_seq and _active_interact_target != null and is_instance_valid(_active_interact_target) and _active_interact_target.has_method("set_meter_door_open"):
-			_active_interact_target.set_meter_door_open(0.0)
+		if _is_meter_seq:
+			if _active_interact_target != null and is_instance_valid(_active_interact_target) and _active_interact_target.has_method("set_meter_door_open"):
+				_active_interact_target.set_meter_door_open(0.0)
+			global_position = _meter_base_pos
+			_squash_y = 0.84
+			_land_soft_timer = LAND_SOFT_SEC
+			facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
+			_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+			GullyAudioManager.play_sfx("sfx_chotu_land_wet_stone", global_position, true, 10.0)
+			GullyEventBus.foot_ripple_requested.emit(global_position, 0.55)
+			_trigger_particle(_vfx_land_spray)
 		_active_interact_target = null
 		_interact_fired = false
 		_is_meter_seq = false
+		_meter_needs_climb = false
 		_meter_door_open_sfx_played = false
 		_meter_door_close_sfx_played = false
 		_action_anim_pose = ChotuProceduralAnimator.ActionPose.NONE
@@ -1544,29 +1673,31 @@ func _handle_interactions() -> void:
 		return
 
 	# Dedicated Press-and-Hold Hiding Spot check (works with [E] Interact or [H] Hide!)
+	# Requires button release after completing hide/unhide so holding E never loops infinitely!
+	var hold_hide_raw := Input.is_action_pressed("hide_cover") or Input.is_action_pressed("interact")
+	if _hide_require_release and not hold_hide_raw:
+		_hide_require_release = false
+
 	var hide_spot := _get_nearest_hiding_spot()
 	if hide_spot != null and _grabbed_prop == null and _carried_prop == null and not is_climbing:
-		var hold_hide := Input.is_action_pressed("hide_cover") or Input.is_action_pressed("interact")
-		var req_enter := maxf(hide_spot.hold_enter_duration, 0.24)
-		if hold_hide:
+		var req_enter := maxf(hide_spot.hold_enter_duration, 0.26)
+		if hold_hide_raw and not _hide_require_release:
 			_hide_hold_timer += get_physics_process_delta_time()
 			var pct := clampi(int(round((_hide_hold_timer / req_enter) * 100.0)), 0, 100)
 			GullyEventBus.interaction_hint_changed.emit(true, "Hiding in %s (%d%%)" % [hide_spot.spot_label, pct], hide_spot.global_position + Vector3(0.0, 0.85, 0.0))
 			if _hide_hold_timer >= req_enter:
 				_hide_pre_pos = global_position
+				_hide_approach_start = global_position
 				_active_hiding_spot = hide_spot
-				hide_spot.set_occupied(true)
 				is_hidden_in_spot = true
+				_hide_phase = HidePhase.APPROACH_OPENING
+				_hide_phase_timer = 0.0
 				_hide_hold_timer = 0.0
+				_hide_require_release = true
 				velocity = Vector3.ZERO
-				if _collision_shape:
-					_collision_shape.disabled = true
-				GullyAudioManager.play_sfx("sfx_chotu_hide_enter", global_position, true, 8.0)
-				GullyEventBus.hide_state_changed.emit(true, hide_spot.spot_label)
-				_emit_exposure()
 			return
 		else:
-			_hide_hold_timer = maxf(0.0, _hide_hold_timer - get_physics_process_delta_time() * 2.5)
+			_hide_hold_timer = maxf(0.0, _hide_hold_timer - get_physics_process_delta_time() * 2.8)
 			GullyEventBus.interaction_hint_changed.emit(true, "Hold to Hide — %s" % hide_spot.spot_label, hide_spot.global_position + Vector3(0.0, 0.85, 0.0))
 			return
 	else:
@@ -1652,11 +1783,19 @@ func _handle_interactions() -> void:
 						var is_knock := nearest.has_method("is_knock_prop") and bool(nearest.is_knock_prop())
 						if is_switch:
 							_is_meter_seq = true
+							_meter_needs_climb = nearest.has_method("needs_climb_for_player") and bool(nearest.needs_climb_for_player(global_position.y))
+							if nearest.has_method("get_ladder_base_pos") and nearest.has_method("get_ladder_top_pos"):
+								_meter_base_pos = nearest.get_ladder_base_pos(global_position.y)
+								_meter_top_pos = nearest.get_ladder_top_pos()
+							else:
+								_meter_base_pos = global_position
+								_meter_top_pos = nearest.get_meter_stand_world_pos() if nearest.has_method("get_meter_stand_world_pos") else global_position
 							_meter_door_open_sfx_played = false
 							_meter_door_close_sfx_played = false
-							_action_anim_pose = ChotuProceduralAnimator.ActionPose.METER_OPEN_DOOR
+							_action_anim_pose = ChotuProceduralAnimator.ActionPose.VALVE_CLIMB_UP
 							_action_anim_duration = METER_SEQ_SEC
-							_interact_trigger_t = 0.54
+							_interact_trigger_t = 0.56
+							GullyAudioManager.play_sfx("sfx_chotu_ledge_grab_hoist", global_position, true, 9.0)
 						elif is_knock:
 							_is_meter_seq = false
 							_action_anim_pose = ChotuProceduralAnimator.ActionPose.KNOCK_CHECK
@@ -1881,18 +2020,18 @@ func _update_secondary_motion(delta: float, input_x: float, horiz_speed: float, 
 		bob_y = -absf(sin(_anim_time * 7.2)) * (0.007 if horiz_speed > 0.2 else 0.0)
 	elif is_crouching:
 		if horiz_speed > 0.2:
-			target_lean = -0.10
-			bob_y = -absf(sin(_anim_time * 6.8)) * 0.008
-		else:
 			target_lean = -0.04
-			breath_scale = 1.0 + sin(_anim_time * 3.1) * 0.015
+			bob_y = -absf(sin(_anim_time * 6.8)) * 0.007
+		else:
+			target_lean = -0.02
+			breath_scale = 1.0 + sin(_anim_time * 3.1) * 0.014
 	elif is_sprinting:
-		target_lean = -0.16
+		target_lean = -0.045
 		# Strictly downward knee-compression dip (<= 0.0) so Chotu's boots NEVER hover off the floor!
-		bob_y = -absf(sin(_anim_time * 10.5)) * 0.010
+		bob_y = -absf(sin(_anim_time * 9.2)) * 0.008
 	elif horiz_speed > 0.20:
-		target_lean = -0.06
-		bob_y = -absf(sin(_anim_time * 7.6)) * 0.006
+		target_lean = -0.025
+		bob_y = -absf(sin(_anim_time * 7.2)) * 0.005
 	elif _is_edge_teetering:
 		target_lean = 0.09 + sin(_anim_time * 3.8) * 0.03
 		breath_scale = 1.0 + sin(_anim_time * 4.5) * 0.012
@@ -2077,12 +2216,8 @@ func _update_locomotion_anim(input_x: float, horiz_speed: float) -> void:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.PUDDLE_STEP_HIGH
 	elif not moving and _current_tension >= 0.40:
 		overlay_pose = ChotuProceduralAnimator.ActionPose.FEAR_IDLE
-	elif not moving and _idle_rain_timer >= 3.2:
-		var idle_cycle := fmod(_idle_rain_timer - 3.2, 10.5)
-		if idle_cycle < 4.2 and _current_tension < 0.22:
-			overlay_pose = ChotuProceduralAnimator.ActionPose.IDLE_SKY_GAZE
-		else:
-			overlay_pose = ChotuProceduralAnimator.ActionPose.RAIN_SHIVER
+	elif not moving and _idle_rain_timer >= 8.5:
+		overlay_pose = ChotuProceduralAnimator.ActionPose.RAIN_SHIVER
 
 	_proc_anim.set_pose_state(overlay_pose, overlay_prog, turn_look, interest_look)
 	if _anim_player == null:
@@ -2127,6 +2262,7 @@ func _play_anim(logical_name: String, blend: float = 0.12, speed_scale: float = 
 func _on_player_died(cause: StringName, killer_pos: Vector3) -> void:
 	is_dead = true
 	is_grabbed_by_giant = false
+	is_grabbed_by_cat = false
 	_death_cause_tag = cause
 	_death_anim_timer = 0.0
 	if is_hidden_in_spot:
@@ -2154,10 +2290,10 @@ func _on_player_died(cause: StringName, killer_pos: Vector3) -> void:
 		away_dir = 1 if (global_position.x >= killer_pos.x) else -1
 	_death_collapse_dir = float(away_dir)
 	_play_anim("idle", 0.08, 0.0)
-	if cause != &"giant_devour":
+	if cause != &"giant_devour" and cause != &"alley_cat":
 		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.DEATH_COLLAPSE, 0.0, 0.0, 0.0)
 	else:
-		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
+		_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.CAUGHT_STRUGGLE if cause == &"alley_cat" else ChotuProceduralAnimator.ActionPose.NONE)
 
 func _is_giant_colossus_nearby() -> bool:
 	var giants := get_tree().get_nodes_in_group("giant_boss")
@@ -2171,9 +2307,12 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	if _death_tween and _death_tween.is_running():
 		_death_tween.kill()
 	global_position = spawn_pos
+	rotation = Vector3.ZERO
 	velocity = Vector3.ZERO
 	is_dead = false
 	is_grabbed_by_giant = false
+	is_grabbed_by_cat = false
+	_hide_require_release = false
 	_exit_hiding_spot_immediately()
 	_nearby_hiding_spots.clear()
 	if _collision_shape:
@@ -2216,6 +2355,7 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	_active_interact_target = null
 	_interact_fired = false
 	_is_meter_seq = false
+	_meter_needs_climb = false
 	_meter_door_open_sfx_played = false
 	_meter_door_close_sfx_played = false
 	_death_anim_timer = 0.0
@@ -2223,6 +2363,7 @@ func reset_after_respawn(spawn_pos: Vector3) -> void:
 	_wheel_weave_timer = 0.0
 	_throw_released_prop = false
 	_prev_tension = 0.0
+	_breath_timer = 6.5
 	_apply_crouch_capsule(false)
 	_active_cable = null
 	_release_grab()

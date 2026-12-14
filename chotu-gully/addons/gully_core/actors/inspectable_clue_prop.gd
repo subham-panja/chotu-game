@@ -1,8 +1,10 @@
 class_name InspectableClueProp
 extends Area3D
 ## Interactive environmental storytelling / utility prop:
-## - Hinged Electric Meter Cabinet (animated door open -> snip live copper wire + spark arc -> door close)
-## - Clay Diya clues, Shuttered Paan Stall knock checks, Auto-Rickshaw checks.
+## - Electric Meter Box (uses ONLY the real GLB asset + a flush GLB-textured hinged front door +
+##   weathered Wooden Ladder mounted beneath so Chotu climbs the ladder, opens the GLB door,
+##   cuts the live wire with sparks, closes the door, and climbs cleanly back down!)
+## - Clay Diya clues, Shuttered Paan Stall knock checks, Brass Scale clues.
 
 @export var clue_id: String = ""
 @export var interact_label: String = "Examine"
@@ -18,21 +20,25 @@ extends Area3D
 @export var toggle_light_paths: Array[NodePath] = []
 @export var highlight_color: Color = Color(1.0, 0.68, 0.28)
 @export var highlight_energy: float = 0.9
+@export var floor_y: float = 0.0
 @export var stand_y_offset: float = 0.0
-@export var stand_z_offset: float = 0.62
+@export var stand_z_offset: float = 0.56
 
 var _activated: bool = false
 var _cooldown: float = 0.0
 var _accent_light: OmniLight3D
 var _meter_door_pivot: Node3D = null
+var _interior_bay: Node3D = null
 var _wire_intact_node: Node3D = null
 var _wire_snipped_node: Node3D = null
-var _switch_led_mat: StandardMaterial3D = null
 var _arc_flash_light: OmniLight3D = null
+var _ladder_rig: Node3D = null
 var _switch_built: bool = false
 var _base_pos: Vector3 = Vector3.ZERO
 var _light_base_energies: Dictionary = {}
 var _door_open_amount: float = 0.0
+var _glb_door_center_y: float = 0.72
+var _glb_front_z: float = 0.24
 
 func _ready() -> void:
 	collision_layer = 1 << 4 # Layer 5: TriggerZone
@@ -57,26 +63,42 @@ func is_knock_prop() -> bool:
 	if is_wall_switch():
 		return false
 	var low := interact_label.to_lower()
-	return low.contains("stall") or low.contains("rickshaw") or low.contains("check") or low.contains("knock")
+	return low.contains("stall") or low.contains("check") or low.contains("knock")
 
 func get_interact_label() -> String:
 	if is_wall_switch():
 		if _activated and not inspected_label.is_empty():
 			return inspected_label
-		return "Cut Meter Wire" if not _activated else "Reconnect Wire"
+		return "Climb & Cut Wire" if not _activated else "Climb & Reconnect"
 	if _activated and not inspected_label.is_empty():
 		return inspected_label
 	return interact_label
 
+func needs_climb_for_player(player_y: float) -> bool:
+	if not is_wall_switch():
+		return false
+	return (global_position.y + _glb_door_center_y - player_y) > 0.72
+
+func get_ladder_base_pos(player_y: float) -> Vector3:
+	return Vector3(global_position.x, player_y, global_position.z + _glb_front_z + 0.34)
+
+func get_ladder_top_pos() -> Vector3:
+	# Position Chotu's shoulders cleanly aligned with the real GLB meter box door!
+	var climb_y := maxf(floor_y + 0.14, global_position.y + _glb_door_center_y - 0.50)
+	return Vector3(global_position.x, climb_y, global_position.z + _glb_front_z + 0.28)
+
 func get_meter_stand_world_pos() -> Vector3:
-	return global_position + Vector3(0.0, stand_y_offset, stand_z_offset)
+	return get_ladder_top_pos()
 
 func set_meter_door_open(open_t: float) -> void:
 	_ensure_switch_visual()
 	_door_open_amount = clampf(open_t, 0.0, 1.0)
 	if _meter_door_pivot != null and is_instance_valid(_meter_door_pivot):
-		# Swing left-hinged sheet-metal door outward (-116 deg around Y) smoothly in lockstep with Chotu's hand!
-		_meter_door_pivot.rotation_degrees.y = lerpf(0.0, -116.0, _door_open_amount)
+		# Swing the GLB-textured front door leaf smoothly open on its left hinge (-114 deg)!
+		_meter_door_pivot.rotation_degrees.y = lerpf(0.0, -114.0, _door_open_amount)
+	if _interior_bay != null and is_instance_valid(_interior_bay):
+		# Reveal dark interior wiring bay ONLY while the real GLB door is swung open!
+		_interior_bay.visible = _door_open_amount > 0.04
 
 func play_meter_door_sfx(opening: bool) -> void:
 	GullyAudioManager.play_sfx(
@@ -86,212 +108,211 @@ func play_meter_door_sfx(opening: bool) -> void:
 		10.0
 	)
 
+func _find_first_mesh_material(root: Node) -> Material:
+	if root is MeshInstance3D:
+		var mi := root as MeshInstance3D
+		if mi.material_override != null:
+			return mi.material_override
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var sm := mi.get_active_material(0)
+			if sm != null:
+				return sm
+	for c in root.get_children():
+		var found := _find_first_mesh_material(c)
+		if found != null:
+			return found
+	return null
+
 func _ensure_switch_visual() -> void:
 	if _switch_built or not is_wall_switch():
 		return
 	_switch_built = true
 	_base_pos = position
 
-	# Detailed recessed sheet-metal electric meter cabinet + interior live copper wires + animated hinged door!
-	var cabinet := Node3D.new()
-	cabinet.name = "MeterCabinetRig"
-	cabinet.position = Vector3(0.0, 0.64, 0.30)
-	add_child(cabinet)
+	# Measure the REAL mounted s02_delhi_electric_meter_box_34.glb so our door & wooden ladder
+	# align 1:1 with the GLB — ZERO procedural steel cabinet boxes covering the GLB!
+	var mount := get_node_or_null("ModelMount") as Node3D
+	var aabb := AABB(Vector3(-0.28, 0.0, -0.24), Vector3(0.56, 1.42, 0.48))
+	var glb_mat: Material = null
+	if mount != null:
+		var measured := GlbAssetLoader.compute_local_aabb(mount)
+		if measured.size.y > 0.20:
+			aabb = measured
+		glb_mat = _find_first_mesh_material(mount)
 
-	var dark_steel := StandardMaterial3D.new()
-	dark_steel.albedo_color = Color(0.11, 0.13, 0.15)
-	dark_steel.roughness = 0.56
-	dark_steel.metallic = 0.62
+	_glb_door_center_y = aabb.position.y + aabb.size.y * 0.52
+	_glb_front_z = aabb.end.z
 
-	var door_steel := StandardMaterial3D.new()
-	door_steel.albedo_color = Color(0.24, 0.28, 0.30)
-	door_steel.roughness = 0.48
-	door_steel.metallic = 0.58
+	var door_w := clampf(aabb.size.x * 0.72, 0.34, 0.56)
+	var door_h := clampf(aabb.size.y * 0.44, 0.42, 0.72)
+
+	# 1. Flush GLB-textured hinged door panel seated right on the front face of the real GLB
+	#    (invisible seam when closed — swings open as the actual GLB meter door when Chotu opens it!)
+	_meter_door_pivot = Node3D.new()
+	_meter_door_pivot.name = "GlbMeterDoorPivot"
+	_meter_door_pivot.position = Vector3(-door_w * 0.5, _glb_door_center_y, _glb_front_z + 0.008)
+	add_child(_meter_door_pivot)
+
+	var door_leaf := MeshInstance3D.new()
+	door_leaf.name = "GlbMeterDoorLeaf"
+	door_leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var leaf_box := BoxMesh.new()
+	leaf_box.size = Vector3(door_w, door_h, 0.014)
+	door_leaf.mesh = leaf_box
+	door_leaf.position = Vector3(door_w * 0.5, 0.0, 0.0)
+	if glb_mat is StandardMaterial3D:
+		var dmat := (glb_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		dmat.roughness = clampf(dmat.roughness, 0.45, 0.75)
+		door_leaf.material_override = dmat
+	else:
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_color = Color(0.24, 0.28, 0.30)
+		fmat.roughness = 0.58
+		fmat.metallic = 0.42
+		door_leaf.material_override = fmat
+	_meter_door_pivot.add_child(door_leaf)
+
+	# 2. Recessed dark interior wiring bay revealed ONLY while the GLB door swings open!
+	_interior_bay = Node3D.new()
+	_interior_bay.name = "GlbMeterInteriorBay"
+	_interior_bay.position = Vector3(0.0, _glb_door_center_y, _glb_front_z - 0.002)
+	_interior_bay.visible = false
+	add_child(_interior_bay)
+
+	var recess := MeshInstance3D.new()
+	recess.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rbox := BoxMesh.new()
+	rbox.size = Vector3(door_w * 0.92, door_h * 0.92, 0.012)
+	recess.mesh = rbox
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.04, 0.05, 0.06)
+	rmat.roughness = 0.92
+	recess.material_override = rmat
+	_interior_bay.add_child(recess)
 
 	var copper_mat := StandardMaterial3D.new()
 	copper_mat.albedo_color = Color(0.95, 0.52, 0.22)
 	copper_mat.metallic = 0.82
-	copper_mat.roughness = 0.26
+	copper_mat.roughness = 0.28
 	copper_mat.emission_enabled = true
 	copper_mat.emission = Color(1.0, 0.56, 0.18)
-	copper_mat.emission_energy_multiplier = 0.95
+	copper_mat.emission_energy_multiplier = 0.85
 
-	var insulation_mat := StandardMaterial3D.new()
-	insulation_mat.albedo_color = Color(0.84, 0.16, 0.14)
-	insulation_mat.roughness = 0.42
+	var red_wire_mat := StandardMaterial3D.new()
+	red_wire_mat.albedo_color = Color(0.84, 0.16, 0.14)
+	red_wire_mat.roughness = 0.44
 
-	var ceramic_mat := StandardMaterial3D.new()
-	ceramic_mat.albedo_color = Color(0.84, 0.80, 0.72)
-	ceramic_mat.roughness = 0.36
-
-	# Recessed backplate inside the meter box
-	var backplate := MeshInstance3D.new()
-	backplate.name = "MeterInteriorBack"
-	backplate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var bp_box := BoxMesh.new()
-	bp_box.size = Vector3(0.42, 0.54, 0.04)
-	backplate.mesh = bp_box
-	backplate.position = Vector3(0.0, 0.0, 0.0)
-	backplate.material_override = dark_steel
-	cabinet.add_child(backplate)
-
-	# Side frame walls creating real recessed box depth
-	for sx in [-0.20, 0.20]:
-		var side := MeshInstance3D.new()
-		side.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var sb := BoxMesh.new()
-		sb.size = Vector3(0.03, 0.54, 0.12)
-		side.mesh = sb
-		side.position = Vector3(sx, 0.0, 0.05)
-		side.material_override = dark_steel
-		cabinet.add_child(side)
-	for sy in [-0.26, 0.26]:
-		var cap := MeshInstance3D.new()
-		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var cb := BoxMesh.new()
-		cb.size = Vector3(0.42, 0.03, 0.12)
-		cap.mesh = cb
-		cap.position = Vector3(0.0, sy, 0.05)
-		cap.material_override = dark_steel
-		cabinet.add_child(cap)
-
-	# Two porcelain fuse blocks inside the open bay
-	for fy in [-0.14, 0.14]:
-		var fuse := MeshInstance3D.new()
-		fuse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var fbox := BoxMesh.new()
-		fbox.size = Vector3(0.16, 0.075, 0.065)
-		fuse.mesh = fbox
-		fuse.position = Vector3(0.02, fy, 0.045)
-		fuse.material_override = ceramic_mat
-		cabinet.add_child(fuse)
-
-	# Status pilot lamp visible inside & through small peephole on door
-	var led := MeshInstance3D.new()
-	led.name = "SwitchStatusLed"
-	led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var led_sph := SphereMesh.new()
-	led_sph.radius = 0.030
-	led_sph.height = 0.060
-	led.mesh = led_sph
-	led.position = Vector3(-0.11, 0.17, 0.05)
-	_switch_led_mat = StandardMaterial3D.new()
-	_switch_led_mat.albedo_color = Color(0.45, 1.0, 0.55)
-	_switch_led_mat.emission_enabled = true
-	_switch_led_mat.emission = Color(0.38, 1.0, 0.52)
-	_switch_led_mat.emission_energy_multiplier = 2.6
-	led.material_override = _switch_led_mat
-	cabinet.add_child(led)
-
-	# INTACT LIVE COPPER POWER WIRE connecting top & bottom porcelain fuse terminals!
 	_wire_intact_node = Node3D.new()
 	_wire_intact_node.name = "LiveWireIntact"
 	var w_main := MeshInstance3D.new()
 	w_main.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var wcyl := CylinderMesh.new()
-	wcyl.top_radius = 0.015
-	wcyl.bottom_radius = 0.015
-	wcyl.height = 0.28
+	wcyl.top_radius = 0.012
+	wcyl.bottom_radius = 0.012
+	wcyl.height = door_h * 0.62
 	w_main.mesh = wcyl
-	w_main.position = Vector3(0.02, 0.0, 0.075)
+	w_main.position = Vector3(-0.02, 0.0, 0.018)
 	w_main.material_override = copper_mat
 	_wire_intact_node.add_child(w_main)
 
 	var w_red := MeshInstance3D.new()
 	w_red.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rcyl := CylinderMesh.new()
-	rcyl.top_radius = 0.013
-	rcyl.bottom_radius = 0.013
-	rcyl.height = 0.26
+	rcyl.top_radius = 0.010
+	rcyl.bottom_radius = 0.010
+	rcyl.height = door_h * 0.58
 	w_red.mesh = rcyl
-	w_red.position = Vector3(0.075, 0.0, 0.065)
-	w_red.rotation_degrees = Vector3(0.0, 0.0, 7.0)
-	w_red.material_override = insulation_mat
+	w_red.position = Vector3(0.04, 0.0, 0.016)
+	w_red.rotation_degrees = Vector3(0.0, 0.0, 6.0)
+	w_red.material_override = red_wire_mat
 	_wire_intact_node.add_child(w_red)
-	cabinet.add_child(_wire_intact_node)
+	_interior_bay.add_child(_wire_intact_node)
 
-	# SNIPPED WIRE STUBS (revealed the exact frame Chotu cuts/yanks the live wire!)
 	_wire_snipped_node = Node3D.new()
 	_wire_snipped_node.name = "LiveWireSnipped"
 	_wire_snipped_node.visible = false
-	var stub_top := MeshInstance3D.new()
-	stub_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var st_cyl := CylinderMesh.new()
-	st_cyl.top_radius = 0.014
-	st_cyl.bottom_radius = 0.012
-	st_cyl.height = 0.09
-	stub_top.mesh = st_cyl
-	stub_top.position = Vector3(0.04, 0.09, 0.085)
-	stub_top.rotation_degrees = Vector3(18.0, 0.0, -26.0)
-	stub_top.material_override = copper_mat
-	_wire_snipped_node.add_child(stub_top)
+	for side_y in [-1.0, 1.0]:
+		var stub := MeshInstance3D.new()
+		stub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var scyl := CylinderMesh.new()
+		scyl.top_radius = 0.011
+		scyl.bottom_radius = 0.011
+		scyl.height = door_h * 0.22
+		stub.mesh = scyl
+		stub.position = Vector3(-0.01, side_y * door_h * 0.22, 0.024)
+		stub.rotation_degrees = Vector3(side_y * 20.0, 0.0, -side_y * 24.0)
+		stub.material_override = copper_mat
+		_wire_snipped_node.add_child(stub)
+	_interior_bay.add_child(_wire_snipped_node)
 
-	var stub_bot := MeshInstance3D.new()
-	stub_bot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sb_cyl := CylinderMesh.new()
-	sb_cyl.top_radius = 0.012
-	sb_cyl.bottom_radius = 0.014
-	sb_cyl.height = 0.09
-	stub_bot.mesh = sb_cyl
-	stub_bot.position = Vector3(0.00, -0.09, 0.088)
-	stub_bot.rotation_degrees = Vector3(-22.0, 0.0, 22.0)
-	stub_bot.material_override = copper_mat
-	_wire_snipped_node.add_child(stub_bot)
-	cabinet.add_child(_wire_snipped_node)
-
-	# REAL LEFT-HINGED SHEET-METAL DOOR PIVOT (swings open -116 deg -> closed 0 deg!)
-	_meter_door_pivot = Node3D.new()
-	_meter_door_pivot.name = "MeterDoorPivot"
-	_meter_door_pivot.position = Vector3(-0.20, 0.0, 0.11)
-	cabinet.add_child(_meter_door_pivot)
-
-	var door_panel := MeshInstance3D.new()
-	door_panel.name = "MeterDoorPanel"
-	door_panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var dp_box := BoxMesh.new()
-	dp_box.size = Vector3(0.41, 0.52, 0.024)
-	door_panel.mesh = dp_box
-	door_panel.position = Vector3(0.20, 0.0, 0.012)
-	door_panel.material_override = door_steel
-	_meter_door_pivot.add_child(door_panel)
-
-	# Warning amber stripe on exterior door face
-	var stripe := MeshInstance3D.new()
-	stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var st_box := BoxMesh.new()
-	st_box.size = Vector3(0.22, 0.06, 0.008)
-	stripe.mesh = st_box
-	stripe.position = Vector3(0.20, 0.14, 0.026)
-	var st_mat := StandardMaterial3D.new()
-	st_mat.albedo_color = Color(0.92, 0.64, 0.14)
-	st_mat.roughness = 0.45
-	stripe.material_override = st_mat
-	_meter_door_pivot.add_child(stripe)
-
-	# Tactile brass/iron door latch handle on right edge of hinged door
-	var latch := MeshInstance3D.new()
-	latch.name = "MeterDoorHandle"
-	latch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var lh_box := BoxMesh.new()
-	lh_box.size = Vector3(0.032, 0.12, 0.045)
-	latch.mesh = lh_box
-	latch.position = Vector3(0.36, -0.02, 0.036)
-	var lh_mat := StandardMaterial3D.new()
-	lh_mat.albedo_color = Color(0.78, 0.20, 0.14)
-	lh_mat.roughness = 0.36
-	lh_mat.metallic = 0.45
-	latch.material_override = lh_mat
-	_meter_door_pivot.add_child(latch)
-
-	# Electric arc flash OmniLight (fires intensely on wire cut)
+	# Electrical arc flash OmniLight (fires ONLY on wire cut burst!)
 	_arc_flash_light = OmniLight3D.new()
 	_arc_flash_light.name = "ArcFlashLight"
-	_arc_flash_light.position = Vector3(0.02, 0.02, 0.24)
+	_arc_flash_light.position = Vector3(0.0, _glb_door_center_y, _glb_front_z + 0.28)
 	_arc_flash_light.light_color = Color(0.58, 0.86, 1.0)
 	_arc_flash_light.light_energy = 0.0
-	_arc_flash_light.omni_range = 8.0
+	_arc_flash_light.omni_range = 7.5
 	_arc_flash_light.shadow_enabled = false
-	cabinet.add_child(_arc_flash_light)
+	add_child(_arc_flash_light)
+
+	# 3. Weathered Wooden Ladder anchored beneath the meter box down to floor_y (like the steam valve rungs!)
+	_build_wooden_ladder()
+
+func _build_wooden_ladder() -> void:
+	if _ladder_rig != null:
+		return
+	var top_local_y := _glb_door_center_y - 0.14
+	var bot_local_y := floor_y - global_position.y
+	var ladder_h := maxf(top_local_y - bot_local_y, 0.95)
+
+	_ladder_rig = Node3D.new()
+	_ladder_rig.name = "WoodenMeterLadder"
+	_ladder_rig.position = Vector3(0.0, bot_local_y, _glb_front_z + 0.14)
+	add_child(_ladder_rig)
+
+	var wood_rail_mat := StandardMaterial3D.new()
+	wood_rail_mat.albedo_color = Color(0.32, 0.21, 0.13)
+	wood_rail_mat.roughness = 0.86
+	wood_rail_mat.metallic = 0.04
+
+	var wood_rung_mat := StandardMaterial3D.new()
+	wood_rung_mat.albedo_color = Color(0.38, 0.26, 0.16)
+	wood_rung_mat.roughness = 0.82
+	wood_rung_mat.metallic = 0.04
+
+	var rail_spacing := 0.24
+	var lean_rad := deg_to_rad(-8.0) # Bottom leans slightly out toward +Z on the wet cobbles
+
+	# Left & Right weathered timber ladder side rails
+	for sx in [-1.0, 1.0]:
+		var rail := MeshInstance3D.new()
+		rail.name = "LadderRail_%s" % ("L" if sx < 0.0 else "R")
+		var rbox := BoxMesh.new()
+		rbox.size = Vector3(0.052, ladder_h, 0.068)
+		rail.mesh = rbox
+		rail.position = Vector3(sx * rail_spacing, ladder_h * 0.5, 0.06)
+		rail.rotation.x = lean_rad
+		rail.material_override = wood_rail_mat
+		_ladder_rig.add_child(rail)
+
+	# Horizontal wooden climbing rungs spaced every 0.26m
+	var rung_step := 0.26
+	var rung_count := maxi(3, int(floor((ladder_h - 0.18) / rung_step)))
+	for i in range(rung_count):
+		var ry := 0.22 + float(i) * rung_step
+		var frac := clampf(ry / maxf(ladder_h, 0.01), 0.0, 1.0)
+		var rz := lerpf(0.14, -0.02, frac)
+		var rung := MeshInstance3D.new()
+		rung.name = "LadderRung_%02d" % i
+		var rcyl := CylinderMesh.new()
+		rcyl.top_radius = 0.024
+		rcyl.bottom_radius = 0.024
+		rcyl.height = rail_spacing * 2.0 + 0.04
+		rung.mesh = rcyl
+		rung.position = Vector3(0.0, ry, rz)
+		rung.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		rung.material_override = wood_rung_mat
+		_ladder_rig.add_child(rung)
 
 func interact_hold(_player: Node, _delta: float) -> void:
 	if _cooldown > 0.0:
@@ -337,39 +358,25 @@ func interact_hold(_player: Node, _delta: float) -> void:
 	if not toggled_any and one_shot_pulse_light and _accent_light != null:
 		var base_energy := _accent_light.light_energy
 		var tw := create_tween()
-		tw.tween_property(_accent_light, "light_energy", base_energy + 2.6, 0.22)
+		tw.tween_property(_accent_light, "light_energy", base_energy + 2.2, 0.22)
 		tw.tween_property(_accent_light, "light_energy", maxf(base_energy, 0.55), 1.35)
 
 func _animate_wire_cut_flash(power_off: bool) -> void:
-	# 1. Swap live copper wire visually to snipped separated ends (or reconnected)
 	if _wire_intact_node != null and is_instance_valid(_wire_intact_node):
 		_wire_intact_node.visible = not power_off
 	if _wire_snipped_node != null and is_instance_valid(_wire_snipped_node):
 		_wire_snipped_node.visible = power_off
 
-	# 2. Switch status pilot LED between live green and dead crimson
-	if _switch_led_mat != null:
-		if power_off:
-			_switch_led_mat.albedo_color = Color(0.55, 0.10, 0.08)
-			_switch_led_mat.emission = Color(0.45, 0.05, 0.04)
-			_switch_led_mat.emission_energy_multiplier = 0.35
-		else:
-			_switch_led_mat.albedo_color = Color(0.45, 1.0, 0.55)
-			_switch_led_mat.emission = Color(0.38, 1.0, 0.52)
-			_switch_led_mat.emission_energy_multiplier = 2.6
-
-	# 3. Sharp physical chassis rattle on the meter box when wire snaps
 	var rtw := create_tween()
-	rtw.tween_property(self, "position", _base_pos + Vector3(0.028, -0.015, 0.020), 0.04)
-	rtw.tween_property(self, "position", _base_pos + Vector3(-0.020, 0.010, -0.010), 0.045)
+	rtw.tween_property(self, "position", _base_pos + Vector3(0.022, -0.012, 0.016), 0.04)
+	rtw.tween_property(self, "position", _base_pos + Vector3(-0.016, 0.008, -0.008), 0.045)
 	rtw.tween_property(self, "position", _base_pos, 0.05)
 
-	# 4. Blinding blue-white electrical arc flash bursting across Chotu & the brick wall
 	if _arc_flash_light != null and is_instance_valid(_arc_flash_light):
 		var ftw := create_tween()
-		ftw.tween_property(_arc_flash_light, "light_energy", 6.4, 0.03)
-		ftw.tween_property(_arc_flash_light, "light_energy", 1.2, 0.05)
-		ftw.tween_property(_arc_flash_light, "light_energy", 4.8, 0.04)
+		ftw.tween_property(_arc_flash_light, "light_energy", 6.2, 0.03)
+		ftw.tween_property(_arc_flash_light, "light_energy", 1.1, 0.05)
+		ftw.tween_property(_arc_flash_light, "light_energy", 4.6, 0.04)
 		ftw.tween_property(_arc_flash_light, "light_energy", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _animate_floodlight_power_state(light: Light3D, turn_on: bool) -> void:
@@ -384,7 +391,6 @@ func _animate_floodlight_power_state(light: Light3D, turn_on: bool) -> void:
 
 	var tw := light.create_tween()
 	if not turn_on:
-		# Realistic 3-sputter dying tungsten/sodium floodlight sequence before total blackout!
 		tw.tween_property(light, "light_energy", base_e * 0.14, 0.06)
 		tw.tween_property(light, "light_energy", base_e * 1.15, 0.05)
 		tw.tween_property(light, "light_energy", base_e * 0.08, 0.08)
@@ -418,34 +424,35 @@ func _animate_knock_shudder() -> void:
 
 func _spawn_interact_burst() -> void:
 	var is_sw := is_wall_switch()
+	if not is_sw:
+		return # Sparks ONLY burst when actually cutting a live electric meter wire (zero stray particles!)
 	var burst := GPUParticles3D.new()
 	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	burst.one_shot = true
 	burst.explosiveness = 0.94
-	burst.amount = 28 if is_sw else 14
-	burst.lifetime = 0.68 if is_sw else 0.55
-	burst.position = Vector3(0.0, 0.64 if is_sw else 0.16, 0.42 if is_sw else 0.18)
+	burst.amount = 26
+	burst.lifetime = 0.65
+	burst.position = Vector3(0.0, _glb_door_center_y, _glb_front_z + 0.14)
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.0, 0.55, 0.85).normalized()
-	pm.spread = 72.0 if is_sw else 64.0
-	pm.initial_velocity_min = 1.6 if is_sw else 0.45
-	pm.initial_velocity_max = 4.4 if is_sw else 1.25
-	pm.gravity = Vector3(0.0, -9.2 if is_sw else 0.35, 0.0)
+	pm.spread = 70.0
+	pm.initial_velocity_min = 1.6
+	pm.initial_velocity_max = 4.2
+	pm.gravity = Vector3(0.0, -9.2, 0.0)
 	pm.scale_min = 0.65
-	pm.scale_max = 1.35
-	pm.color = Color(0.68, 0.88, 1.0) if is_sw else highlight_color
+	pm.scale_max = 1.30
+	pm.color = Color(0.68, 0.88, 1.0)
 	burst.process_material = pm
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.048, 0.048) if is_sw else Vector2(0.04, 0.04)
+	qm.size = Vector2(0.045, 0.045)
 	if ResourceLoader.exists("res://game/assets/vfx/soft_droplet_particle.gdshader"):
 		var sh := ShaderMaterial.new()
 		sh.shader = load("res://game/assets/vfx/soft_droplet_particle.gdshader")
-		var c := Color(0.72, 0.92, 1.0) if is_sw else highlight_color
-		sh.set_shader_parameter("tint_color", Vector3(c.r, c.g, c.b))
+		sh.set_shader_parameter("tint_color", Vector3(0.72, 0.92, 1.0))
 		sh.set_shader_parameter("opacity", 0.96)
 		sh.set_shader_parameter("softness", 2.0)
-		sh.set_shader_parameter("hot_core", 0.92 if is_sw else 0.80)
+		sh.set_shader_parameter("hot_core", 0.92)
 		qm.material = sh
 	burst.draw_pass_1 = qm
 	add_child(burst)

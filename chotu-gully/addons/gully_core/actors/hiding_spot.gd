@@ -1,8 +1,8 @@
 class_name HidingSpot
 extends Area3D
 ## Dedicated Press-and-Hold 3D GLB Hiding Shelter (Overturned Veg Crate / Brass Trunk / Jute Sacks).
-## Uses ONLY our real 3D GLB assets (zero procedural drawn BoxMesh planks!) with a solid
-## StaticBody3D collider so Chotu cannot ghost-walk through hiding props when passing by.
+## Uses ONLY our real 3D GLB assets with solid perimeter collision and a dedicated front entrance opening
+## so Chotu walks up to the opening, checks inside, and crawls cleanly through the opening (ZERO wall ghosting!).
 
 const CRATE_GLB := "res://assets/stage02/s02_overturned_veg_crate_34.glb"
 const TRUNK_GLB := "res://assets/stage05/s05_brass_trunk_box_34.glb"
@@ -21,8 +21,9 @@ var _glb_model: Node3D = null
 var _solid_body: StaticBody3D = null
 var _solid_col: CollisionShape3D = null
 var _cue_light: OmniLight3D = null
-var _base_cue_energy: float = 0.55
+var _base_cue_energy: float = 0.34
 var _pulse_time: float = 0.0
+var _front_opening_z: float = 0.42
 
 func _ready() -> void:
 	collision_layer = 1 << 4 # Layer 5: TriggerZone
@@ -49,19 +50,19 @@ func _build_glb_shelter() -> void:
 	if box_style == "trunk":
 		chosen_glb = TRUNK_GLB
 		target_h = 1.04
-		yaw_deg = 8.0
+		yaw_deg = 4.0
 		roughness = 0.46
 		metallic = 0.52
 	elif box_style == "alcove":
 		chosen_glb = SACKS_GLB if ResourceLoader.exists(SACKS_GLB) else CRATE_GLB
 		target_h = 1.16
-		yaw_deg = -14.0
+		yaw_deg = -10.0
 		roughness = 0.86
 		metallic = 0.04
 	else:
 		chosen_glb = CRATE_GLB
 		target_h = 1.08
-		yaw_deg = 6.0
+		yaw_deg = 0.0
 		roughness = 0.78
 		metallic = 0.06
 
@@ -89,7 +90,7 @@ func _build_glb_shelter() -> void:
 		)
 
 	# Solid StaticBody3D matching the GLB footprint so Chotu NEVER ghost-walks through hiding crates/trunks!
-	# (Temporarily disabled while Chotu is actively tucked inside hiding, re-enabled on unhide.)
+	# Only disabled while Chotu is crawling cleanly through the front opening / tucked inside.
 	_solid_body = StaticBody3D.new()
 	_solid_body.name = "HidingBoxSolidCollider"
 	_solid_body.collision_layer = 1
@@ -104,21 +105,37 @@ func _build_glb_shelter() -> void:
 			clampf(aabb.size.z * 0.86, 0.56, 1.35)
 		)
 		_solid_col.position = aabb.get_center()
+		_front_opening_z = aabb.end.z + 0.24
 	else:
 		sbox.size = Vector3(1.12, 0.96, 0.84)
 		_solid_col.position = Vector3(0.0, 0.48, 0.0)
+		_front_opening_z = 0.64
 	_solid_col.shape = sbox
 	_solid_body.add_child(_solid_col)
 	_visual_root.add_child(_solid_body)
 
-	# Subtle warm diegetic rim cue light so players immediately recognize safe cover in the monsoon dark
+	# Dark recessed crawl-opening shadow panel flush on the +Z front entrance so the shelter opening reads unmistakably!
+	var recess := MeshInstance3D.new()
+	recess.name = "OpeningShadowRecess"
+	recess.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rm := BoxMesh.new()
+	rm.size = Vector3(clampf(sbox.size.x * 0.52, 0.44, 0.72), clampf(sbox.size.y * 0.56, 0.44, 0.64), 0.04)
+	recess.mesh = rm
+	recess.position = Vector3(0.0, rm.size.y * 0.5 + 0.02, _front_opening_z - 0.26)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.02, 0.02, 0.03)
+	rmat.roughness = 1.0
+	recess.material_override = rmat
+	_visual_root.add_child(recess)
+
+	# Soft, understated warm shadow cue right at the front opening
 	_cue_light = OmniLight3D.new()
 	_cue_light.name = "ShelterCueLight"
-	_cue_light.position = Vector3(0.0, 0.48, 0.54)
+	_cue_light.position = Vector3(0.0, 0.38, _front_opening_z + 0.14)
 	_cue_light.light_color = Color(1.0, 0.72, 0.34)
 	_cue_light.light_energy = _base_cue_energy
-	_cue_light.omni_range = 2.15
-	_cue_light.omni_attenuation = 1.6
+	_cue_light.omni_range = 1.75
+	_cue_light.omni_attenuation = 1.8
 	_cue_light.shadow_enabled = false
 	_visual_root.add_child(_cue_light)
 
@@ -126,12 +143,20 @@ func _process(delta: float) -> void:
 	_pulse_time += delta
 	if _cue_light != null:
 		if is_occupied:
-			_cue_light.light_energy = lerpf(_cue_light.light_energy, 0.16, clampf(delta * 6.0, 0.0, 1.0))
+			_cue_light.light_energy = lerpf(_cue_light.light_energy, 0.08, clampf(delta * 6.0, 0.0, 1.0))
 		else:
-			var target_e := _base_cue_energy + sin(_pulse_time * 2.4) * 0.14
+			var target_e := _base_cue_energy + sin(_pulse_time * 2.2) * 0.08
 			_cue_light.light_energy = lerpf(_cue_light.light_energy, target_e, clampf(delta * 5.0, 0.0, 1.0))
 
+func get_entry_front_world_position() -> Vector3:
+	# Exact grounded stance directly outside the crate's open +Z front mouth (no clipping through sides!)
+	if _visual_root != null:
+		return _visual_root.global_position + Vector3(0.0, 0.0, _front_opening_z + 0.18)
+	return global_position + Vector3(hide_anchor_offset.x, 0.0, exit_offset.z)
+
 func get_hide_world_position() -> Vector3:
+	if _visual_root != null:
+		return _visual_root.global_position + Vector3(0.0, 0.0, 0.04)
 	return global_position + hide_anchor_offset
 
 func get_exit_world_position() -> Vector3:
@@ -141,15 +166,15 @@ func set_occupied(occupied: bool) -> void:
 	is_occupied = occupied
 	if _solid_col != null:
 		_solid_col.set_deferred("disabled", occupied)
-	# Subtle tactile settle/rock on the real GLB crate when Chotu slips inside or climbs out!
+	# Subtle tactile settle/rock on the real GLB crate when Chotu crawls inside or climbs out!
 	if _glb_model != null:
 		var tw := create_tween()
 		if occupied:
-			tw.tween_property(_glb_model, "rotation_degrees:z", 3.2, 0.10).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(_glb_model, "rotation_degrees:z", -1.6, 0.10).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_glb_model, "rotation_degrees:z", 2.8, 0.10).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_glb_model, "rotation_degrees:z", -1.4, 0.10).set_trans(Tween.TRANS_SINE)
 			tw.tween_property(_glb_model, "rotation_degrees:z", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
 		else:
-			tw.tween_property(_glb_model, "rotation_degrees:z", -2.6, 0.10).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(_glb_model, "rotation_degrees:z", -2.2, 0.10).set_trans(Tween.TRANS_SINE)
 			tw.tween_property(_glb_model, "rotation_degrees:z", 0.0, 0.16).set_trans(Tween.TRANS_SINE)
 
 func _on_body_entered(body: Node3D) -> void:
