@@ -504,6 +504,34 @@ func _build_stage_01() -> Vector3:
 			"trigger_size": Vector3(2.1, 1.5, 2.2),
 		}
 	)
+	var diya_smoke := GPUParticles3D.new()
+	diya_smoke.name = "S01_DiyaSmokeWisps"
+	diya_smoke.position = Vector3(36.2, 0.42, -0.82)
+	diya_smoke.amount = 14
+	diya_smoke.lifetime = 2.4
+	diya_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var diya_pm := ParticleProcessMaterial.new()
+	diya_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	diya_pm.emission_sphere_radius = 0.08
+	diya_pm.direction = Vector3(-0.18, 1.0, 0.05).normalized()
+	diya_pm.spread = 14.0
+	diya_pm.initial_velocity_min = 0.28
+	diya_pm.initial_velocity_max = 0.55
+	diya_pm.gravity = Vector3(-0.08, 0.12, 0.0)
+	diya_pm.scale_min = 0.22
+	diya_pm.scale_max = 0.65
+	diya_pm.color = Color(0.82, 0.85, 0.90, 0.32)
+	diya_smoke.process_material = diya_pm
+	var diya_qm := QuadMesh.new()
+	diya_qm.size = Vector2(0.45, 0.45)
+	if ResourceLoader.exists("res://game/assets/vfx/steam_plume_soft.gdshader"):
+		var dsh := ShaderMaterial.new()
+		dsh.shader = load("res://game/assets/vfx/steam_plume_soft.gdshader")
+		dsh.set_shader_parameter("steam_color", Color(0.84, 0.87, 0.92))
+		dsh.set_shader_parameter("softness", 1.8)
+		diya_qm.material = dsh
+	diya_smoke.draw_pass_1 = diya_qm
+	add_child(diya_smoke)
 
 	# Beat 1.2B: Paan Courtyard (4D W/S Explore) + Full-Footprint Solid Shuttered Paan Stall (ZERO ghost walking!)
 	# + Walkable Stone Steps leading up to Stage 01 Animated Electric Meter Box + Active Hound!
@@ -655,6 +683,35 @@ func _build_stage_01() -> Vector3:
 	flush.position = Vector3(71.2, 0.05, 0.0)
 	add_child(flush)
 	flush.rat_swarm_path = flush.get_path_to(rats)
+
+	var arch_mist := GPUParticles3D.new()
+	arch_mist.name = "S01_RatArchwayMist"
+	arch_mist.position = Vector3(71.2, 0.55, -2.6)
+	arch_mist.amount = 18
+	arch_mist.lifetime = 3.6
+	arch_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var arch_pm := ParticleProcessMaterial.new()
+	arch_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	arch_pm.emission_box_extents = Vector3(1.1, 0.45, 2.2)
+	arch_pm.direction = Vector3(0.0, 0.08, 1.0).normalized()
+	arch_pm.spread = 18.0
+	arch_pm.initial_velocity_min = 0.25
+	arch_pm.initial_velocity_max = 0.55
+	arch_pm.gravity = Vector3(0.0, 0.04, 0.0)
+	arch_pm.scale_min = 0.85
+	arch_pm.scale_max = 1.65
+	arch_pm.color = Color(0.56, 0.72, 0.88, 0.22)
+	arch_mist.process_material = arch_pm
+	var arch_qm := QuadMesh.new()
+	arch_qm.size = Vector2(1.4, 1.4)
+	if ResourceLoader.exists("res://game/assets/vfx/steam_plume_soft.gdshader"):
+		var ash := ShaderMaterial.new()
+		ash.shader = load("res://game/assets/vfx/steam_plume_soft.gdshader")
+		ash.set_shader_parameter("steam_color", Color(0.62, 0.76, 0.90))
+		ash.set_shader_parameter("softness", 2.0)
+		arch_qm.material = ash
+	arch_mist.draw_pass_1 = arch_qm
+	add_child(arch_mist)
 
 	# =========================================================================
 	# Beat 1.4: WALL-BREAKING HUNTING GIANT COLOSSUS (X = 75.5 .. 92.0)

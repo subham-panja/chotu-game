@@ -199,6 +199,11 @@ static func add_warm_lantern(
 	holder.add_child(light)
 
 	if show_bulb:
+		var pendulum := Node3D.new()
+		pendulum.name = "LanternPendulum"
+		pendulum.position = Vector3(0.0, 0.16, 0.0)
+		holder.add_child(pendulum)
+
 		var bulb := MeshInstance3D.new()
 		bulb.name = "BulbVisual"
 		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -206,13 +211,14 @@ static func add_warm_lantern(
 		sph.radius = 0.11
 		sph.height = 0.22
 		bulb.mesh = sph
+		bulb.position = Vector3(0.0, -0.16, 0.0)
 		var bmat := StandardMaterial3D.new()
 		bmat.albedo_color = color
 		bmat.emission_enabled = true
 		bmat.emission = color
 		bmat.emission_energy_multiplier = 3.2
 		bulb.material_override = bmat
-		holder.add_child(bulb)
+		pendulum.add_child(bulb)
 
 		var hood := MeshInstance3D.new()
 		hood.name = "LanternHood"
@@ -222,13 +228,18 @@ static func add_warm_lantern(
 		cone.bottom_radius = 0.24
 		cone.height = 0.14
 		hood.mesh = cone
-		hood.position = Vector3(0.0, 0.11, 0.0)
+		hood.position = Vector3(0.0, -0.05, 0.0)
 		var hmat := StandardMaterial3D.new()
 		hmat.albedo_color = Color(0.14, 0.15, 0.17)
 		hmat.roughness = 0.6
 		hmat.metallic = 0.5
 		hood.material_override = hmat
-		holder.add_child(hood)
+		pendulum.add_child(hood)
+
+		var sway_tw := pendulum.create_tween().set_loops()
+		var sway_dur := 1.45 + fmod(absf(pos.x) * 0.17, 0.65)
+		sway_tw.tween_property(pendulum, "rotation_degrees:z", 4.8, sway_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		sway_tw.tween_property(pendulum, "rotation_degrees:z", -4.8, sway_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 		# Physical wrought-iron wall mounting arm + wall plate so lanterns never float in midair
 		if not spark_mode and pos.z <= -0.6:
@@ -719,10 +730,21 @@ static func add_haveli_beacon_landmark(
 		var rmat := ShaderMaterial.new()
 		rmat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 		rmat.set_shader_parameter("shaft_color", Color(1.0, 0.72, 0.30, 1.0))
-		rmat.set_shader_parameter("intensity", 0.20)
-		rmat.set_shader_parameter("dust_speed", 0.36)
+		rmat.set_shader_parameter("intensity", 0.28)
+		rmat.set_shader_parameter("dust_speed", 0.48)
 		ray.material_override = rmat
 		holder.add_child(ray)
+
+	var spot := SpotLight3D.new()
+	spot.name = "HaveliBeaconSpot"
+	spot.position = Vector3(0.0, target_height * 0.55, 1.2)
+	spot.rotation_degrees = Vector3(-38.0, 0.0, 0.0)
+	spot.light_color = Color(1.0, 0.74, 0.34)
+	spot.light_energy = 7.5
+	spot.spot_range = 24.0
+	spot.spot_angle = 42.0
+	spot.shadow_enabled = false
+	holder.add_child(spot)
 
 	parent.add_child(holder)
 	return holder

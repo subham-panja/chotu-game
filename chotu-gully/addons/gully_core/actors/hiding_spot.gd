@@ -21,7 +21,7 @@ var _glb_model: Node3D = null
 var _solid_body: StaticBody3D = null
 var _solid_col: CollisionShape3D = null
 var _cue_light: OmniLight3D = null
-var _base_cue_energy: float = 0.34
+var _base_cue_energy: float = 0.24
 var _pulse_time: float = 0.0
 var _front_opening_z: float = 0.42
 
@@ -114,27 +114,13 @@ func _build_glb_shelter() -> void:
 	_solid_body.add_child(_solid_col)
 	_visual_root.add_child(_solid_body)
 
-	# Dark recessed crawl-opening shadow panel flush on the +Z front entrance so the shelter opening reads unmistakably!
-	var recess := MeshInstance3D.new()
-	recess.name = "OpeningShadowRecess"
-	recess.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rm := BoxMesh.new()
-	rm.size = Vector3(clampf(sbox.size.x * 0.52, 0.44, 0.72), clampf(sbox.size.y * 0.56, 0.44, 0.64), 0.04)
-	recess.mesh = rm
-	recess.position = Vector3(0.0, rm.size.y * 0.5 + 0.02, _front_opening_z - 0.26)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.02, 0.02, 0.03)
-	rmat.roughness = 1.0
-	recess.material_override = rmat
-	_visual_root.add_child(recess)
-
-	# Soft, understated warm shadow cue right at the front opening
+	# Soft, understated warm shadow cue right at the front opening (no artificial black BoxMesh panel)
 	_cue_light = OmniLight3D.new()
 	_cue_light.name = "ShelterCueLight"
-	_cue_light.position = Vector3(0.0, 0.38, _front_opening_z + 0.14)
+	_cue_light.position = Vector3(0.0, 0.32, _front_opening_z + 0.08)
 	_cue_light.light_color = Color(1.0, 0.72, 0.34)
 	_cue_light.light_energy = _base_cue_energy
-	_cue_light.omni_range = 1.75
+	_cue_light.omni_range = 1.45
 	_cue_light.omni_attenuation = 1.8
 	_cue_light.shadow_enabled = false
 	_visual_root.add_child(_cue_light)
@@ -156,7 +142,7 @@ func get_entry_front_world_position() -> Vector3:
 
 func get_hide_world_position() -> Vector3:
 	if _visual_root != null:
-		return _visual_root.global_position + Vector3(0.0, 0.0, 0.04)
+		return _visual_root.global_position + Vector3(0.0, 0.0, -0.06)
 	return global_position + hide_anchor_offset
 
 func get_exit_world_position() -> Vector3:

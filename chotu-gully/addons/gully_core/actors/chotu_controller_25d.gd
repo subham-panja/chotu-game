@@ -867,7 +867,7 @@ func _process_hiding_state(delta: float) -> void:
 		HidePhase.HIDING:
 			global_position = global_position.lerp(inside_pos, clampf(delta * 10.0, 0.0, 1.0))
 			_target_visual_yaw = -PI * 0.5 # Peek carefully outward through the opening toward the alley (+Z)
-			_play_anim("crouch_walk", 0.14, 0.0)
+			_play_anim("idle", 0.16, 0.75)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
 
 			var req := maxf(_active_hiding_spot.hold_exit_duration, 0.26)
