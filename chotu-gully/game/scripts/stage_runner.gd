@@ -254,13 +254,9 @@ func _build_stage_01() -> Vector3:
 		self, "ZAlley_S01_RatDrainTunnel", 71.2, 0.0, 4.4, 15.0, true, true,
 		{"wall_tint": Color(0.76, 0.78, 0.84), "lamp_color": Color(0.45, 0.72, 0.98), "lamp_energy": 2.2, "second_archway": true}
 	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 73.4, 81.8, 0.0, -3.15, S01_WALL, s01_wall_tint)
-	# Deep Colossus Lair Z-Alley directly behind Stage01_ColossusWall (unblocked so Giant steps out after smashing!)
-	GrayboxStageFactory.add_z_axis_side_alley(
-		self, "ZAlley_S01_ColossusLair", 84.2, 0.0, 4.8, 14.5, false, false,
-		{"wall_tint": Color(0.72, 0.62, 0.58), "lamp_color": Color(1.0, 0.42, 0.20), "lamp_energy": 2.5, "second_archway": false}
-	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 86.6, 92.5, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 73.4, 75.5, 0.0, -3.15, S01_WALL, s01_wall_tint)
+	# Open low courtyard vista parapet (X = 75.5..92.5) so GiantColossus_S01_Hunter patrols visibly in misty midground!
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage01_ColossusCourtyardVista", 75.5, 92.5, 0.0, -2.85, Color(0.46, 0.34, 0.28))
 	# Open Haveli exit courtyard vista (X = 92.5..106.5) framing the glowing Haveli Beacon & Ghanta Ghar Clocktower!
 	GrayboxStageFactory.add_open_vista_parapet(self, "Stage01_HaveliVistaB", 92.5, 106.5, 0.0, -2.85, Color(0.42, 0.30, 0.24))
 	GrayboxStageFactory.add_tiled_lakhori_walls(self, 106.5, 118.0, 0.0, -3.15, S01_WALL, s01_wall_tint)
@@ -627,10 +623,10 @@ func _build_stage_01() -> Vector3:
 		}
 	)
 
-	# Contextual 4-Way Courtyard around the Diya, Paan Stall, Meter Steps & Hound (W/S unlocks full 3D walk & turning!)
+	# Focused tactical 4D pocket strictly around the recessed Electric Meter Ladder (keeps 95% of Stage 01 crisp 2.5D!)
 	GrayboxStageFactory.add_depth_walk_zone(
-		self, "DepthZone_S01_PaanCourtyard", "Paan Courtyard",
-		Vector3(44.5, 1.2, 0.0), Vector3(17.5, 3.6, 4.4), -1.78, 1.28, 0.0
+		self, "DepthZone_S01_MeterPocket", "Meter Alcove",
+		Vector3(39.4, 1.2, 0.0), Vector3(5.6, 3.6, 4.0), -1.78, 0.85, 0.0
 	)
 	GrayboxStageFactory.add_camera_zone(
 		self, "CamZone_01_PaanCourtyard", Vector3(45.5, 1.4, 0.0), Vector3(17.0, 4.2, 3.4),
@@ -677,11 +673,12 @@ func _build_stage_01() -> Vector3:
 	var rats := RAT_SCENE.instantiate() as RatSwarm
 	rats.name = "RatSwarm_01"
 	rats.position = Vector3(71.2, 0.0, 0.0)
-	rats.rat_count = 11
-	rats.charge_speed = 4.20
-	rats.charge_run_span = 14.5
+	rats.rat_count = 14
+	rats.charge_speed = 6.2
+	rats.charge_run_span = 16.5
+	rats.retreat_z_offset = -3.65
 	rats.require_timed_hide = true
-	rats.hide_countdown_sec = 5.5
+	rats.hide_countdown_sec = 4.2
 	rats.ambush_trigger_x = 60.5
 	rats.ambush_charge_dir_x = -1.0
 	add_child(rats)
@@ -721,17 +718,13 @@ func _build_stage_01() -> Vector3:
 	add_child(arch_mist)
 
 	# =========================================================================
-	# Beat 1.4: WALL-BREAKING HUNTING GIANT COLOSSUS (X = 75.5 .. 92.0)
-	# Giant lurks behind Stage01_ColossusWall, SMASHES straight through the brick wall
-	# with 3-beat windup + flying rubble + flash, hunts with readable lamp sweep!
+	# Beat 1.4: MIDGROUND GIANT COLOSSUS SEARCHLIGHT PATROL (X = 75.5 .. 92.5)
+	# Demo-accurate encounter: Giant looms visibly in the misty midground courtyard behind the low parapet,
+	# patrolling slowly while sweeping his golden volumetric lantern cone across Chotu's alley hiding crates!
 	# =========================================================================
 	GrayboxStageFactory.add_checkpoint(self, "CP_01C", 1, Vector3(75.5, 0.2, 0.0))
 
-	var s01_break_wall := GrayboxStageFactory.add_breakable_wall(
-		self, "Stage01_ColossusWall", Vector3(84.2, 0.0, -2.72), Vector3(4.8, 4.5, 0.72), S01_WALL
-	)
-
-	# Physical 3D wooden hiding crates flanking both sides of the Colossus wall-breach zone!
+	# Physical 3D wooden hiding crates flanking both sides of the Colossus courtyard vista!
 	GrayboxStageFactory.add_hiding_spot(
 		self, "HideSpot_ColossusTimber", Vector3(80.2, 0.0, -0.48), "Timber Hiding Box",
 		Vector3(0.0, 0.0, -0.46), Vector3(0.0, 0.0, 0.56), Vector3(2.3, 1.9, 2.2), "crate"
@@ -744,21 +737,19 @@ func _build_stage_01() -> Vector3:
 	var s01_colossus := GIANT_SCENE.instantiate() as GiantBrain
 	s01_colossus.name = "GiantColossus_S01_Hunter"
 	s01_colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
-	s01_colossus.giant_height = 8.8
+	s01_colossus.giant_height = 9.4
 	s01_colossus.ambient_sighting_only = false
-	s01_colossus.alley_lurk_offset_z = -4.8
-	s01_colossus.hunt_trigger_radius = 10.5
-	s01_colossus.patrol_walk_span_x = 6.2
-	s01_colossus.patrol_walk_speed = 0.48
-	s01_colossus.sweep_span_x = 7.8
-	s01_colossus.exposure_kill_sec = 1.65
-	s01_colossus.position = Vector3(84.2, -0.35, -4.65)
+	s01_colossus.hunt_trigger_radius = 16.5
+	s01_colossus.patrol_walk_span_x = 12.0
+	s01_colossus.patrol_walk_speed = 1.25
+	s01_colossus.sweep_span_x = 13.0
+	s01_colossus.exposure_kill_sec = 1.35
+	s01_colossus.position = Vector3(84.2, -0.35, -6.4)
 	add_child(s01_colossus)
-	s01_colossus.breakable_wall_path = s01_colossus.get_path_to(s01_break_wall)
 
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_01_ColossusHunt", Vector3(84.2, 1.9, 0.0), Vector3(16.5, 5.0, 3.6),
-		Vector3(0.95, 1.78, 7.85), 39.0, -5.0
+		self, "CamZone_01_ColossusHunt", Vector3(84.2, 1.9, 0.0), Vector3(17.5, 5.2, 3.6),
+		Vector3(0.95, 1.85, 8.2), 40.0, -4.5
 	)
 
 	# Beat 1.5: MossyStoneSteps + Active Rooftop Bandar + Haveli Beacon + SEALED Stage Exit!
@@ -788,10 +779,7 @@ func _build_stage_01() -> Vector3:
 	s01_bandar.ambient_watch_only = false
 	add_child(s01_bandar)
 
-	GrayboxStageFactory.add_depth_walk_zone(
-		self, "DepthZone_S01_HaveliLanding", "Haveli Landing",
-		Vector3(101.8, 2.4, 0.0), Vector3(10.5, 3.4, 3.6), -1.10, 1.10, 0.0
-	)
+	# Crisp 2.5D Haveli exit landing (no unnecessary Z-axis walking)
 
 	# Warm exit portal + SOLID RightExitStormGrate directly behind it so Chotu can NEVER walk off the end!
 	GrayboxStageFactory.add_exit_portal(self, 1, Vector3(107.8, 2.7, 0.0))
@@ -829,12 +817,10 @@ func _build_stage_02() -> Vector3:
 		self, "ZAlley_S02_CrateLane", 165.0, 0.0, 4.2, 14.0, true, true,
 		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.84, 0.94, 0.68), "lamp_energy": 2.3}
 	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 167.1, 183.6, 0.0, -3.15, S01_WALL, s02_wall_tint)
-	GrayboxStageFactory.add_z_axis_side_alley(
-		self, "ZAlley_S02_ColossusYardLair", 186.0, 0.0, 4.8, 14.5, false, false,
-		{"wall_tint": Color(0.42, 0.50, 0.56), "lamp_color": Color(0.98, 0.50, 0.28), "lamp_energy": 2.5, "second_archway": false}
-	)
-	GrayboxStageFactory.add_tiled_lakhori_walls(self, 188.4, 198.7, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 167.1, 179.5, 0.0, -3.15, S01_WALL, s02_wall_tint)
+	# Open industrial scrapyard parapet (X = 179.5..193.5) so GiantColossus_S02_Yard patrols visibly in the misty midground!
+	GrayboxStageFactory.add_open_vista_parapet(self, "Stage02_ColossusYardVista", 179.5, 193.5, 0.0, -2.85, Color(0.28, 0.34, 0.38))
+	GrayboxStageFactory.add_tiled_lakhori_walls(self, 193.5, 198.7, 0.0, -3.15, S01_WALL, s02_wall_tint)
 	GrayboxStageFactory.add_z_axis_side_alley(
 		self, "ZAlley_S02_BazaarPass", 200.8, 0.0, 4.2, 14.0, true, true,
 		{"wall_tint": s02_wall_tint, "lamp_color": Color(0.58, 0.88, 0.96), "lamp_energy": 2.4}
@@ -954,14 +940,10 @@ func _build_stage_02() -> Vector3:
 	meter_box.stand_z_offset = 0.52
 	meter_box.toggle_light_paths.append(meter_box.get_path_to(yard_flood))
 
-	# Focused tactical 4D pockets (Meter Box alcove & Dog bypass yard) instead of an oversized free-roam slab!
+	# Focused tactical 4D pocket strictly around the recessed Meter Box Ladder!
 	GrayboxStageFactory.add_depth_walk_zone(
 		self, "DepthZone_S02_MeterPocket", "Meter Alcove",
 		Vector3(127.0, 1.2, 0.0), Vector3(6.2, 3.6, 4.2), -1.72, 0.85, 0.0
-	)
-	GrayboxStageFactory.add_depth_walk_zone(
-		self, "DepthZone_S02_DogBypass", "Scrapyard Bypass",
-		Vector3(154.0, 1.2, 0.0), Vector3(14.5, 3.6, 4.2), -1.35, 1.25, 0.0
 	)
 	# Purposeful throwables including Heavy Ghee Tin Canister (strained 2-hand carry & heavy heave throw!)
 	GrayboxStageFactory.add_carryable_prop(self, "S02_CarryKulhad", Vector3(123.6, 0.16, -0.32), "Clay Kulhad", "kulhad")
@@ -1092,10 +1074,7 @@ func _build_stage_02() -> Vector3:
 	)
 	GrayboxStageFactory.add_checkpoint(self, "CP_02B", 2, Vector3(178.0, 0.2, 0.0))
 
-	# Beat 2C: Wall-Breaking Hunting Giant Colossus + Wooden Chai Bench + HidingSpot + Raddi Push Crate
-	var s02_break_wall := GrayboxStageFactory.add_breakable_wall(
-		self, "Stage02_ColossusWall", Vector3(186.0, 0.0, -2.72), Vector3(4.8, 4.5, 0.72), S01_WALL
-	)
+	# Beat 2C: Midground Giant Colossus Searchlight Patrol + Wooden Chai Bench + HidingSpot + Raddi Push Crate
 	GrayboxStageFactory.add_hiding_spot(
 		self, "HideSpot_YardColossus", Vector3(182.8, 0.0, -0.52), "Broken Chassis Shadow",
 		Vector3(0.0, 0.0, -0.68), Vector3(0.0, 0.0, 0.48), Vector3(2.2, 1.9, 2.2)
@@ -1114,20 +1093,19 @@ func _build_stage_02() -> Vector3:
 	var s02_colossus := GIANT_SCENE.instantiate() as GiantBrain
 	s02_colossus.name = "GiantColossus_S02_Yard"
 	s02_colossus.glb_model_path = ENEMY_GIANT_COLOSSUS
-	s02_colossus.giant_height = 9.0
+	s02_colossus.giant_height = 9.6
 	s02_colossus.ambient_sighting_only = false
-	s02_colossus.alley_lurk_offset_z = -5.2
-	s02_colossus.hunt_trigger_radius = 12.5
-	s02_colossus.patrol_walk_span_x = 6.5
-	s02_colossus.patrol_walk_speed = 0.40
-	s02_colossus.sweep_span_x = 8.5
-	s02_colossus.position = Vector3(186.0, -0.35, -4.85)
+	s02_colossus.hunt_trigger_radius = 17.5
+	s02_colossus.patrol_walk_span_x = 12.0
+	s02_colossus.patrol_walk_speed = 1.25
+	s02_colossus.sweep_span_x = 13.5
+	s02_colossus.exposure_kill_sec = 1.35
+	s02_colossus.position = Vector3(186.0, -0.35, -6.6)
 	add_child(s02_colossus)
-	s02_colossus.breakable_wall_path = s02_colossus.get_path_to(s02_break_wall)
 
 	GrayboxStageFactory.add_camera_zone(
-		self, "CamZone_02_ColossusVista", Vector3(186.0, 1.9, 0.0), Vector3(19.0, 5.0, 3.6),
-		Vector3(0.95, 1.80, 7.95), 39.0, -5.0
+		self, "CamZone_02_ColossusVista", Vector3(186.0, 1.9, 0.0), Vector3(19.5, 5.2, 3.6),
+		Vector3(0.95, 1.85, 8.25), 40.0, -4.5
 	)
 
 	GrayboxStageFactory.add_glb_push_crate(self, "RaddiCrate_02", Vector3(204.0, 0.50, 0.0), 197.0, 217.5, S02_RADDI)
@@ -1304,9 +1282,7 @@ func _build_stage_03() -> Vector3:
 		self, "ChaiExitLanding", 345.0, 353.0, 4.05, 3.2, S03_COUNTER, Color(0.24, 0.17, 0.13), 0.44, 3.2, -0.235
 	)
 
-	# 4D counter plazas, purposeful throwable decoys & Old Delhi wildlife
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaA", "Chai Counter Plaza", Vector3(248.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S03_ChaiPlazaB", "Kettle Deck", Vector3(316.0, 4.1, 0.0), Vector3(24.0, 3.4, 3.6), -1.15, 1.15, 0.0)
+	# Crisp 2.5D Chai Counter lane + purposeful throwable decoys & Old Delhi wildlife
 	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryKulhad", Vector3(243.5, 3.06, 0.0), "Chai Kulhad", "kulhad")
 	GrayboxStageFactory.add_carryable_prop(self, "S03_CarryLota", Vector3(282.5, 3.06, -0.30), "Steel Lota", "lota")
 	_spawn_ambient_pigeons("S03_BazaarPigeons", Vector3(242.0, 2.90, -1.25), 4, 0.0, 1.8)
@@ -1394,8 +1370,8 @@ func _build_stage_04() -> Vector3:
 
 		if ResourceLoader.exists(S04_KADHAI_HEARTH_GLB):
 			GrayboxStageFactory.add_glb_prop(
-				self, "HalwaiKadhaiHearth_%02d" % k, Vector3(kx, 0.35, -0.08), S04_KADHAI_HEARTH_GLB, 2.45, 0.0,
-				{"roughness": 0.55, "metallic": 0.35, "keep_emissive": true, "emissive_energy": 1.6, "no_collision": true}
+				self, "HalwaiKadhaiHearth_%02d" % k, Vector3(kx, 0.35, -0.06), S04_KADHAI_HEARTH_GLB, 2.55, 0.0,
+				{"box_size": Vector3(2.35, 2.55, 2.65), "roughness": 0.55, "metallic": 0.35, "keep_emissive": true, "emissive_energy": 1.6, "no_collision": true}
 			)
 		else:
 			# Solid grounded brick-and-mud chulha pedestal rising from below counter up to the wok lip
@@ -1520,8 +1496,7 @@ func _build_stage_04() -> Vector3:
 	)
 	GrayboxStageFactory.add_boiling_cauldron_vfx(self, "VFX_MilkCauldronSteam_02", Vector3(461.5, 4.82, -1.78), 0.90, Color(0.98, 0.95, 0.88))
 
-	# Pushable Brass Thali Stack (real GLB) + focused Halwai Courtyard 4D pocket + throwables + Wildlife
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S04_SpiceYard", "Halwai Courtyard", Vector3(436.0, 4.1, 0.0), Vector3(22.0, 3.4, 3.6), -1.15, 1.15, 0.0)
+	# Pushable Brass Thali Stack (real GLB) + crisp 2.5D Halwai lane + throwables + Wildlife
 	GrayboxStageFactory.add_carryable_prop(self, "S04_SpicePot", Vector3(421.5, 3.06, 0.0), "Spice Jar", "kulhad")
 	GrayboxStageFactory.add_carryable_prop(self, "S04_BrassLota", Vector3(446.0, 3.06, -0.35), "Halwai Lota", "lota")
 	GrayboxStageFactory.add_decor_box(self, "S04_SignBeam", Vector3(372.0, 5.88, -2.15), Vector3(1.8, 0.22, 0.95), Color(0.28, 0.19, 0.14))
@@ -1620,7 +1595,6 @@ func _build_stage_05() -> Vector3:
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_02", Vector3(514.0, 4.1, -2.05), Color(1.0, 0.66, 0.30), 2.4, 11.5)
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_03", Vector3(548.0, 4.0, -2.05), Color(1.0, 0.68, 0.28), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "TailorLantern_04", Vector3(578.0, 4.1, -2.05), Color(1.0, 0.70, 0.32), 2.6, 12.5)
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S05_TailorYard", "Tailor's Courtyard", Vector3(550.0, 1.2, 0.0), Vector3(42.0, 3.4, 3.8), -1.25, 1.20, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S05_CarryLota", Vector3(531.5, 0.16, -0.30), "Brass Lota", "lota")
 	GrayboxStageFactory.add_decor_box(self, "S05_TailorShelf", Vector3(506.0, 3.33, -2.20), Vector3(6.8, 0.24, 0.95), Color(0.26, 0.20, 0.22))
 	_spawn_ambient_cat("S05_TailorCat", Vector3(506.0, 3.45, -2.12), 2.6, 1.7)
@@ -1764,7 +1738,6 @@ func _build_stage_07() -> Vector3:
 	_spawn_ambient_bandar("AmbientBandar_TankWatch", Vector3(734.2, 6.96, -0.35))
 	_spawn_ambient_cat("AmbientCat_Parapet", Vector3(750.0, 3.80, -1.25), 5.0, 1.8)
 	_spawn_ambient_crow("AmbientCrow_Chimney", Vector3(760.2, 6.56, -0.55))
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S07_Terrace", "Rooftop Terrace", Vector3(804.0, 5.0, 0.0), Vector3(32.0, 3.4, 3.6), -1.15, 1.15, 0.0)
 	GrayboxStageFactory.add_crawlspace(self, "BambooCharpaiCover", 814.0, 3.8, 3.6, 0.54, 0.72, Color(0.42, 0.32, 0.22), "s07_bamboo_charpai_bed.glb")
 	GrayboxStageFactory.add_exit_portal(self, 7, Vector3(828.0, 5.2, 0.0))
 	return Vector3(712.0, 4.0, 0.0)
@@ -1861,7 +1834,6 @@ func _build_stage_09() -> Vector3:
 	)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_01", Vector3(984.0, 4.4, -2.1), Color(1.0, 0.70, 0.30), 2.8, 13.0)
 	GrayboxStageFactory.add_warm_lantern(self, "RaddiLantern_02", Vector3(1036.0, 4.6, -2.1), Color(1.0, 0.66, 0.26), 2.8, 13.0)
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S09_RaddiYard", "Raddi Press Yard", Vector3(1022.0, 1.2, 0.0), Vector3(34.0, 3.4, 3.6), -1.20, 1.20, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S09_CarryLota", Vector3(1012.0, 0.16, 0.0), "Brass Lota", "lota")
 	_spawn_ambient_rats("S09_PaperRats", Vector3(982.0, 0.0, -1.15), 4)
 	_spawn_ambient_pigeons("S09_PressPigeons", Vector3(1054.0, 0.0, -1.30), 4, 0.0, 1.8)
@@ -1907,7 +1879,6 @@ func _build_stage_10() -> Vector3:
 
 	GrayboxStageFactory.add_warm_lantern(self, "HaveliLantern_01", Vector3(1088.0, 4.6, -2.1), Color(1.0, 0.72, 0.30), 3.0, 14.0)
 	GrayboxStageFactory.add_warm_lantern(self, "HaveliLantern_02", Vector3(1148.0, 4.6, -2.1), Color(1.0, 0.68, 0.28), 3.0, 14.0)
-	GrayboxStageFactory.add_depth_walk_zone(self, "DepthZone_S10_HaveliCourtyard", "Haveli Courtyard", Vector3(1102.0, 1.2, 0.0), Vector3(50.0, 3.6, 4.0), -1.40, 1.35, 0.0)
 	GrayboxStageFactory.add_carryable_prop(self, "S10_CarryLota", Vector3(1086.0, 0.16, -0.35), "Brass Lota", "lota")
 	_spawn_ambient_pigeons("S10_CourtyardPigeons", Vector3(1084.0, 0.0, -1.45), 4, 0.0, 2.0)
 	GrayboxStageFactory.add_decor_box(self, "S10_CrowBracket", Vector3(1156.0, 4.38, -2.20), Vector3(1.6, 0.22, 0.95), Color(0.28, 0.20, 0.18))

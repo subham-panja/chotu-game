@@ -424,11 +424,29 @@ static func add_tiled_lakhori_walls(
 	wall_body.add_child(wcol)
 	holder.add_child(wall_body)
 
+	const PX_WALL_PANEL := "res://assets/parallax/px_crumbling_plaster_brick_panel_34.glb"
+	const PX_WOOD_DOOR := "res://assets/parallax/px_recessed_wooden_haveli_door_34.glb"
+	const PX_DRAIN_PIPE := "res://assets/parallax/px_alley_drain_pipe_cluster_34.glb"
+	const PX_LAUNDRY_LINE := "res://assets/parallax/px_hanging_monsoon_laundry_line_34.glb"
+	const PX_CORBEL_LEDGE := "res://assets/parallax/px_mossy_stone_corbel_ledge_34.glb"
+	const PX_SHRINE_NICHE := "res://assets/parallax/px_corner_shrine_niche_34.glb"
+
 	var tile_w := 5.8
 	var tile_h := 6.2
 	var x := start_x
 	var idx := 0
 	var has_glb := ResourceLoader.exists(glb_path)
+	var has_px_panel := ResourceLoader.exists(PX_WALL_PANEL)
+	var has_px_door := ResourceLoader.exists(PX_WOOD_DOOR)
+	var has_px_pipe := ResourceLoader.exists(PX_DRAIN_PIPE)
+	var has_px_laundry := ResourceLoader.exists(PX_LAUNDRY_LINE)
+	var has_px_corbel := ResourceLoader.exists(PX_CORBEL_LEDGE)
+	var has_px_shrine := ResourceLoader.exists(PX_SHRINE_NICHE)
+
+	var anim_rig := ParallaxMicroAnimator.new()
+	anim_rig.name = "WallMicroAnimator"
+	holder.add_child(anim_rig)
+
 	var upper_mat := StandardMaterial3D.new()
 	upper_mat.albedo_color = Color(0.09, 0.08, 0.11)
 	upper_mat.roughness = 0.90
@@ -438,11 +456,12 @@ static func add_tiled_lakhori_walls(
 
 	while x < end_x:
 		var cx := x + tile_w * 0.5
-		if has_glb:
+		if has_glb or has_px_panel:
+			var chosen_wall := PX_WALL_PANEL if (has_px_panel and (idx % 2 == 1 or not has_glb)) else glb_path
 			var shade := 0.95 if (idx % 2 == 0) else 0.86
 			GlbAssetLoader.mount_box_fitted(
 				holder,
-				glb_path,
+				chosen_wall,
 				Vector3(tile_w + 0.12, tile_h, 1.05),
 				0.0,
 				Vector3(cx, base_y - 0.15, wall_z),
@@ -454,6 +473,42 @@ static func add_tiled_lakhori_walls(
 					"cast_shadow": false,
 				}
 			)
+			# Layer 2 recessed wooden haveli doors, monsoon drain pipes, stone corbels & warm diya shrines
+			if has_px_door and idx % 4 == 1:
+				GlbAssetLoader.mount_uniform_grounded(
+					holder, PX_WOOD_DOOR, 2.85, 0.0, Vector3(cx + 0.4, base_y, wall_z + 0.48),
+					{"name": "RecessedHaveliDoor_%02d" % idx, "roughness": 0.82, "cast_shadow": false}
+				)
+			if has_px_pipe and idx % 3 == 2:
+				GlbAssetLoader.mount_uniform_grounded(
+					holder, PX_DRAIN_PIPE, 5.4, 0.0, Vector3(cx - tile_w * 0.42, base_y, wall_z + 0.56),
+					{"name": "WallDrainPipe_%02d" % idx, "roughness": 0.62, "metallic": 0.35, "cast_shadow": false}
+				)
+			if has_px_shrine and idx % 5 == 3:
+				GlbAssetLoader.mount_uniform_grounded(
+					holder, PX_SHRINE_NICHE, 1.05, 0.0, Vector3(cx - 1.1, base_y + 1.42, wall_z + 0.54),
+					{"name": "WallShrineNiche_%02d" % idx, "roughness": 0.74, "keep_emissive": true, "emissive_energy": 1.8, "cast_shadow": false}
+				)
+				var diya := FlickeringLight.new()
+				diya.name = "ShrineDiyaGlow_%02d" % idx
+				diya.position = Vector3(cx - 1.1, base_y + 1.82, wall_z + 0.92)
+				diya.light_color = Color(1.0, 0.58, 0.22)
+				diya.base_energy = 1.45
+				diya.omni_range = 4.6
+				diya.flicker_amplitude = 0.24
+				diya.flicker_speed = 4.8
+				holder.add_child(diya)
+			if has_px_laundry and idx % 3 == 0:
+				var laundry_pivot := Node3D.new()
+				laundry_pivot.name = "WallLaundryPivot_%02d" % idx
+				laundry_pivot.position = Vector3(cx, base_y + 4.25, wall_z + 0.82)
+				holder.add_child(laundry_pivot)
+				GlbAssetLoader.mount_uniform_grounded(
+					laundry_pivot, PX_LAUNDRY_LINE, 1.65, 0.0, Vector3(0.0, -1.45, 0.0),
+					{"name": "WallLaundryLine_%02d" % idx, "roughness": 0.86, "tint": Color(0.84, 0.82, 0.86), "cast_shadow": false}
+				)
+				anim_rig.register_sway(laundry_pivot, 0.065, 1.05, float(idx) * 1.1, Vector3(1.0, 0.0, 0.25))
+
 			# Old Delhi upper haveli masonry story + overhanging sandstone cornice
 			var upper := MeshInstance3D.new()
 			upper.name = "UpperMasonry_%02d" % idx
@@ -465,15 +520,22 @@ static func add_tiled_lakhori_walls(
 			upper.material_override = upper_mat
 			holder.add_child(upper)
 
-			var cornice := MeshInstance3D.new()
-			cornice.name = "Cornice_%02d" % idx
-			cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var cbm := BoxMesh.new()
-			cbm.size = Vector3(tile_w + 0.12, 0.26, 0.72)
-			cornice.mesh = cbm
-			cornice.position = Vector3(cx, base_y + tile_h - 0.18, wall_z + 0.55)
-			cornice.material_override = ledge_mat
-			holder.add_child(cornice)
+			if has_px_corbel and idx % 2 == 0:
+				GlbAssetLoader.mount_box_fitted(
+					holder, PX_CORBEL_LEDGE, Vector3(tile_w + 0.14, 0.72, 0.92), 0.0,
+					Vector3(cx, base_y + tile_h - 0.52, wall_z + 0.56),
+					{"name": "CorbelLedge_%02d" % idx, "align_bottom": true, "roughness": 0.82, "cast_shadow": false}
+				)
+			else:
+				var cornice := MeshInstance3D.new()
+				cornice.name = "Cornice_%02d" % idx
+				cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var cbm := BoxMesh.new()
+				cbm.size = Vector3(tile_w + 0.12, 0.26, 0.72)
+				cornice.mesh = cbm
+				cornice.position = Vector3(cx, base_y + tile_h - 0.18, wall_z + 0.55)
+				cornice.material_override = ledge_mat
+				holder.add_child(cornice)
 		else:
 			add_decor_box(
 				holder,
@@ -2593,25 +2655,44 @@ static func add_z_axis_side_alley(
 		cornice.material_override = upper_mat
 		alley.add_child(cornice)
 
-	# Authentic Old Delhi overhanging iron shop signboard & laundry sari drapes inside Z-axis alley
+	# Authentic Old Delhi overhanging iron shop signboard & wind-swaying laundry/sari drapes inside Z-axis alley
+	const PX_MUGHAL_ARCH := "res://assets/parallax/px_mughal_cusped_archway_34.glb"
+	const PX_ALLEY_LAUNDRY := "res://assets/parallax/px_hanging_monsoon_laundry_line_34.glb"
+	var alley_anim := ParallaxMicroAnimator.new()
+	alley_anim.name = "ZAlleyMicroAnimator"
+	alley.add_child(alley_anim)
+
 	if ResourceLoader.exists(GLB_SIGN_BRACKET):
+		var sign_pivot := Node3D.new()
+		sign_pivot.name = "ZAlleySignPivot"
+		sign_pivot.position = Vector3(-half_w + 0.55, 3.85, start_z - 2.6)
+		alley.add_child(sign_pivot)
 		GlbAssetLoader.mount_uniform_grounded(
-			alley, GLB_SIGN_BRACKET, 1.35, 90.0,
-			Vector3(-half_w + 0.55, 2.85, start_z - 2.6),
+			sign_pivot, GLB_SIGN_BRACKET, 1.35, 90.0,
+			Vector3(0.0, -1.0, 0.0),
 			{"name": "ZAlleySignBracket", "roughness": 0.72, "cast_shadow": false}
 		)
-	if ResourceLoader.exists(GLB_SARI_CURTAINS):
+		alley_anim.register_sway(sign_pivot, 0.045, 1.35, center_x * 0.3, Vector3(0.2, 0.0, 1.0))
+
+	var cloth_glb := PX_ALLEY_LAUNDRY if ResourceLoader.exists(PX_ALLEY_LAUNDRY) else (GLB_SARI_CURTAINS if ResourceLoader.exists(GLB_SARI_CURTAINS) else "")
+	if not cloth_glb.is_empty():
+		var sari_pivot := Node3D.new()
+		sari_pivot.name = "ZAlleySariPivot"
+		sari_pivot.position = Vector3(0.0, 4.35, start_z - 4.4)
+		alley.add_child(sari_pivot)
 		GlbAssetLoader.mount_uniform_grounded(
-			alley, GLB_SARI_CURTAINS, 2.15, 0.0,
-			Vector3(0.0, 2.75, start_z - 4.4),
+			sari_pivot, cloth_glb, 2.15, 0.0,
+			Vector3(0.0, -1.60, 0.0),
 			{"name": "ZAlleyHangingSaris", "roughness": 0.82, "tint": Color(0.72, 0.68, 0.76), "cast_shadow": false}
 		)
+		alley_anim.register_sway(sari_pivot, 0.085, 1.12, center_x * 0.5, Vector3(1.0, 0.0, 0.25))
 
-	# 3. Hero Z-axis rat_drain_archway GLB GROUNDED at Y = 0.0 right at the alley mouth so it is unmistakably visible!
-	if place_archway and ResourceLoader.exists(GLB_ARCH):
+	# 3. Hero Z-axis Mughal / Rat Drain Archway GLB GROUNDED at Y = 0.0 right at the alley mouth!
+	var chosen_arch := PX_MUGHAL_ARCH if ResourceLoader.exists(PX_MUGHAL_ARCH) else GLB_ARCH
+	if place_archway and ResourceLoader.exists(chosen_arch):
 		GlbAssetLoader.mount_box_fitted(
 			alley,
-			GLB_ARCH,
+			chosen_arch,
 			Vector3(width_x + 0.55, 4.45, 1.45),
 			0.0,
 			Vector3(0.0, 0.0, start_z + 0.18),
@@ -2624,7 +2705,7 @@ static func add_z_axis_side_alley(
 				"cast_shadow": false,
 			}
 		)
-		if second_arch and depth_z >= 10.0:
+		if second_arch and depth_z >= 10.0 and ResourceLoader.exists(GLB_ARCH):
 			GlbAssetLoader.mount_box_fitted(
 				alley,
 				GLB_ARCH,
@@ -2640,7 +2721,7 @@ static func add_z_axis_side_alley(
 				}
 			)
 
-	# 4. Distant back-end alley wall grounded at Y = 0.0 & mysterious glowing doorway/window deep in the -Z fog
+	# 4. Distant back-end alley wall grounded at Y = 0.0 & warm flickering distant window deep in the -Z fog
 	if ResourceLoader.exists(GLB_LAKHORI_WALL):
 		GlbAssetLoader.mount_box_fitted(
 			alley,
@@ -2670,6 +2751,7 @@ static func add_z_axis_side_alley(
 	fw_mat.emission_energy_multiplier = 2.8
 	far_win.material_override = fw_mat
 	alley.add_child(far_win)
+	alley_anim.register_window_flicker(fw_mat, 2.8, 0.45, 2.4, center_x * 0.7)
 
 	# Deep alley warm/cold lantern illuminating the grounded archway & brick walls + overhead power cables
 	add_warm_lantern(alley, "ZAlleyMidLantern", Vector3(-half_w + 0.55, 3.15, start_z - 3.2), lamp_color, lamp_energy * 1.15, 12.0, false, true)
@@ -2726,9 +2808,14 @@ static func add_foreground_parallax_framing(
 	floor_y: float = 0.0,
 	theme: String = "default"
 ) -> Node3D:
-	## Real AAA 3D Foreground Parallax Rig placed between the camera and Chotu (Z = +2.65..+3.55,
-	## zero collision, shadow-off) using authentic Old Delhi GLB silhouettes: tangled utility poles,
-	## hanging iron sign brackets, monsoon tarp canopies, jute sacks, tire stacks, chai kettles, and wires.
+	## Layer 0 True 3D Foreground Parallax Rig (Z = +2.65..+3.60, zero collision, shadow-off)
+	## Auto-wires all 5 dedicated px_fg_* GLBs from demo_parralax_overhoul.md plus existing Delhi silhouettes,
+	## driven by ParallaxMicroAnimator monsoon wind sway & subtle dripping rainwater particles!
+	const PX_FG_EAVE := "res://assets/parallax/px_fg_corrugated_eave_drip_34.glb"
+	const PX_FG_KETTLE_CRATE := "res://assets/parallax/px_fg_tea_kettle_crate_cluster_34.glb"
+	const PX_FG_BIKE_WHEEL := "res://assets/parallax/px_fg_bicycle_wheel_scrap_34.glb"
+	const PX_FG_BALCONY_RAIL := "res://assets/parallax/px_fg_wrought_iron_balcony_rail_34.glb"
+	const PX_FG_LANTERN_HOOK := "res://assets/parallax/px_fg_hanging_lantern_hook_34.glb"
 	const FG_POLE := "res://assets/stage06/s06_delhi_tangled_utility_pole_34.glb"
 	const FG_SIGN := "res://assets/stage06/s06_hanging_sign_bracket_34.glb"
 	const FG_TARP := "res://assets/stage05/s05_hanging_tarp_canopy_34.glb"
@@ -2742,6 +2829,10 @@ static func add_foreground_parallax_framing(
 	var fg := Node3D.new()
 	fg.name = "ForegroundParallaxRig"
 	parent.add_child(fg)
+
+	var fg_anim := ParallaxMicroAnimator.new()
+	fg_anim.name = "FgMicroAnimator"
+	fg.add_child(fg_anim)
 
 	var dark_stone := StandardMaterial3D.new()
 	dark_stone.albedo_color = Color(0.042, 0.050, 0.068)
@@ -2763,7 +2854,12 @@ static func add_foreground_parallax_framing(
 	curb.material_override = dark_stone
 	fg.add_child(curb)
 
-	var fg_dark_tint := Color(0.24, 0.27, 0.34)
+	var fg_dark_tint := Color(0.22, 0.25, 0.32)
+	var has_px_eave := ResourceLoader.exists(PX_FG_EAVE)
+	var has_px_kettle_crate := ResourceLoader.exists(PX_FG_KETTLE_CRATE)
+	var has_px_bike := ResourceLoader.exists(PX_FG_BIKE_WHEEL)
+	var has_px_rail := ResourceLoader.exists(PX_FG_BALCONY_RAIL)
+	var has_px_lantern := ResourceLoader.exists(PX_FG_LANTERN_HOOK)
 	var has_pole := ResourceLoader.exists(FG_POLE)
 	var has_sign := ResourceLoader.exists(FG_SIGN)
 	var has_tarp := ResourceLoader.exists(FG_TARP)
@@ -2774,13 +2870,13 @@ static func add_foreground_parallax_framing(
 	var has_kettle := ResourceLoader.exists(FG_KETTLE)
 	var has_turmeric := ResourceLoader.exists(FG_TURMERIC)
 
-	var spacing := 14.5
-	var x := start_x + 4.8
+	var spacing := 14.0
+	var x := start_x + 4.5
 	var idx := 0
 	while x < end_x - 2.5:
-		var z_layer := 3.25 if (idx % 2 == 0) else 2.95
+		var z_layer := 3.30 if (idx % 2 == 0) else 2.95
 
-		# 1. Vertical foreground Old Delhi tangled utility pole passing quickly past lens!
+		# 1. Vertical foreground Old Delhi tangled utility pole passing swiftly past lens
 		if has_pole:
 			GlbAssetLoader.mount_uniform_grounded(
 				fg, FG_POLE, 6.2, float((idx % 3) - 1) * 14.0,
@@ -2793,12 +2889,29 @@ static func add_foreground_parallax_framing(
 				}
 			)
 
-		# 2. Themed low foreground street silhouettes hugging the bottom lens edge (matches Demo 1-4 framing!)
-		var prop_x := x + 5.8
+		# 2. Themed low foreground street silhouettes hugging the bottom lens edge (Demo 1–4 parallax depth)
+		var prop_x := x + 5.6
 		if prop_x < end_x - 1.5:
-			var mod_p := idx % 3
-			if theme == "chai_bazaar" and has_kettle:
-				# Demo 4 signature: dark blurred aluminum chai kettles lining the lower foreground counter edge!
+			var mod_p := idx % 4
+			if has_px_kettle_crate and (theme == "chai_bazaar" or mod_p == 0):
+				GlbAssetLoader.mount_uniform_grounded(
+					fg, PX_FG_KETTLE_CRATE, 0.96, float((idx % 3) * 18 - 18),
+					Vector3(prop_x, floor_y - 0.24, 2.86),
+					{"name": "FgKettleCrate_%02d" % idx, "roughness": 0.68, "tint": fg_dark_tint, "cast_shadow": false}
+				)
+			elif has_px_bike and (theme == "rickshaw_yard" or mod_p == 1):
+				GlbAssetLoader.mount_uniform_grounded(
+					fg, PX_FG_BIKE_WHEEL, 0.92, float((idx % 3) * 22 - 22),
+					Vector3(prop_x, floor_y - 0.24, 2.88),
+					{"name": "FgBikeScrap_%02d" % idx, "roughness": 0.72, "tint": fg_dark_tint, "cast_shadow": false}
+				)
+			elif has_px_rail and mod_p == 2:
+				GlbAssetLoader.mount_uniform_grounded(
+					fg, PX_FG_BALCONY_RAIL, 0.88, 0.0,
+					Vector3(prop_x, floor_y - 0.26, 2.94),
+					{"name": "FgBalconyRail_%02d" % idx, "roughness": 0.76, "tint": fg_dark_tint, "cast_shadow": false}
+				)
+			elif theme == "chai_bazaar" and has_kettle:
 				GlbAssetLoader.mount_uniform_grounded(
 					fg, FG_KETTLE, 0.92 if (idx % 2 == 0) else 0.78, float((idx % 4) * 32 - 48),
 					Vector3(prop_x, floor_y - 0.22, 2.86),
@@ -2810,8 +2923,7 @@ static func add_foreground_parallax_framing(
 					Vector3(prop_x, floor_y - 0.24, 2.82),
 					{"name": "FgSpiceSack_%02d" % idx, "roughness": 0.88, "tint": Color(0.26, 0.22, 0.18), "cast_shadow": false}
 				)
-			elif theme == "rickshaw_yard" and has_tires and mod_p != 2:
-				# Demo 3 signature: heavy scrap tire silhouettes passing quickly in front of the lens
+			elif theme == "rickshaw_yard" and has_tires and mod_p != 3:
 				GlbAssetLoader.mount_uniform_grounded(
 					fg, FG_TIRES, 0.86, float((idx % 3) * 20 - 20),
 					Vector3(prop_x, floor_y - 0.24, 2.84),
@@ -2836,39 +2948,58 @@ static func add_foreground_parallax_framing(
 					{"name": "FgGrate_%02d" % idx, "roughness": 0.78, "tint": fg_dark_tint, "cast_shadow": false}
 				)
 
-		# 3. Top-of-frame silhouetted Old Delhi hanging sign bracket / monsoon tarp canopy / timber rafter
-		if idx % 2 == 0 and has_tarp:
+		# 3. Top-of-frame silhouetted corrugated eave / swaying lantern hook / monsoon tarp canopy
+		var top_pivot := Node3D.new()
+		top_pivot.name = "FgTopPivot_%02d" % idx
+		top_pivot.position = Vector3(x + 2.8, floor_y + 4.85, z_layer - 0.14)
+		fg.add_child(top_pivot)
+
+		if idx % 3 == 0 and has_px_eave:
 			GlbAssetLoader.mount_uniform_grounded(
-				fg, FG_TARP, 2.15, 0.0,
-				Vector3(x + 3.2, floor_y + 3.55, z_layer - 0.15),
+				top_pivot, PX_FG_EAVE, 1.55, 0.0, Vector3(0.0, -1.25, 0.0),
+				{"name": "FgCorrugatedEave_%02d" % idx, "roughness": 0.74, "tint": fg_dark_tint, "cast_shadow": false}
+			)
+		elif idx % 3 == 1 and has_px_lantern:
+			GlbAssetLoader.mount_uniform_grounded(
+				top_pivot, PX_FG_LANTERN_HOOK, 1.38, 0.0, Vector3(0.0, -1.32, 0.0),
+				{"name": "FgLanternHook_%02d" % idx, "roughness": 0.68, "tint": Color(0.28, 0.30, 0.36), "cast_shadow": false}
+			)
+			fg_anim.register_sway(top_pivot, 0.068, 1.18, float(idx) * 1.3, Vector3(0.18, 0.0, 1.0))
+		elif idx % 2 == 0 and has_tarp:
+			GlbAssetLoader.mount_uniform_grounded(
+				top_pivot, FG_TARP, 2.15, 0.0, Vector3(0.0, -1.35, 0.0),
 				{"name": "FgTarpCanopy_%02d" % idx, "roughness": 0.86, "tint": fg_dark_tint, "cast_shadow": false}
 			)
+			fg_anim.register_sway(top_pivot, 0.036, 1.42, float(idx) * 0.9, Vector3(1.0, 0.0, 0.2))
 		elif has_sign:
 			GlbAssetLoader.mount_uniform_grounded(
-				fg, FG_SIGN, 1.55, 0.0,
-				Vector3(x + 2.1, floor_y + 3.40, z_layer - 0.10),
+				top_pivot, FG_SIGN, 1.55, 0.0, Vector3(0.0, -1.45, 0.0),
 				{"name": "FgSignBracket_%02d" % idx, "roughness": 0.74, "tint": fg_dark_tint, "cast_shadow": false}
 			)
+			fg_anim.register_sway(top_pivot, 0.048, 1.28, float(idx) * 1.1, Vector3(0.15, 0.0, 1.0))
 		elif has_rafter:
 			GlbAssetLoader.mount_uniform_grounded(
-				fg, FG_RAFTER, 1.45, 0.0,
-				Vector3(x + 2.8, floor_y + 3.65, z_layer - 0.15),
+				top_pivot, FG_RAFTER, 1.45, 0.0, Vector3(0.0, -1.20, 0.0),
 				{"name": "FgRafter_%02d" % idx, "roughness": 0.86, "tint": fg_dark_tint, "cast_shadow": false}
 			)
 
-		# 4. Diagonal foreground monsoon power wires sweeping across the upper frame
+		# 4. Wind-swaying diagonal foreground monsoon power wires sweeping across the upper frame
+		var wire_pivot := Node3D.new()
+		wire_pivot.name = "FgWirePivot_%02d" % idx
+		wire_pivot.position = Vector3(x + 7.0, floor_y + 4.02 + float(idx % 3) * 0.22, 2.78)
+		fg.add_child(wire_pivot)
 		var wire := MeshInstance3D.new()
 		wire.name = "FgParallaxWire_%02d" % idx
 		var wm := CylinderMesh.new()
 		wm.top_radius = 0.020
 		wm.bottom_radius = 0.020
-		wm.height = 15.6
+		wm.height = 15.2
 		wire.mesh = wm
-		wire.position = Vector3(x + 7.2, floor_y + 3.95 + float(idx % 3) * 0.22, 2.78)
 		wire.rotation_degrees = Vector3(0.0, 0.0, 88.2 if (idx % 2 == 0) else 91.8)
 		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wire.material_override = cable_mat
-		fg.add_child(wire)
+		wire_pivot.add_child(wire)
+		fg_anim.register_sway(wire_pivot, 0.024, 1.55, float(idx) * 0.85, Vector3(1.0, 0.0, 0.15))
 
 		x += spacing
 		idx += 1
@@ -2881,21 +3012,65 @@ static func add_distant_old_delhi_skyline(
 	end_x: float,
 	floor_y: float = 0.0
 ) -> Node3D:
-	## True 4-Layer Old Delhi Cinematic Parallax Vista matching Demo 1-4:
-	## - Layer 1 (Z = -8.5..-13.5): Midground Haveli Jharokha facades with 3 glowing amber arches + parked rickshaws
-	## - Layer 2 (Z = -19..-27): Far Mughal rooftops, domes, water tanks & warm distant window clusters
-	## - Layer 3 (Z = -31): Iconic Old Delhi Ghanta Ghar Clocktower with glowing circular amber clockface
-	## - Layer 4 (Z = -48): Luminous misty monsoon Full Moon & atmospheric sky halo
-	## Automatically loads custom GLBs from res://assets/parallax/ whenever added by the artist!
+	## True 5-Layer Old Delhi Cinematic Parallax Vista matching Demo 1–4:
+	## - Depth Mist Separation Sheets at Z = -6.5, -15.5, -26.0 (separating every plane in monsoon aerial haze!)
+	## - Layer 3 (Z = -9.5..-16.5): Midground Haveli Jharokhas + volumetric window light shafts + side-on cycle rickshaws
+	##   + bazaar stall rows + swaying peepal trees + colonial streetlamps + arched bridges
+	## - Layer 4 (Z = -20..-34): Far Mughal skyline, Jama Masjid dome, rooftop kits, water tank towers, broken minarets,
+	##   telegraph pylons & iconic Ghanta Ghar Clocktower (Z = -31.5)
+	## - Layer 4B (Z = -44.5..-48): Drifting monsoon storm clouds passing slowly across the Full Moon & halo!
 	const PX_CLOCKTOWER := "res://assets/parallax/px_old_delhi_clocktower_34.glb"
 	const PX_HAVELI := "res://assets/parallax/px_haveli_jharokha_facade_34.glb"
 	const PX_CYCLE_RICK := "res://assets/parallax/px_old_delhi_cycle_rickshaw_34.glb"
 	const PX_ROOFTOP_KIT := "res://assets/parallax/px_old_delhi_rooftop_kit_34.glb"
+	const PX_MID_STALLS := "res://assets/parallax/px_mid_bazaar_stall_row_34.glb"
+	const PX_MID_PEEPAL := "res://assets/parallax/px_mid_courtyard_peepal_tree_34.glb"
+	const PX_MID_LAMP := "res://assets/parallax/px_mid_colonial_streetlamp_34.glb"
+	const PX_MID_THELA := "res://assets/parallax/px_mid_handcart_thela_34.glb"
+	const PX_MID_BRIDGE := "res://assets/parallax/px_mid_arched_bridge_walkway_34.glb"
+	const PX_FAR_JAMA := "res://assets/parallax/px_far_jama_masjid_dome_34.glb"
+	const PX_FAR_TANK := "res://assets/parallax/px_far_rooftop_water_tank_tower_34.glb"
+	const PX_FAR_TENEMENT := "res://assets/parallax/px_far_tenement_block_cluster_34.glb"
+	const PX_FAR_MINARET := "res://assets/parallax/px_far_broken_minaret_ruin_34.glb"
+	const PX_FAR_PYLON := "res://assets/parallax/px_far_telegraph_pylon_wire_34.glb"
 	const BG_AUTO_RICK := "res://assets/stage02/s02_delhi_auto_rickshaw_34.glb"
 
 	var sky := Node3D.new()
 	sky.name = "DistantOldDelhiSkyline"
 	parent.add_child(sky)
+
+	var sky_anim := ParallaxMicroAnimator.new()
+	sky_anim.name = "SkylineMicroAnimator"
+	sky.add_child(sky_anim)
+
+	var span_x := maxf(end_x - start_x, 30.0)
+	var center_x := (start_x + end_x) * 0.5
+
+	# -------------------------------------------------------------------------
+	# ATMOSPHERIC DEPTH-SEPARATION MIST SHEETS (Z = -6.5, -15.5, -26.0)
+	# Crisp aerial perspective so foreground, midground, and skyline separate like a 3D movie!
+	# -------------------------------------------------------------------------
+	var mist_layers := [
+		{"name": "DepthMistNear", "z": -6.5, "h": 9.5, "col": Color(0.11, 0.16, 0.24, 0.11)},
+		{"name": "DepthMistMid", "z": -15.5, "h": 15.0, "col": Color(0.10, 0.15, 0.24, 0.16)},
+		{"name": "DepthMistFar", "z": -26.0, "h": 22.0, "col": Color(0.09, 0.14, 0.23, 0.20)},
+	]
+	for ml in mist_layers:
+		var m_mesh := MeshInstance3D.new()
+		m_mesh.name = String(ml["name"])
+		var qm := QuadMesh.new()
+		qm.size = Vector2(span_x + 56.0, float(ml["h"]))
+		m_mesh.mesh = qm
+		m_mesh.position = Vector3(center_x, floor_y + float(ml["h"]) * 0.42, float(ml["z"]))
+		m_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mm_mat := StandardMaterial3D.new()
+		mm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mm_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mm_mat.no_depth_test = false
+		mm_mat.albedo_color = ml["col"] as Color
+		m_mesh.material_override = mm_mat
+		sky.add_child(m_mesh)
 
 	var mid_haveli_mat := StandardMaterial3D.new()
 	mid_haveli_mat.albedo_color = Color(0.11, 0.125, 0.165)
@@ -2913,38 +3088,41 @@ static func add_distant_old_delhi_skyline(
 	far_mat.albedo_color = Color(0.052, 0.072, 0.112)
 	far_mat.roughness = 0.96
 
-	var win_mat := StandardMaterial3D.new()
-	win_mat.albedo_color = Color(1.0, 0.74, 0.34)
-	win_mat.emission_enabled = true
-	win_mat.emission = Color(1.0, 0.68, 0.24)
-	win_mat.emission_energy_multiplier = 2.6
-
-	var clock_glow_mat := StandardMaterial3D.new()
-	clock_glow_mat.albedo_color = Color(1.0, 0.84, 0.48)
-	clock_glow_mat.emission_enabled = true
-	clock_glow_mat.emission = Color(1.0, 0.74, 0.32)
-	clock_glow_mat.emission_energy_multiplier = 3.4
-
 	var has_px_haveli := ResourceLoader.exists(PX_HAVELI)
 	var has_px_clock := ResourceLoader.exists(PX_CLOCKTOWER)
 	var has_px_cycle := ResourceLoader.exists(PX_CYCLE_RICK)
 	var has_px_roof := ResourceLoader.exists(PX_ROOFTOP_KIT)
+	var has_px_stalls := ResourceLoader.exists(PX_MID_STALLS)
+	var has_px_peepal := ResourceLoader.exists(PX_MID_PEEPAL)
+	var has_px_lamp := ResourceLoader.exists(PX_MID_LAMP)
+	var has_px_thela := ResourceLoader.exists(PX_MID_THELA)
+	var has_px_bridge := ResourceLoader.exists(PX_MID_BRIDGE)
+	var has_px_jama := ResourceLoader.exists(PX_FAR_JAMA)
+	var has_px_tank := ResourceLoader.exists(PX_FAR_TANK)
+	var has_px_tenement := ResourceLoader.exists(PX_FAR_TENEMENT)
+	var has_px_minaret := ResourceLoader.exists(PX_FAR_MINARET)
+	var has_px_pylon := ResourceLoader.exists(PX_FAR_PYLON)
 	var has_bg_auto := ResourceLoader.exists(BG_AUTO_RICK)
+	var has_vol_shader := ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 
 	# -------------------------------------------------------------------------
-	# LAYER 1: MIDGROUND OLD DELHI HAVELI COURTYARDS & PARKED RICKSHAWS (Z = -9.5..-13.0)
+	# LAYER 3: MIDGROUND OLD DELHI COURTYARDS, HAVELIS, TREES & RICKSHAWS (Z = -9.5..-15.5)
 	# -------------------------------------------------------------------------
-	var mx := start_x + 8.0
+	var mx := start_x + 7.5
 	var midx := 0
-	while mx < end_x - 4.0:
-		var mz := -10.8 if (midx % 2 == 0) else -13.2
-		if has_px_haveli:
+	while mx < end_x - 3.0:
+		var mz := -10.8 if (midx % 2 == 0) else -13.4
+		if has_px_haveli and (midx % 2 == 0 or not has_px_stalls):
 			GlbAssetLoader.mount_uniform_grounded(
-				sky, PX_HAVELI, 8.8, 0.0, Vector3(mx, floor_y - 0.4, mz),
-				{"name": "MidHaveliGlb_%02d" % midx, "roughness": 0.86, "keep_emissive": true, "emissive_energy": 1.8, "cast_shadow": false}
+				sky, PX_HAVELI, 9.2, 0.0, Vector3(mx, floor_y - 0.4, mz),
+				{"name": "MidHaveliGlb_%02d" % midx, "roughness": 0.86, "keep_emissive": true, "emissive_energy": 1.9, "cast_shadow": false}
+			)
+		elif has_px_stalls and midx % 2 == 1:
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, PX_MID_STALLS, 5.4, 0.0, Vector3(mx, floor_y - 0.3, mz + 1.0),
+				{"name": "MidBazaarStalls_%02d" % midx, "roughness": 0.84, "keep_emissive": true, "emissive_energy": 1.5, "cast_shadow": false}
 			)
 		else:
-			# Sculpted Old Delhi Haveli facade with projecting Jharokha balcony & 3 glowing warm golden Mughal arches
 			var hav := Node3D.new()
 			hav.name = "MidHaveliJharokha_%02d" % midx
 			hav.position = Vector3(mx, floor_y, mz)
@@ -2959,7 +3137,6 @@ static func add_distant_old_delhi_skyline(
 			facade.material_override = mid_haveli_mat
 			hav.add_child(facade)
 
-			# Projecting Jharokha balcony ledge + roof cornice
 			var ledge := MeshInstance3D.new()
 			var lbm := BoxMesh.new()
 			lbm.size = Vector3(6.8, 0.42, 1.45)
@@ -2979,7 +3156,13 @@ static func add_distant_old_delhi_skyline(
 			chajja.material_override = mid_trim_mat
 			hav.add_child(chajja)
 
-			# 3 Warm Glowing Mughal Arch Windows across the Jharokha balcony
+			var hav_win_mat := StandardMaterial3D.new()
+			hav_win_mat.albedo_color = Color(1.0, 0.74, 0.34)
+			hav_win_mat.emission_enabled = true
+			hav_win_mat.emission = Color(1.0, 0.68, 0.24)
+			hav_win_mat.emission_energy_multiplier = 2.6
+			sky_anim.register_window_flicker(hav_win_mat, 2.6, 0.38, 1.8 + fmod(float(midx) * 0.43, 1.2), float(midx) * 1.4)
+
 			for a in range(-1, 2):
 				var arch_win := MeshInstance3D.new()
 				var awm := BoxMesh.new()
@@ -2987,47 +3170,96 @@ static func add_distant_old_delhi_skyline(
 				arch_win.mesh = awm
 				arch_win.position = Vector3(float(a) * 1.95, 4.82, 1.36)
 				arch_win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				arch_win.material_override = win_mat
+				arch_win.material_override = hav_win_mat
 				hav.add_child(arch_win)
 
-				# Slim carved sandstone colonnettes flanking each glowing arch
-				var pillar := MeshInstance3D.new()
-				var pm := CylinderMesh.new()
-				pm.top_radius = 0.09
-				pm.bottom_radius = 0.11
-				pm.height = 2.35
-				pillar.mesh = pm
-				pillar.position = Vector3(float(a) * 1.95 + 0.85, 4.90, 1.82)
-				pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				pillar.material_override = mid_trim_mat
-				hav.add_child(pillar)
+		# Warm diagonal amber window light shaft spilling from midground Haveli into the cool blue mist!
+		if has_vol_shader and midx % 2 == 0:
+			var ray := MeshInstance3D.new()
+			ray.name = "MidHaveliWindowShaft_%02d" % midx
+			var rcyl := CylinderMesh.new()
+			rcyl.top_radius = 0.65
+			rcyl.bottom_radius = 2.6
+			rcyl.height = 8.4
+			rcyl.radial_segments = 12
+			ray.mesh = rcyl
+			ray.position = Vector3(mx, floor_y + 3.2, mz + 3.2)
+			ray.rotation_degrees = Vector3(42.0, 0.0, 0.0)
+			ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var rmat := ShaderMaterial.new()
+			rmat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
+			rmat.set_shader_parameter("shaft_color", Color(1.0, 0.70, 0.28, 1.0))
+			rmat.set_shader_parameter("intensity", 0.14)
+			rmat.set_shader_parameter("dust_speed", 0.30)
+			ray.material_override = rmat
+			sky.add_child(ray)
 
-		# Parked distant courtyard auto-rickshaw / cycle-rickshaw silhouette in the midground bazaar lane
+		# Parked side-on Cycle Rickshaw (measured Z-elongated GLB -> yaw ±90° so it profiles cleanly!) / Thela handcart
 		if midx % 2 == 0:
-			var rick_path := PX_CYCLE_RICK if has_px_cycle else (BG_AUTO_RICK if has_bg_auto else "")
-			if not rick_path.is_empty():
+			if has_px_cycle:
 				GlbAssetLoader.mount_uniform_grounded(
-					sky, rick_path, 2.25, 72.0 if (midx % 4 == 0) else -108.0,
+					sky, PX_CYCLE_RICK, 2.20, 88.0 if (midx % 4 == 0) else -92.0,
+					Vector3(mx + 3.8, floor_y - 0.12, mz + 3.0),
+					{"name": "MidCycleRickshaw_%02d" % midx, "roughness": 0.74, "tint": Color(0.38, 0.44, 0.54), "cast_shadow": false}
+				)
+			elif has_bg_auto:
+				GlbAssetLoader.mount_uniform_grounded(
+					sky, BG_AUTO_RICK, 2.25, 80.0 if (midx % 4 == 0) else -100.0,
 					Vector3(mx + 3.8, floor_y - 0.10, mz + 3.2),
 					{"name": "MidCourtyardRickshaw_%02d" % midx, "roughness": 0.72, "tint": Color(0.32, 0.38, 0.48), "cast_shadow": false}
 				)
+		elif has_px_thela:
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, PX_MID_THELA, 1.45, 84.0,
+				Vector3(mx - 3.6, floor_y - 0.10, mz + 3.1),
+				{"name": "MidHandcartThela_%02d" % midx, "roughness": 0.80, "tint": Color(0.36, 0.40, 0.48), "cast_shadow": false}
+			)
 
-		mx += 22.0
+		# Wind-swaying midground Peepal tree & colonial streetlamps / arched walkways
+		if has_px_peepal and midx % 3 == 1:
+			var tree_pivot := Node3D.new()
+			tree_pivot.name = "MidPeepalPivot_%02d" % midx
+			tree_pivot.position = Vector3(mx + 6.5, floor_y - 0.2, mz + 1.8)
+			sky.add_child(tree_pivot)
+			GlbAssetLoader.mount_uniform_grounded(
+				tree_pivot, PX_MID_PEEPAL, 7.6, float((midx % 3) * 40), Vector3.ZERO,
+				{"name": "MidPeepalTree_%02d" % midx, "roughness": 0.86, "tint": Color(0.32, 0.40, 0.42), "cast_shadow": false}
+			)
+			sky_anim.register_sway(tree_pivot, 0.022, 0.78, float(midx) * 1.5, Vector3(0.15, 0.0, 1.0))
+
+		if has_px_lamp and midx % 2 == 1:
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, PX_MID_LAMP, 5.2, 0.0, Vector3(mx - 5.2, floor_y - 0.1, mz + 2.6),
+				{"name": "MidColonialLamp_%02d" % midx, "roughness": 0.62, "keep_emissive": true, "emissive_energy": 2.4, "cast_shadow": false}
+			)
+
+		if has_px_bridge and midx % 4 == 2:
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, PX_MID_BRIDGE, 5.8, 0.0, Vector3(mx + 8.5, floor_y + 2.4, -14.8),
+				{"name": "MidArchedBridge_%02d" % midx, "roughness": 0.88, "tint": Color(0.32, 0.36, 0.44), "cast_shadow": false}
+			)
+
+		mx += 20.5
 		midx += 1
 
 	# -------------------------------------------------------------------------
-	# LAYER 2: FAR OLD DELHI HAVELI SKYLINE & MUGHAL DOMES (Z = -19.5..-27.5)
+	# LAYER 4: FAR OLD DELHI SKYLINE, JAMA MASJID DOMES & ROOFTOP KITS (Z = -20.5..-30.0)
 	# -------------------------------------------------------------------------
 	var x := start_x - 10.0
 	var idx := 0
 	while x < end_x + 14.0:
-		var bw := 7.5 + float((idx * 17) % 6)
-		var bh := 10.5 + float((idx * 23) % 7)
-		var bz := -20.5 if (idx % 2 == 0) else -27.0
+		var bw := 7.8 + float((idx * 17) % 6)
+		var bh := 11.2 + float((idx * 23) % 7)
+		var bz := -21.0 if (idx % 2 == 0) else -27.5
 		if has_px_roof and idx % 3 == 1:
 			GlbAssetLoader.mount_uniform_grounded(
-				sky, PX_ROOFTOP_KIT, bh, float((idx % 2) * 180), Vector3(x, floor_y - 1.0, bz),
-				{"name": "SkylineRoofKit_%02d" % idx, "roughness": 0.94, "tint": Color(0.28, 0.34, 0.44), "cast_shadow": false}
+				sky, PX_ROOFTOP_KIT, clampf(bh, 11.5, 14.8), float((idx % 2) * 180), Vector3(x, floor_y - 1.0, bz),
+				{"name": "SkylineRoofKit_%02d" % idx, "roughness": 0.94, "tint": Color(0.30, 0.36, 0.48), "cast_shadow": false}
+			)
+		elif has_px_tenement and idx % 3 == 2:
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, PX_FAR_TENEMENT, clampf(bh + 1.5, 12.5, 16.0), 0.0, Vector3(x, floor_y - 1.0, bz),
+				{"name": "SkylineTenement_%02d" % idx, "roughness": 0.94, "keep_emissive": true, "emissive_energy": 1.6, "cast_shadow": false}
 			)
 		else:
 			var bldg := MeshInstance3D.new()
@@ -3040,21 +3272,41 @@ static func add_distant_old_delhi_skyline(
 			bldg.material_override = mid_mat if (idx % 2 == 0) else far_mat
 			sky.add_child(bldg)
 
-			# Occasional Mughal chhatri dome / onion cupola silhouette
 			if idx % 3 == 0:
-				var dome := MeshInstance3D.new()
-				dome.name = "SkylineDome_%02d" % idx
-				var sm := SphereMesh.new()
-				sm.radius = 2.2
-				sm.height = 3.4
-				dome.mesh = sm
-				dome.position = Vector3(x, floor_y + bh - 0.5, bz)
-				dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				dome.material_override = far_mat
-				sky.add_child(dome)
+				if has_px_jama:
+					GlbAssetLoader.mount_uniform_grounded(
+						sky, PX_FAR_JAMA, 9.5, 0.0, Vector3(x, floor_y + bh - 2.2, bz - 1.0),
+						{"name": "SkylineJamaDome_%02d" % idx, "roughness": 0.94, "tint": Color(0.28, 0.34, 0.46), "cast_shadow": false}
+					)
+				else:
+					var dome := MeshInstance3D.new()
+					dome.name = "SkylineDome_%02d" % idx
+					var sm := SphereMesh.new()
+					sm.radius = 2.4
+					sm.height = 3.8
+					dome.mesh = sm
+					dome.position = Vector3(x, floor_y + bh - 0.5, bz)
+					dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					dome.material_override = far_mat
+					sky.add_child(dome)
+			elif idx % 4 == 1 and has_px_tank:
+				GlbAssetLoader.mount_uniform_grounded(
+					sky, PX_FAR_TANK, 6.2, 0.0, Vector3(x + 1.5, floor_y + bh - 1.0, bz),
+					{"name": "SkylineWaterTank_%02d" % idx, "roughness": 0.92, "tint": Color(0.26, 0.32, 0.44), "cast_shadow": false}
+				)
+			elif idx % 5 == 4 and has_px_pylon:
+				GlbAssetLoader.mount_uniform_grounded(
+					sky, PX_FAR_PYLON, 8.8, 0.0, Vector3(x - 1.2, floor_y + bh - 1.4, bz),
+					{"name": "SkylineTelegraphPylon_%02d" % idx, "roughness": 0.92, "tint": Color(0.22, 0.28, 0.40), "cast_shadow": false}
+				)
 
-			# Sparse warm distant Haveli window glow
 			if idx % 2 == 0:
+				var far_win_mat := StandardMaterial3D.new()
+				far_win_mat.albedo_color = Color(1.0, 0.74, 0.34)
+				far_win_mat.emission_enabled = true
+				far_win_mat.emission = Color(1.0, 0.68, 0.24)
+				far_win_mat.emission_energy_multiplier = 2.5
+				sky_anim.register_window_flicker(far_win_mat, 2.5, 0.42, 1.5 + fmod(float(idx) * 0.37, 1.5), float(idx) * 1.9)
 				var win := MeshInstance3D.new()
 				win.name = "SkylineGlowWin_%02d" % idx
 				var wm := BoxMesh.new()
@@ -3062,23 +3314,40 @@ static func add_distant_old_delhi_skyline(
 				win.mesh = wm
 				win.position = Vector3(x + float((idx % 3) - 1) * 1.4, floor_y + bh * 0.64, bz + 2.34)
 				win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				win.material_override = win_mat
+				win.material_override = far_win_mat
 				sky.add_child(win)
 
 		x += 10.5
 		idx += 1
 
+	# Hero Jama Masjid Dome & Broken Minaret skyline silhouettes when available
+	if has_px_jama:
+		GlbAssetLoader.mount_uniform_grounded(
+			sky, PX_FAR_JAMA, 19.5, 0.0, Vector3(start_x + span_x * 0.26, floor_y - 1.0, -34.0),
+			{"name": "HeroJamaMasjidSkyline", "roughness": 0.94, "tint": Color(0.28, 0.36, 0.48), "cast_shadow": false}
+		)
+	if has_px_minaret:
+		GlbAssetLoader.mount_uniform_grounded(
+			sky, PX_FAR_MINARET, 17.5, 0.0, Vector3(start_x + span_x * 0.80, floor_y - 1.0, -32.0),
+			{"name": "HeroBrokenMinaret", "roughness": 0.94, "tint": Color(0.26, 0.32, 0.44), "cast_shadow": false}
+		)
+
 	# -------------------------------------------------------------------------
-	# LAYER 3: ICONIC OLD DELHI GHANTA GHAR CLOCKTOWER LANDMARK (Z = -31.5)
+	# HERO LANDMARK: OLD DELHI GHANTA GHAR CLOCKTOWER (Z = -31.5)
 	# -------------------------------------------------------------------------
-	var span_x := maxf(end_x - start_x, 30.0)
 	var tower_x := start_x + span_x * 0.58
 	if has_px_clock:
 		GlbAssetLoader.mount_uniform_grounded(
-			sky, PX_CLOCKTOWER, 23.0, 0.0, Vector3(tower_x, floor_y - 1.2, -31.5),
-			{"name": "GhantaGharClocktowerGlb", "roughness": 0.90, "keep_emissive": true, "emissive_energy": 2.4, "cast_shadow": false}
+			sky, PX_CLOCKTOWER, 24.5, 0.0, Vector3(tower_x, floor_y - 1.2, -31.5),
+			{"name": "GhantaGharClocktowerGlb", "roughness": 0.90, "keep_emissive": true, "emissive_energy": 2.6, "cast_shadow": false}
 		)
 	else:
+		var clock_glow_mat := StandardMaterial3D.new()
+		clock_glow_mat.albedo_color = Color(1.0, 0.84, 0.48)
+		clock_glow_mat.emission_enabled = true
+		clock_glow_mat.emission = Color(1.0, 0.74, 0.32)
+		clock_glow_mat.emission_energy_multiplier = 3.4
+
 		var tower := Node3D.new()
 		tower.name = "GhantaGharClocktower"
 		tower.position = Vector3(tower_x, floor_y - 1.0, -31.5)
@@ -3123,7 +3392,6 @@ static func add_distant_old_delhi_skyline(
 		spire_tip.material_override = far_mat
 		tower.add_child(spire_tip)
 
-		# Glowing Warm Amber Circular Clockface (signature Demo 4 silhouette landmark!)
 		var clock_face := MeshInstance3D.new()
 		clock_face.name = "ClockfaceDisc"
 		var cfm := CylinderMesh.new()
@@ -3138,7 +3406,7 @@ static func add_distant_old_delhi_skyline(
 		tower.add_child(clock_face)
 
 	# -------------------------------------------------------------------------
-	# LAYER 4: LUMINOUS MISTY MONSOON FULL MOON & AERIAL HAZE (Z = -48.0)
+	# LAYER 4B: LUMINOUS MONSOON FULL MOON + DRIFTING STORM CLOUD SILHOUETTES (Z = -44.5..-48.0)
 	# -------------------------------------------------------------------------
 	var moon_x := start_x + span_x * 0.34
 	var moon := MeshInstance3D.new()
@@ -3158,17 +3426,35 @@ static func add_distant_old_delhi_skyline(
 	var moon_halo := MeshInstance3D.new()
 	moon_halo.name = "MonsoonMoonHalo"
 	var mhm := SphereMesh.new()
-	mhm.radius = 8.4
-	mhm.height = 16.8
+	mhm.radius = 8.8
+	mhm.height = 17.6
 	moon_halo.mesh = mhm
 	moon_halo.position = Vector3(moon_x, floor_y + 19.5, -48.5)
 	moon_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var halo_mat := StandardMaterial3D.new()
 	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	halo_mat.albedo_color = Color(0.62, 0.76, 0.96, 0.14)
+	halo_mat.albedo_color = Color(0.62, 0.76, 0.96, 0.16)
 	moon_halo.material_override = halo_mat
 	sky.add_child(moon_halo)
+
+	var cloud_mat := StandardMaterial3D.new()
+	cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloud_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	cloud_mat.albedo_color = Color(0.05, 0.08, 0.14, 0.42)
+	for ci in range(5):
+		var cloud := MeshInstance3D.new()
+		cloud.name = "MonsoonStormCloud_%02d" % ci
+		var cqm := QuadMesh.new()
+		cqm.size = Vector2(18.0 + float(ci % 3) * 7.0, 4.8 + float(ci % 2) * 1.8)
+		cloud.mesh = cqm
+		var cx_start := start_x + span_x * (0.12 + float(ci) * 0.20)
+		cloud.position = Vector3(cx_start, floor_y + 17.0 + float(ci % 3) * 2.4, -44.2 - float(ci % 2) * 1.4)
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloud.material_override = cloud_mat
+		sky.add_child(cloud)
+		sky_anim.register_cloud_drift(cloud, 0.42 + float(ci % 3) * 0.18, start_x - 24.0, end_x + 28.0)
 
 	return sky
 

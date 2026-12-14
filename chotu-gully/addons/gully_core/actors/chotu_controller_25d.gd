@@ -834,16 +834,16 @@ func _process_hiding_state(delta: float) -> void:
 
 	match _hide_phase:
 		HidePhase.APPROACH_OPENING:
-			# Step 1: Crouch naturally to the crate's front opening and check inside (never ghost through solid side walls!)
+			# Step 1 (0.42s): Deliberate cautious crouch-walk to the crate's front opening and peek inside!
 			_hide_phase_timer += delta
-			var t := clampf(_hide_phase_timer / 0.22, 0.0, 1.0)
+			var t := clampf(_hide_phase_timer / 0.42, 0.0, 1.0)
 			var ease_t := t * t * (3.0 - 2.0 * t)
 			global_position = _hide_approach_start.lerp(front_open_pos, ease_t)
 			_target_visual_yaw = PI * 0.5 # Face straight into the dark crate opening (-Z)
-			_play_anim("crouch_walk", 0.10, 0.85)
+			_play_anim("crouch_walk", 0.14, 0.56)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.CROUCH_PEEK, ease_t, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			if _hide_phase_timer >= 0.22:
+			if _hide_phase_timer >= 0.42:
 				_hide_phase = HidePhase.CRAWL_IN
 				_hide_phase_timer = 0.0
 				if _collision_shape:
@@ -851,28 +851,31 @@ func _process_hiding_state(delta: float) -> void:
 				_active_hiding_spot.set_occupied(true)
 				GullyAudioManager.play_sfx("sfx_chotu_hide_enter", global_position, true, 8.0)
 		HidePhase.CRAWL_IN:
-			# Step 2: Duck head-first directly through the front opening into the dark shadow pocket!
+			# Step 2 (0.58s): Realistic slow duck & shoulder tuck sliding smoothly inside and settling seated!
 			_hide_phase_timer += delta
-			var t := clampf(_hide_phase_timer / 0.28, 0.0, 1.0)
+			var t := clampf(_hide_phase_timer / 0.58, 0.0, 1.0)
 			var ease_t := t * t * (3.0 - 2.0 * t)
 			global_position = front_open_pos.lerp(inside_pos, ease_t)
-			_target_visual_yaw = PI * 0.5
-			_play_anim("crouch_walk", 0.10, 0.72)
+			if _visual_root:
+				_visual_root.position.y = lerpf(0.0, -0.14, clampf((ease_t - 0.35) / 0.65, 0.0, 1.0))
+			# Turn gently around toward the opening during the final 30% as Chotu sits down facing outward
+			_target_visual_yaw = PI * 0.5 if ease_t < 0.72 else -PI * 0.5
+			_play_anim("crouch_walk", 0.14, 0.52)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_ENTER, ease_t, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			if _hide_phase_timer >= 0.28:
+			if _hide_phase_timer >= 0.58:
 				global_position = inside_pos
 				_hide_phase = HidePhase.HIDING
 				_hide_phase_timer = 0.0
 				GullyEventBus.hide_state_changed.emit(true, _active_hiding_spot.spot_label)
 				_emit_exposure()
 		HidePhase.HIDING:
-			global_position = global_position.lerp(inside_pos, clampf(delta * 10.0, 0.0, 1.0))
+			global_position = global_position.lerp(inside_pos, clampf(delta * 8.0, 0.0, 1.0))
 			# Lower Chotu's hips onto the wooden crate floor so he visibly SITS crouched inside!
 			if _visual_root:
-				_visual_root.position.y = lerpf(_visual_root.position.y, -0.14, clampf(delta * 10.0, 0.0, 1.0))
+				_visual_root.position.y = lerpf(_visual_root.position.y, -0.14, clampf(delta * 8.0, 0.0, 1.0))
 			_target_visual_yaw = -PI * 0.5 # Peek carefully outward through the opening toward the alley (+Z)
-			_play_anim("idle", 0.16, 0.75)
+			_play_anim("idle", 0.18, 0.68)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
 
 			var req := maxf(_active_hiding_spot.hold_exit_duration, 0.26)
@@ -891,20 +894,21 @@ func _process_hiding_state(delta: float) -> void:
 				_hide_hold_timer = maxf(0.0, _hide_hold_timer - delta * 2.8)
 				GullyEventBus.interaction_hint_changed.emit(true, "Hold to Unhide", global_position + Vector3(0.0, 0.72, 0.0))
 		HidePhase.CRAWL_OUT:
-			# Step 3: Crawl straight back OUT through the front opening, then re-enable collision!
+			# Step 3 (0.48s): Cautious outward peek first (0..0.28), then deliberate crouch-step back onto cobbles!
 			_hide_phase_timer += delta
-			var t := clampf(_hide_phase_timer / 0.26, 0.0, 1.0)
-			var ease_t := t * t * (3.0 - 2.0 * t)
+			var t := clampf(_hide_phase_timer / 0.48, 0.0, 1.0)
+			var step_t := clampf((t - 0.26) / 0.74, 0.0, 1.0)
+			var ease_step := step_t * step_t * (3.0 - 2.0 * step_t)
 			if _visual_root:
-				_visual_root.position.y = lerpf(_visual_root.position.y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+				_visual_root.position.y = lerpf(-0.14, 0.0, ease_step)
 			var exit_raw := _active_hiding_spot.get_exit_world_position()
 			var exit_pos := Vector3(exit_raw.x, maxf(exit_raw.y, _hide_pre_pos.y), track_z_center if not is_4d_movement_active else clampf(exit_raw.z, z_bound_min, z_bound_max))
-			global_position = inside_pos.lerp(exit_pos, ease_t)
+			global_position = inside_pos.lerp(exit_pos, ease_step)
 			_target_visual_yaw = -PI * 0.5
-			_play_anim("crouch_walk", 0.10, 0.78)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_EXIT, ease_t, 0.0, 0.0)
+			_play_anim("crouch_walk", 0.14, 0.58 if step_t > 0.02 else 0.35)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_EXIT, t, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			if _hide_phase_timer >= 0.26:
+			if _hide_phase_timer >= 0.48:
 				global_position = exit_pos
 				if _visual_root:
 					_visual_root.position.y = 0.0
@@ -1405,33 +1409,42 @@ func _process_carry_transition(delta: float) -> void:
 
 	match _carry_phase:
 		CarryPhase.PICKUP_DOWN:
-			var t := clampf(_carry_timer / PICKUP_DOWN_SEC, 0.0, 1.0)
+			var is_heavy_pick := _pending_carry_prop != null and is_instance_valid(_pending_carry_prop) and _pending_carry_prop.has_method("is_heavy_object") and _pending_carry_prop.is_heavy_object()
+			var down_dur := 0.54 if is_heavy_pick else PICKUP_DOWN_SEC
+			var t := clampf(_carry_timer / down_dur, 0.0, 1.0)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.PICKUP_DOWN, t, 0.0)
-			if _carry_timer >= PICKUP_DOWN_SEC:
+			if _carry_timer >= down_dur:
 				if _pending_carry_prop != null and is_instance_valid(_pending_carry_prop):
 					_carried_prop = _pending_carry_prop
 					_pending_carry_prop = null
 					_carried_prop.begin_carry(self)
 					_trigger_particle(_vfx_grab_dust)
 					GullyAudioManager.play_sfx("sfx_chotu_raincoat_rustle", global_position, true, 8.0)
+					if is_heavy_pick:
+						GullyEventBus.camera_trauma_requested.emit(0.08, global_position)
 					_carry_phase = CarryPhase.LIFT_UP
 					_carry_timer = 0.0
 				else:
 					_carry_phase = CarryPhase.NONE
 					_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 		CarryPhase.LIFT_UP:
-			var t := clampf(_carry_timer / LIFT_UP_SEC, 0.0, 1.0)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.LIFT_UP, t, 0.0)
+			var is_heavy_lift := _carried_prop != null and is_instance_valid(_carried_prop) and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
+			var lift_dur := 0.46 if is_heavy_lift else LIFT_UP_SEC
+			var t := clampf(_carry_timer / lift_dur, 0.0, 1.0)
+			var ease_lift := t * t * (3.0 - 2.0 * t)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.LIFT_UP, ease_lift, 0.0)
 			if _carried_prop != null and is_instance_valid(_carried_prop):
 				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
-				var lift_y := lerpf(0.14, _carried_prop.hold_offset_local.y, t)
+				var lift_y := lerpf(0.14, _carried_prop.hold_offset_local.y, ease_lift)
 				var fwd := Vector3(cos(cur_yaw), 0.0, -sin(cur_yaw))
 				_carried_prop.global_position = global_position + fwd * _carried_prop.hold_offset_local.x + Vector3(0.0, lift_y, 0.0)
-			if _carry_timer >= LIFT_UP_SEC:
+			if _carry_timer >= lift_dur:
 				_carry_phase = CarryPhase.HOLDING
 				_carry_timer = 0.0
 		CarryPhase.PUT_DOWN:
-			var t := clampf(_carry_timer / PUT_DOWN_SEC, 0.0, 1.0)
+			var is_heavy_put := _carried_prop != null and is_instance_valid(_carried_prop) and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
+			var put_dur := 0.44 if is_heavy_put else PUT_DOWN_SEC
+			var t := clampf(_carry_timer / put_dur, 0.0, 1.0)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.PUT_DOWN, t, 0.0)
 			if _carried_prop != null and is_instance_valid(_carried_prop):
 				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
@@ -1443,19 +1456,19 @@ func _process_carry_transition(delta: float) -> void:
 					_carried_prop.release_carry(drop_pos, Vector3.ZERO)
 					_carried_prop = null
 					_trigger_particle(_vfx_grab_dust)
-			if _carry_timer >= PUT_DOWN_SEC:
+			if _carry_timer >= put_dur:
 				_carry_phase = CarryPhase.NONE
 				_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.NONE)
 		CarryPhase.THROW_WINDUP:
 			var is_heavy := _carried_prop != null and is_instance_valid(_carried_prop) and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
-			var windup_dur := 0.42 if is_heavy else THROW_WINDUP_SEC
+			var windup_dur := 0.52 if is_heavy else THROW_WINDUP_SEC
 			var t := clampf(_carry_timer / windup_dur, 0.0, 1.0)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HEAVY_THROW_WINDUP if is_heavy else ChotuProceduralAnimator.ActionPose.THROW_WINDUP, t, 0.0)
 			if _carried_prop != null and is_instance_valid(_carried_prop):
 				var cur_yaw := _visual_root.rotation.y if _visual_root else _target_visual_yaw
 				var fwd := Vector3(cos(cur_yaw), 0.0, -sin(cur_yaw))
-				var wind_back := lerpf(_carried_prop.hold_offset_local.x, 0.06 if is_heavy else -0.14, t)
-				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.22 if is_heavy else 0.54, t)
+				var wind_back := lerpf(_carried_prop.hold_offset_local.x, 0.04 if is_heavy else -0.14, t)
+				var wind_y := lerpf(_carried_prop.hold_offset_local.y, 0.19 if is_heavy else 0.54, t)
 				_carried_prop.global_position = global_position + fwd * wind_back + Vector3(0.0, wind_y, 0.0)
 			if _carry_timer >= windup_dur:
 				_carry_phase = CarryPhase.THROW_RELEASE
@@ -1463,10 +1476,10 @@ func _process_carry_transition(delta: float) -> void:
 				_throw_released_prop = false
 		CarryPhase.THROW_RELEASE:
 			var is_heavy := _carried_prop != null and is_instance_valid(_carried_prop) and _carried_prop.has_method("is_heavy_object") and _carried_prop.is_heavy_object()
-			var rel_dur := 0.34 if is_heavy else THROW_RELEASE_SEC
+			var rel_dur := 0.42 if is_heavy else THROW_RELEASE_SEC
 			var t := clampf(_carry_timer / rel_dur, 0.0, 1.0)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HEAVY_THROW_RELEASE if is_heavy else ChotuProceduralAnimator.ActionPose.THROW_RELEASE, t, 0.0)
-			if not _throw_released_prop and t >= (0.36 if is_heavy else 0.28) and _carried_prop != null and is_instance_valid(_carried_prop):
+			if not _throw_released_prop and t >= (0.38 if is_heavy else 0.28) and _carried_prop != null and is_instance_valid(_carried_prop):
 				_throw_released_prop = true
 				var fwd := facing_dir.normalized()
 				if fwd.length_squared() < 0.01:
@@ -1477,7 +1490,9 @@ func _process_carry_transition(delta: float) -> void:
 				var impulse := fwd * (THROW_SPEED_HORIZ * spd_mult) + Vector3(0.0, THROW_SPEED_UP * up_mult, 0.0)
 				_carried_prop.release_carry(release_pos, impulse)
 				_carried_prop = null
-				_squash_y = 1.06 if is_heavy else 1.12
+				_squash_y = 1.05 if is_heavy else 1.12
+				if is_heavy:
+					GullyEventBus.camera_trauma_requested.emit(0.11, global_position)
 				_trigger_particle(_vfx_grab_dust)
 			if _carry_timer >= rel_dur:
 				_carry_phase = CarryPhase.NONE
