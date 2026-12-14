@@ -91,7 +91,6 @@ func _build_kettle_rig() -> void:
 	_steam_burst_vfx = GPUParticles3D.new()
 	_steam_burst_vfx.name = "VFX_KettleCrashSteamBurst"
 	_steam_burst_vfx.top_level = true
-	_steam_burst_vfx.global_position = overhead_steam_pos
 	_steam_burst_vfx.one_shot = true
 	_steam_burst_vfx.explosiveness = 0.86
 	_steam_burst_vfx.amount = 64
@@ -120,6 +119,7 @@ func _build_kettle_rig() -> void:
 		qm.material = sh
 	_steam_burst_vfx.draw_pass_1 = qm
 	add_child(_steam_burst_vfx)
+	_steam_burst_vfx.global_position = overhead_steam_pos
 
 func can_interact() -> bool:
 	return phase == KettlePhase.PERCHED
