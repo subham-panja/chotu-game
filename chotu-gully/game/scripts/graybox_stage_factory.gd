@@ -1025,9 +1025,9 @@ static func add_glb_crawlspace(
 		cap_mat.albedo_color = Color(0.18, 0.21, 0.16)
 		cap_mat.roughness = 0.92
 		var pier_z := center_offset_z - maxf(real_z_depth * 0.46, 0.62)
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			var ptag := "L" if sx < 0.0 else "R"
-			var px_local := center_offset_x + sx * (real_w * 0.44)
+			var px_local: float = center_offset_x + sx * (real_w * 0.44)
 			var pier_body := StaticBody3D.new()
 			pier_body.name = "SupportPierBody_%s" % ptag
 			pier_body.collision_layer = 1
