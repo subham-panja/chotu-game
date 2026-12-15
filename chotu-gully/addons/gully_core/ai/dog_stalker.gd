@@ -1,20 +1,27 @@
 class_name DogStalker
 extends CharacterBody3D
-## Feral Indian Street Dog — 6-State FSM (SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING).
+## Feral Indian Street Dog — 7-State FSM (SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING, DEVOURING).
 ## Mounts res://assets/enemies/dog_stalker_front.glb and drives all 5 embedded animations (idle, walk, sneak, run, attack).
-## Supports full 3D X/Z stalking in 4-directional courtyards, ambient street-dog patrol mode, and monsoon breath/shake/splash VFX.
+## Supports Demo-3 street-side sleeping night hound stealth (crouch quietly past, or wake & get chased/devoured),
+## full 3D X/Z stalking in courtyards, and monsoon breath/shake/splash VFX.
 
-enum DogState { SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING }
+enum DogState { SLEEPING, CURIOUS, ALERTED, STALKING, HUNTING, RECOVERING, DEVOURING }
 
 @export var hearing_radius: float = 14.0
 @export var vision_range: float = 8.4
-@export var walk_speed: float = 1.80
-@export var chase_speed: float = 3.70
+@export var walk_speed: float = 1.72
+@export var chase_speed: float = 2.55
 @export var patrol_min_x: float = 140.0
 @export var patrol_max_x: float = 205.0
 @export var patrol_min_z: float = -1.6
 @export var patrol_max_z: float = 1.6
 @export var start_sleeping: bool = true
+@export var street_side_sleeper: bool = true
+@export var crouch_wake_dist_lit: float = 1.05
+@export var crouch_wake_dist_dark: float = 0.72
+@export var walk_wake_dist_lit: float = 2.45
+@export var walk_wake_dist_dark: float = 1.85
+@export var sprint_wake_dist: float = 6.50
 @export var ambient_only: bool = false
 @export var glb_model_path: String = "res://assets/enemies/dog_stalker_front.glb"
 
@@ -24,9 +31,12 @@ var _target_pos: Vector3 = Vector3.ZERO
 var _state_timer: float = 0.0
 var _lost_sight_timer: float = 0.0
 var _decoy_focus_timer: float = 0.0
+var _stir_cooldown: float = 0.0
+var _devour_timer: float = 0.0
+var _caught_player: Node3D = null
 var _step_acc: float = 0.0
 var _motion_time: float = 0.0
-var _facing_dir: Vector3 = Vector3(-1.0, 0.0, 0.0)
+var _facing_dir: Vector3 = Vector3(-0.82, 0.0, 0.57)
 var _target_yaw: float = PI
 var _ambient_dir: float = 1.0
 var _yard_light: Light3D = null
@@ -46,12 +56,21 @@ var _paw_splash_vfx: GPUParticles3D
 func set_yard_floodlight(light_node: Light3D) -> void:
 	_yard_light = light_node
 
+func get_jaw_world_position() -> Vector3:
+	if _visual_root != null:
+		return _visual_root.to_global(Vector3(0.92, 0.68, 0.0))
+	return global_position + Vector3(_facing_dir.x * 0.92, 0.68, _facing_dir.z * 0.92)
+
 func _ready() -> void:
 	if not ambient_only:
 		add_to_group("enemy")
 	_anchor_pos = global_position
 	_target_pos = global_position
 	state = DogState.SLEEPING if start_sleeping else DogState.STALKING
+	if start_sleeping and street_side_sleeper:
+		_face_dir(Vector3(-0.82, 0.0, 0.57).normalized())
+	else:
+		_face_dir(Vector3(-1.0, 0.0, 0.0))
 	collision_layer = 1 << 2 # Layer 3: Enemy
 	collision_mask = (1 << 0) | (1 << 3) # World + Interactable crates
 	floor_max_angle = deg_to_rad(50.0)
@@ -254,11 +273,12 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_decoy_focus_timer = maxf(0.0, _decoy_focus_timer - delta)
+	_stir_cooldown = maxf(0.0, _stir_cooldown - delta)
 	var dist := global_position.distance_to(player.global_position)
 	var pressure := clampf(1.0 - (dist / 18.0), 0.0, 1.0)
 	if state == DogState.SLEEPING:
-		pressure *= 0.25
-	elif state == DogState.HUNTING:
+		pressure *= 0.32
+	elif state == DogState.HUNTING or state == DogState.DEVOURING:
 		pressure = 1.0
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), pressure)
 
@@ -268,19 +288,28 @@ func _physics_process(delta: float) -> void:
 		DogState.SLEEPING:
 			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
-			_play_anim("idle", 0.28, 0.45)
+			_play_anim("idle", 0.28, 0.36)
 			var is_dark := _is_yard_dark()
-			var wake_dist := 3.6 if is_dark else 5.2
+			var wake_dist := walk_wake_dist_dark if is_dark else walk_wake_dist_lit
 			var in_cover := false
+			var is_crouching := false
+			var is_moving := false
 			if player is ChotuController25D:
 				var ch := player as ChotuController25D
-				in_cover = ch.is_in_crawlspace or ch.is_hidden_in_spot
+				in_cover = ch.is_in_crawlspace or ch.is_hidden_in_spot or ch.is_dead
+				is_crouching = ch.is_crouching
+				is_moving = Vector2(ch.velocity.x, ch.velocity.z).length() > 0.14
 				if ch.is_crouching:
-					wake_dist = 1.65
+					wake_dist = crouch_wake_dist_dark if is_dark else crouch_wake_dist_lit
 				elif ch.is_sprinting:
-					wake_dist = 7.8
-			if not in_cover and dist < wake_dist:
-				_enter_alerted(player.global_position)
+					wake_dist = sprint_wake_dist
+			if not in_cover:
+				# Drowsy stir warning when sneaking close while crouched (tense audio cue without unfair wake!)
+				if is_crouching and is_moving and dist < 2.65 and dist >= wake_dist and _stir_cooldown <= 0.0:
+					_stir_cooldown = 3.2
+					GullyAudioManager.play_sfx("sfx_dog_stalker_growl_alert_oneshot", global_position, true, 12.0)
+				if dist < wake_dist and (is_moving or not is_crouching):
+					_enter_alerted(player.global_position)
 		DogState.CURIOUS:
 			_move_toward_pos(_target_pos, walk_speed, delta)
 			var hspd := Vector2(velocity.x, velocity.z).length()
@@ -352,7 +381,7 @@ func _physics_process(delta: float) -> void:
 				_play_anim("run", 0.12, run_rate)
 			else:
 				_play_anim("idle", 0.18, 0.92)
-			if _lost_sight_timer >= 2.8:
+			if _lost_sight_timer >= 2.4:
 				state = DogState.RECOVERING
 		DogState.RECOVERING:
 			_move_toward_pos(_anchor_pos, walk_speed, delta)
@@ -369,7 +398,35 @@ func _physics_process(delta: float) -> void:
 				velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 				velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 				if start_sleeping:
-					_face_dir(Vector3(-1.0, 0.0, 0.0))
+					if street_side_sleeper:
+						_face_dir(Vector3(-0.82, 0.0, 0.57).normalized())
+					else:
+						_face_dir(Vector3(-1.0, 0.0, 0.0))
+		DogState.DEVOURING:
+			# Animated jaw-grab & maul sequence when the night hound catches Chotu!
+			velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
+			_devour_timer += delta
+			var p := clampf(_devour_timer / 0.85, 0.0, 1.0)
+			_play_anim("attack", 0.06, 1.45)
+			if _caught_player != null and is_instance_valid(_caught_player):
+				var shake := sin(_devour_timer * 28.0)
+				if p < 0.52:
+					# Beat 1: Jaws clamp & violently shake Chotu off the cobbles
+					var jaw := get_jaw_world_position()
+					_caught_player.global_position = jaw + Vector3(0.0, -0.18 + absf(shake) * 0.06, shake * 0.12)
+					_caught_player.rotation_degrees.z = shake * 36.0
+				else:
+					# Beat 2: Hound pins Chotu down onto wet cobbles and hunches forward devouring
+					var pin := global_position + Vector3(_facing_dir.x * 0.62, 0.06, _facing_dir.z * 0.62)
+					_caught_player.global_position = _caught_player.global_position.lerp(pin, clampf(delta * 14.0, 0.0, 1.0))
+					_caught_player.rotation_degrees.z = lerpf(_caught_player.rotation_degrees.z, 82.0, clampf(delta * 10.0, 0.0, 1.0))
+			if p >= 1.0:
+				GullyEventBus.camera_trauma_requested.emit(0.28, global_position)
+				GullyEventBus.player_died.emit(&"dog_bite", global_position)
+				_caught_player = null
+				state = DogState.RECOVERING
+				_state_timer = 1.2
 
 	move_and_slide()
 	_update_visual_posture(delta)
@@ -430,17 +487,24 @@ func _update_visual_posture(delta: float) -> void:
 	var eye_energy := 0.0
 	var crouch_scale_y := 1.0
 	var pitch_deg := 0.0
+	var sleep_roll_deg := 0.0
 	var hspd := Vector2(velocity.x, velocity.z).length()
 	var gait_bob := sin(_motion_time * (9.5 if state == DogState.HUNTING else 5.8)) * clampf(hspd * 0.65, 0.0, 1.8)
 	var bank_deg := clampf(-yaw_err * 9.0 * clampf(hspd / 2.2, 0.0, 1.0), -6.5, 6.5)
 
 	if ambient_only:
-		crouch_scale_y = (0.82 + sin(_motion_time * 1.8) * 0.022) if start_sleeping else 1.0
-		eye_energy = 0.08
+		crouch_scale_y = (0.60 + sin(_motion_time * 1.6) * 0.024) if start_sleeping else 1.0
+		eye_energy = 0.06
 	else:
 		match state:
 			DogState.SLEEPING:
-				crouch_scale_y = 0.80 + sin(_motion_time * 1.9) * 0.022
+				# Curled low on the roadside curb at night with slow rhythmic breathing heave
+				if street_side_sleeper:
+					crouch_scale_y = 0.56 + sin(_motion_time * 1.55) * 0.024
+					pitch_deg = 8.5 + sin(_motion_time * 1.55) * 1.4
+					sleep_roll_deg = 12.0
+				else:
+					crouch_scale_y = 0.76 + sin(_motion_time * 1.8) * 0.022
 				eye_energy = 0.0
 			DogState.CURIOUS, DogState.RECOVERING:
 				eye_col = Color(1.0, 0.72, 0.24)
@@ -453,11 +517,18 @@ func _update_visual_posture(delta: float) -> void:
 				pitch_deg = -3.4 if state == DogState.HUNTING else 2.6
 				eye_col = Color(1.0, 0.24, 0.14)
 				eye_energy = 0.75
+			DogState.DEVOURING:
+				var maul_shake := sin(_motion_time * 28.0)
+				crouch_scale_y = 0.86 + absf(maul_shake) * 0.06
+				pitch_deg = 14.0 + maul_shake * 6.5
+				sleep_roll_deg = maul_shake * 14.0
+				eye_col = Color(1.0, 0.16, 0.08)
+				eye_energy = 0.95
 
 	if _mounted_model:
 		_mounted_model.scale.y = lerpf(_mounted_model.scale.y, crouch_scale_y, clampf(delta * 6.5, 0.0, 1.0))
 		_mounted_model.rotation_degrees.z = lerpf(_mounted_model.rotation_degrees.z, pitch_deg + gait_bob, clampf(delta * 7.5, 0.0, 1.0))
-		_mounted_model.rotation_degrees.x = lerpf(_mounted_model.rotation_degrees.x, bank_deg, clampf(delta * 6.5, 0.0, 1.0))
+		_mounted_model.rotation_degrees.x = lerpf(_mounted_model.rotation_degrees.x, bank_deg + sleep_roll_deg, clampf(delta * 6.5, 0.0, 1.0))
 	if _eye_light:
 		_eye_light.light_color = eye_col
 		_eye_light.light_energy = lerpf(_eye_light.light_energy, eye_energy, clampf(delta * 10.0, 0.0, 1.0))
@@ -598,17 +669,26 @@ func _on_crow_alarm(world_pos: Vector3) -> void:
 		_enter_alerted(world_pos)
 
 func _on_kill_entered(body: Node3D) -> void:
-	if ambient_only or not body.is_in_group("player"):
+	if ambient_only or state == DogState.DEVOURING or not body.is_in_group("player"):
 		return
 	if CheckpointManager.is_in_spawn_grace():
 		return
 	if body is ChotuController25D:
 		var ch := body as ChotuController25D
-		if ch.is_in_crawlspace or ch.is_hidden_in_spot:
+		if ch.is_in_crawlspace or ch.is_hidden_in_spot or ch.is_dead:
 			return
 	if (state == DogState.HUNTING or state == DogState.ALERTED) and _decoy_focus_timer <= 0.0:
+		state = DogState.DEVOURING
+		_devour_timer = 0.0
+		_caught_player = body
+		_face_target(body.global_position)
+		if body.has_method("enter_cat_grab"):
+			body.enter_cat_grab(self)
+		elif body.has_method("enter_giant_grab"):
+			body.enter_giant_grab()
 		_play_anim("attack", 0.05, 1.5, true)
-		GullyEventBus.player_died.emit(&"dog_bite", global_position)
+		GullyAudioManager.play_sfx("sfx_dog_stalker_bark_aggro_oneshot", global_position, true, 22.0)
+		GullyEventBus.camera_trauma_requested.emit(0.22, global_position)
 
 func reset_to_anchor() -> void:
 	global_position = _anchor_pos
@@ -617,9 +697,15 @@ func reset_to_anchor() -> void:
 	state = DogState.SLEEPING if start_sleeping else DogState.STALKING
 	_lost_sight_timer = 0.0
 	_decoy_focus_timer = 0.0
+	_stir_cooldown = 0.0
+	_devour_timer = 0.0
+	_caught_player = null
 	_current_clip = ""
-	_face_dir(Vector3(-1.0, 0.0, 0.0))
-	_play_anim("idle", 0.08, 0.5, true)
+	if start_sleeping and street_side_sleeper:
+		_face_dir(Vector3(-0.82, 0.0, 0.57).normalized())
+	else:
+		_face_dir(Vector3(-1.0, 0.0, 0.0))
+	_play_anim("idle", 0.08, 0.4, true)
 	GullyChaosDirector.register_predator_pressure(get_instance_id(), 0.0)
 
 func _get_player() -> Node3D:

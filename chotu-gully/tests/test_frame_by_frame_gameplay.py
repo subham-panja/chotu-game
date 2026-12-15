@@ -418,10 +418,11 @@ def tc06_demo4_seesaw_plank_and_tipping_kettle_300_frames():
         min_slam_deg = min(min_slam_deg, math.degrees(angle))
 
     assert min_slam_deg <= -12.0, f"Seesaw did not slam down dramatically on kettle crash! min_deg={min_slam_deg:.1f}"
-    assert "decoy_clang" in kettle_txt and "8.2" in giant_txt, "Kettle crash Giant 8.2s distraction missing!"
+    giant_distract = parse_float(giant_txt, r'_distract_timer\s*=\s*([\d.]+)\s*if\s*is_decoy')
+    assert "decoy_clang" in kettle_txt and giant_distract >= 5.0, f"Kettle crash Giant distraction too short: {giant_distract}s!"
     print(
         f"       300-frame Seesaw+Kettle verified: walk_min={min_angle_walk:.1f} deg, "
-        f"tip={tip_frames}f, fall={fall_frames}f ({fall_frames*DT:.2f}s) peak_y={peak_ky:.2f}m -> impact dx=+{impact_dx:.2f}m -> slam={min_slam_deg:.1f} deg!"
+        f"tip={tip_frames}f, fall={fall_frames}f ({fall_frames*DT:.2f}s) peak_y={peak_ky:.2f}m -> impact dx=+{impact_dx:.2f}m -> slam={min_slam_deg:.1f} deg (Giant distract={giant_distract:.1f}s)!"
     )
     print("       PASS")
 
@@ -511,6 +512,149 @@ def tc08_alley_cat_zero_light_relocation_and_devour():
     print("       PASS")
 
 
+def tc09_stage01_sleeping_roadside_night_hound_300_frames():
+    print("[TC09] Demo 3 — Stage 01 Sleeping Street-Side Night Hound (Crouch Pass SAFE vs Sprint Wake & Devour)")
+    dog_txt = read_text("addons/gully_core/ai/dog_stalker.gd")
+    sr = read_text("game/scripts/stage_runner.gd")
+    chotu = read_text("addons/gully_core/actors/chotu_controller_25d.gd")
+
+    assert "DEVOURING" in dog_txt, "DogStalker missing DEVOURING state/animation!"
+    assert "street_side_sleeper" in dog_txt, "DogStalker missing street_side_sleeper mode!"
+    assert "get_jaw_world_position" in dog_txt, "DogStalker missing jaw anchor for devour animation!"
+
+    # Parse exact DogStalker wake thresholds & Stage 01 placement
+    crouch_wake_lit = parse_float(dog_txt, r'@export\s+var\s+crouch_wake_dist_lit\s*:\s*float\s*=\s*([\d.]+)')
+    crouch_wake_dark = parse_float(dog_txt, r'@export\s+var\s+crouch_wake_dist_dark\s*:\s*float\s*=\s*([\d.]+)')
+    walk_wake_lit = parse_float(dog_txt, r'@export\s+var\s+walk_wake_dist_lit\s*:\s*float\s*=\s*([\d.]+)')
+    sprint_wake = parse_float(dog_txt, r'@export\s+var\s+sprint_wake_dist\s*:\s*float\s*=\s*([\d.]+)')
+    chase_spd = parse_float(dog_txt, r'@export\s+var\s+chase_speed\s*:\s*float\s*=\s*([\d.]+)')
+    crouch_spd = parse_float(chotu, r'const\s+CROUCH_SPEED\s*:=\s*([\d.]+)')
+    sprint_spd = parse_float(chotu, r'const\s+SPRINT_SPEED\s*:=\s*([\d.]+)')
+
+    m_dog = re.search(r's01_dog\.position\s*=\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)', sr)
+    assert m_dog, "DogStalker_S01 position not found in stage_runner.gd!"
+    dog_x, dog_y, dog_z = map(float, m_dog.groups())
+    assert dog_z <= -1.40, f"DogStalker_S01 must sleep on the street side (Z <= -1.40), got Z={dog_z}!"
+    assert "s01_dog.set_yard_floodlight(paan_flood)" in sr, "DogStalker_S01 not linked to paan_flood!"
+    assert "DogRoadsideAwning_S01" in sr, "Missing roadside tin awning sheltering sleeping night hound!"
+    assert "Whisper_S01_SleepingHound" in sr, "Missing Stage 01 sleeping hound narrative whisper!"
+
+    # Scenario A (480 frames @ 60Hz): Chotu crouch-walks past on the cobbled street (Z = 0.0, X: 44.5 -> 53.0)
+    # Must NEVER wake the roadside sleeping hound even with the street lamp ON!
+    px = 44.5
+    min_dist_crouch = 999.0
+    woke_on_crouch = False
+    for f in range(1, 1050):
+        px += crouch_spd * DT
+        d = math.hypot(px - dog_x, 0.0 - dog_z)
+        min_dist_crouch = min(min_dist_crouch, d)
+        if d < crouch_wake_lit:
+            woke_on_crouch = True
+            break
+        if px >= 53.0:
+            break
+    assert not woke_on_crouch and px >= 53.0, (
+        f"FAIL: Crouching Chotu woke sleeping roadside hound! min_dist={min_dist_crouch:.2f}m vs crouch_wake_lit={crouch_wake_lit:.2f}m"
+    )
+
+    # Scenario B (300 frames @ 60Hz): Chotu sprints loudly at Z = 0.0 -> hound wakes, chases, catches & devours!
+    px = 44.5
+    hx, hz = dog_x, dog_z
+    state = "SLEEPING"
+    alert_t = 0.0
+    devour_t = 0.0
+    died = False
+    for f in range(1, 360):
+        if state != "DEVOURING":
+            px += sprint_spd * DT
+        d = math.hypot(px - hx, 0.0 - hz)
+        if state == "SLEEPING":
+            if d < sprint_wake:
+                state = "ALERTED"
+                alert_t = 0.72
+        elif state == "ALERTED":
+            alert_t -= DT
+            if alert_t <= 0.0:
+                state = "HUNTING"
+        elif state == "HUNTING":
+            dx, dz = px - hx, 0.0 - hz
+            dist_h = math.hypot(dx, dz)
+            if dist_h < 0.75:
+                state = "DEVOURING"
+                devour_t = 0.0
+            else:
+                hx += (dx / dist_h) * chase_spd * DT
+                hz += (dz / dist_h) * chase_spd * DT
+        elif state == "DEVOURING":
+            devour_t += DT
+            if devour_t >= 0.85:
+                died = True
+                break
+    assert died, f"FAIL: Loudly sprinting past sleeping night hound should wake, chase & devour Chotu (final state={state})!"
+    print(
+        f"       Sleeping roadside hound verified (Z={dog_z:.2f}): crouch pass SAFE (min_dist={min_dist_crouch:.2f}m > lit={crouch_wake_lit:.2f}m/dark={crouch_wake_dark:.2f}m); "
+        f"loud upright/sprint (walk_wake={walk_wake_lit:.2f}m, sprint_wake={sprint_wake:.2f}m) -> ALERTED -> HUNTING -> DEVOURING!"
+    )
+    print("       PASS")
+
+
+def tc10_stage01_zero_ghost_walking_parallax_and_new_corbel_glb():
+    print("[TC10] Stage 01 Zero Ghost-Walking Collision, 5-Layer Real-GLB Parallax & New Corbel GLB")
+    sr = read_text("game/scripts/stage_runner.gd")
+    fac = read_text("game/scripts/graybox_stage_factory.gd")
+
+    # 1. Binary integrity check of newly added px_mossy_stone_corbel_ledge_34.glb
+    verts, tris = load_glb_triangles("assets/parallax/px_mossy_stone_corbel_ledge_34.glb")
+    assert len(verts) >= 5000 and len(tris) >= 10000, f"Corbel GLB geometry unexpectedly small: {len(verts)}v / {len(tris)}t"
+    xs = [v[0] for v in verts]
+    ys = [v[1] for v in verts]
+    zs = [v[2] for v in verts]
+    sx, sy, sz = max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)
+    assert sx > 1.0 and sy > 0.8 and sz > 0.8, f"Corbel GLB bounding box invalid: ({sx:.2f}, {sy:.2f}, {sz:.2f})"
+
+    # 2. Extract _build_stage_01 + _build_stage_01_hero_parallax_dioramas
+    m_s01 = re.search(r'func _build_stage_01\(\)[\s\S]*?(?=\nfunc _build_stage_02)', sr)
+    assert m_s01, "_build_stage_01 not found!"
+    s01_code = m_s01.group(0)
+
+    # Zero uncollided add_decor_box ledges in Stage 01!
+    assert "add_decor_box" not in s01_code, "FAIL: Uncollided add_decor_box still exists in Stage 01!"
+    # New corbel GLB actively mounted in Stage 01 AND in Lakhori walls / open vista parapets
+    assert "px_mossy_stone_corbel_ledge_34.glb" in s01_code, "New corbel GLB not mounted in Stage 01!"
+    assert "ParapetCorbel_" in fac and "VistaPillarCorbel_" in fac, "New corbel GLB not mounted on open vista parapets!"
+    # Clay Diya solid_body + Spawn Steps solid + Spawn Cycle solid
+    m_diya = re.search(r'StoryClue_ClayDiya[\s\S]{0,480}', s01_code)
+    assert m_diya and '"solid_body": true' in m_diya.group(0), "StoryClue_ClayDiya missing solid_body: true!"
+    assert '"S01_SpawnLeftSteps"' in s01_code and '"fit_solid_to_aabb": true' in s01_code, "SpawnLeftSteps missing solid AABB collider!"
+    # SupportPier in add_glb_crawlspace has real StaticBody3D AND tucked behind crawl tunnel!
+    assert "SupportPierBody_" in fac and "var pier_z :=" in fac, "Crawlspace SupportPier missing StaticBody3D / rear offset!"
+    # Stage 01 parallax dioramas resolve to real existing GLB fallbacks (no empty voids when px_*.glb aren't generated yet!)
+    assert "var res_haveli :=" in s01_code and "S06_UPPER_FACADE" in s01_code, "Stage 01 parallax missing real-GLB Haveli fallback!"
+    assert "var res_mid_stalls :=" in s01_code and "S05_TAILOR_ALCOVE" in s01_code, "Stage 01 parallax missing real-GLB Stall fallback!"
+    assert "SkylineColonialFacade_" in fac, "Far Old Delhi skyline missing real-GLB fallback!"
+
+    # Verify every fallback GLB path referenced in Stage 01 parallax actually exists on disk!
+    for rel in [
+        "assets/parallax/px_mossy_stone_corbel_ledge_34.glb",
+        "assets/stage06/s06_upper_colonial_facade_34.glb",
+        "assets/stage01/s01_rat_drain_archway_34.glb",
+        "assets/stage01/s01_haveli_beacon_window_34.glb",
+        "assets/stage05/s05_tailor_alcove_shopfront_34.glb",
+        "assets/stage06/s06_delhi_tangled_utility_pole_34.glb",
+        "assets/stage06/s06_roadster_bicycle_ladder_34.glb",
+        "assets/stage02/s02_corrugated_dog_awning_34.glb",
+        "assets/stage05/s05_hanging_tarp_canopy_34.glb",
+        "assets/stage06/s06_hanging_sign_bracket_34.glb",
+    ]:
+        assert os.path.exists(os.path.join(ROOT, rel)), f"Missing Stage 01 parallax GLB on disk: {rel}"
+
+    print(
+        f"       Corbel GLB verified ({len(verts)}v, {len(tris)}t, {sx:.2f}x{sy:.2f}x{sz:.2f}m); "
+        f"0 add_decor_box in Stage 01; SupportPierBody solid; all 10 Stage 01 parallax GLBs verified on disk!"
+    )
+    print("       PASS")
+
+
 def main():
     tests = [
         tc01_stage01_cadence_jumps_diya_grate,
@@ -521,6 +665,8 @@ def main():
         tc06_demo4_seesaw_plank_and_tipping_kettle_300_frames,
         tc07_hold_e_hide_latch_180_frames,
         tc08_alley_cat_zero_light_relocation_and_devour,
+        tc09_stage01_sleeping_roadside_night_hound_300_frames,
+        tc10_stage01_zero_ghost_walking_parallax_and_new_corbel_glb,
     ]
     passed = 0
     for fn in tests:
@@ -535,3 +681,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

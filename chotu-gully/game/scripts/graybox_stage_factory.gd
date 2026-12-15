@@ -481,6 +481,12 @@ static func add_tiled_lakhori_walls(
 					holder, PX_DRAIN_PIPE, 4.45, 0.0, Vector3(cx - tile_w * 0.42, base_y, wall_z + 0.48),
 					{"name": "WallDrainPipe_%02d" % idx, "roughness": 0.62, "metallic": 0.35, "cast_shadow": false}
 				)
+			elif idx % 3 == 2 and ResourceLoader.exists("res://assets/stage06/s06_hanging_sign_bracket_34.glb"):
+				GlbAssetLoader.mount_uniform_grounded(
+					holder, "res://assets/stage06/s06_hanging_sign_bracket_34.glb", 1.25, 0.0,
+					Vector3(cx - tile_w * 0.32, base_y + 3.05, wall_z + 0.62),
+					{"name": "WallSignBracket_%02d" % idx, "roughness": 0.70, "tint": Color(0.76, 0.78, 0.86), "cast_shadow": false}
+				)
 			if has_px_shrine and idx % 5 == 3:
 				GlbAssetLoader.mount_uniform_grounded(
 					holder, PX_SHRINE_NICHE, 1.05, 0.0, Vector3(cx - 1.1, base_y + 1.38, wall_z + 0.46),
@@ -505,25 +511,35 @@ static func add_tiled_lakhori_walls(
 					{"name": "WallLaundryLine_%02d" % idx, "roughness": 0.86, "tint": Color(0.84, 0.82, 0.86), "cast_shadow": false}
 				)
 				anim_rig.register_sway(laundry_pivot, 0.065, 1.05, float(idx) * 1.1, Vector3(1.0, 0.0, 0.25))
+			elif idx % 4 == 1 and ResourceLoader.exists("res://assets/stage05/s05_hanging_tarp_canopy_34.glb"):
+				var tarp_pivot := Node3D.new()
+				tarp_pivot.name = "WallTarpAwning_%02d" % idx
+				tarp_pivot.position = Vector3(cx, base_y + 3.92, wall_z + 0.74)
+				holder.add_child(tarp_pivot)
+				GlbAssetLoader.mount_uniform_grounded(
+					tarp_pivot, "res://assets/stage05/s05_hanging_tarp_canopy_34.glb", 1.32, 0.0, Vector3(0.0, -1.08, 0.0),
+					{"name": "WallTarpCanopy_%02d" % idx, "roughness": 0.84, "tint": Color(0.68, 0.72, 0.80), "cast_shadow": false}
+				)
+				anim_rig.register_sway(tarp_pivot, 0.032, 1.18, float(idx) * 0.9, Vector3(1.0, 0.0, 0.15))
 
 			# Keep wall roofline low & architectural (NO giant flat black UpperMasonry wall blocking the skyline!)
-			# so Haveli balconies, tenements, Jama Masjid dome, Clocktower & Moon peek cinematically over the alley!
-			if has_px_corbel and idx % 2 == 0:
-				GlbAssetLoader.mount_box_fitted(
-					holder, PX_CORBEL_LEDGE, Vector3(tile_w + 0.14, 0.58, 0.85), 0.0,
-					Vector3(cx, base_y + tile_h - 0.36, wall_z + 0.42),
-					{"name": "CorbelLedge_%02d" % idx, "align_bottom": true, "roughness": 0.82, "cast_shadow": false}
-				)
-			else:
-				var cornice := MeshInstance3D.new()
-				cornice.name = "Cornice_%02d" % idx
-				cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var cbm := BoxMesh.new()
-				cbm.size = Vector3(tile_w + 0.12, 0.32, 0.74)
-				cornice.mesh = cbm
-				cornice.position = Vector3(cx, base_y + tile_h - 0.06, wall_z + 0.36)
-				cornice.material_override = ledge_mat
-				holder.add_child(cornice)
+			# Mount newly added px_mossy_stone_corbel_ledge_34.glb at natural sculpted proportions along upper brick eaves!
+			var cornice := MeshInstance3D.new()
+			cornice.name = "Cornice_%02d" % idx
+			cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cbm := BoxMesh.new()
+			cbm.size = Vector3(tile_w + 0.12, 0.28, 0.72)
+			cornice.mesh = cbm
+			cornice.position = Vector3(cx, base_y + tile_h - 0.06, wall_z + 0.36)
+			cornice.material_override = ledge_mat
+			holder.add_child(cornice)
+			if has_px_corbel:
+				for sub in [-1.65, 1.65]:
+					GlbAssetLoader.mount_uniform_grounded(
+						holder, PX_CORBEL_LEDGE, 0.86, 0.0,
+						Vector3(cx + sub, base_y + tile_h - 0.78, wall_z + 0.52),
+						{"name": "CorbelLedge_%02d_%s" % [idx, "L" if sub < 0.0 else "R"], "roughness": 0.80, "enable_rim": true, "cast_shadow": false}
+					)
 		else:
 			add_decor_box(
 				holder,
@@ -554,15 +570,15 @@ static func add_open_vista_parapet(
 	var span := maxf(end_x - start_x, 4.0)
 	var cx := (start_x + end_x) * 0.5
 
-	# Invisible rear track guard collider so Chotu cannot walk off the back edge
+	# Solid rear track guard collider aligned flush with the visible parapet wall & pillars (ZERO ghost-walking!)
 	var guard := StaticBody3D.new()
 	guard.name = "VistaRearGuard"
 	guard.collision_layer = 1
 	guard.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
-	guard.position = Vector3(cx, base_y + 3.5, parapet_z + 0.38)
+	guard.position = Vector3(cx, base_y + 3.5, parapet_z + 0.04)
 	var gcol := CollisionShape3D.new()
 	var gbox := BoxShape3D.new()
-	gbox.size = Vector3(span, 8.0, 0.65)
+	gbox.size = Vector3(span, 8.0, 0.98)
 	gcol.shape = gbox
 	guard.add_child(gcol)
 	holder.add_child(guard)
@@ -623,10 +639,25 @@ static func add_open_vista_parapet(
 		picket_x += 1.65
 		p_idx += 1
 
+	# Dress open parapet coping & framing end-pillars with our new px_mossy_stone_corbel_ledge_34.glb!
+	const PX_CORBEL := "res://assets/parallax/px_mossy_stone_corbel_ledge_34.glb"
+	var has_corbel := ResourceLoader.exists(PX_CORBEL)
+	if has_corbel:
+		var cb_x := start_x + 2.6
+		var cb_i := 0
+		while cb_x < end_x - 2.0:
+			GlbAssetLoader.mount_uniform_grounded(
+				holder, PX_CORBEL, 0.72, 0.0, Vector3(cb_x, base_y + 0.58, parapet_z + 0.24),
+				{"name": "ParapetCorbel_%02d" % cb_i, "roughness": 0.82, "enable_rim": true, "cast_shadow": false}
+			)
+			cb_x += 3.8
+			cb_i += 1
+
 	# Framing sandstone end-pillars where the full Lakhori brick wall resumes
 	for side_x in [start_x + 0.45, end_x - 0.45]:
+		var side_tag := "L" if side_x < cx else "R"
 		var pillar := MeshInstance3D.new()
-		pillar.name = "VistaPillar_%s" % ("L" if side_x < cx else "R")
+		pillar.name = "VistaPillar_%s" % side_tag
 		var plm := BoxMesh.new()
 		plm.size = Vector3(0.95, 3.6, 0.92)
 		pillar.mesh = plm
@@ -635,13 +666,18 @@ static func add_open_vista_parapet(
 		holder.add_child(pillar)
 
 		var cap := MeshInstance3D.new()
-		cap.name = "VistaPillarCap_%s" % ("L" if side_x < cx else "R")
+		cap.name = "VistaPillarCap_%s" % side_tag
 		var capm := BoxMesh.new()
 		capm.size = Vector3(1.22, 0.24, 1.18)
 		cap.mesh = capm
 		cap.position = Vector3(side_x, base_y + 3.68, parapet_z)
 		cap.material_override = coping_mat
 		holder.add_child(cap)
+		if has_corbel:
+			GlbAssetLoader.mount_uniform_grounded(
+				holder, PX_CORBEL, 0.92, 0.0, Vector3(side_x, base_y + 2.95, parapet_z + 0.34),
+				{"name": "VistaPillarCorbel_%s" % side_tag, "roughness": 0.80, "enable_rim": true, "cast_shadow": false}
+			)
 	return holder
 
 static func add_alley_atmosphere_dressing(
@@ -978,7 +1014,8 @@ static func add_glb_crawlspace(
 		fallback.material_override = mat
 		visual.add_child(fallback)
 
-	# Grounded mossy Lakhori brick piers positioned directly beneath left/right edges (Z = 0.0) so ZERO shutters/crates ever float!
+	# Grounded mossy Lakhori brick piers tucked cleanly behind the Z = 0.0 crawl lane WITH solid StaticBody3D colliders
+	# so shutters never float AND Chotu NEVER ghost-walks through support masonry!
 	if bool(opts.get("add_support_piers", false)):
 		var pier_h := maxf(visual_y - floor_y + 0.12, 0.32)
 		var pier_mat := StandardMaterial3D.new()
@@ -987,21 +1024,37 @@ static func add_glb_crawlspace(
 		var cap_mat := StandardMaterial3D.new()
 		cap_mat.albedo_color = Color(0.18, 0.21, 0.16)
 		cap_mat.roughness = 0.92
+		var pier_z := center_offset_z - maxf(real_z_depth * 0.46, 0.62)
 		for sx in [-1.0, 1.0]:
+			var ptag := "L" if sx < 0.0 else "R"
+			var px_local := center_offset_x + sx * (real_w * 0.44)
+			var pier_body := StaticBody3D.new()
+			pier_body.name = "SupportPierBody_%s" % ptag
+			pier_body.collision_layer = 1
+			pier_body.collision_mask = (1 << 1) | (1 << 2) | (1 << 3)
+			pier_body.position = Vector3(px_local, -pier_h * 0.5 + 0.06, pier_z)
+			var pcol := CollisionShape3D.new()
+			var pbox := BoxShape3D.new()
+			pbox.size = Vector3(0.46, pier_h + 0.08, 0.62)
+			pcol.shape = pbox
+			pier_body.add_child(pcol)
+			visual.add_child(pier_body)
+
 			var pier := MeshInstance3D.new()
-			pier.name = "SupportPier_%s" % ("L" if sx < 0.0 else "R")
+			pier.name = "SupportPier_%s" % ptag
 			var pm := BoxMesh.new()
-			pm.size = Vector3(0.42, pier_h, 0.72)
+			pm.size = Vector3(0.42, pier_h, 0.58)
 			pier.mesh = pm
-			pier.position = Vector3(center_offset_x + sx * (real_w * 0.44), -pier_h * 0.5 + 0.06, center_offset_z)
+			pier.position = Vector3(px_local, -pier_h * 0.5 + 0.06, pier_z)
 			pier.material_override = pier_mat
 			visual.add_child(pier)
+
 			var cap := MeshInstance3D.new()
-			cap.name = "SupportPierCap_%s" % ("L" if sx < 0.0 else "R")
+			cap.name = "SupportPierCap_%s" % ptag
 			var cm := BoxMesh.new()
-			cm.size = Vector3(0.48, 0.08, 0.78)
+			cm.size = Vector3(0.48, 0.08, 0.64)
 			cap.mesh = cm
-			cap.position = Vector3(center_offset_x + sx * (real_w * 0.44), 0.04, center_offset_z)
+			cap.position = Vector3(px_local, 0.04, pier_z)
 			cap.material_override = cap_mat
 			visual.add_child(cap)
 	parent.add_child(visual)
@@ -3064,6 +3117,10 @@ static func add_distant_old_delhi_skyline(
 	const PX_FAR_MINARET := "res://assets/parallax/px_far_broken_minaret_ruin_34.glb"
 	const PX_FAR_PYLON := "res://assets/parallax/px_far_telegraph_pylon_wire_34.glb"
 	const BG_AUTO_RICK := "res://assets/stage02/s02_delhi_auto_rickshaw_34.glb"
+	const BG_UPPER_FACADE := "res://assets/stage06/s06_upper_colonial_facade_34.glb"
+	const BG_HAVELI_BEACON := "res://assets/stage01/s01_haveli_beacon_window_34.glb"
+	const BG_TAILOR_SHOP := "res://assets/stage05/s05_tailor_alcove_shopfront_34.glb"
+	const BG_UTILITY_POLE := "res://assets/stage06/s06_delhi_tangled_utility_pole_34.glb"
 	const MIST_SHADER_PATH := "res://game/assets/vfx/monsoon_mist_layer.gdshader"
 
 	var sky := Node3D.new()
@@ -3162,6 +3219,10 @@ static func add_distant_old_delhi_skyline(
 	var has_px_minaret := ResourceLoader.exists(PX_FAR_MINARET)
 	var has_px_pylon := ResourceLoader.exists(PX_FAR_PYLON)
 	var has_bg_auto := ResourceLoader.exists(BG_AUTO_RICK)
+	var has_bg_facade := ResourceLoader.exists(BG_UPPER_FACADE)
+	var has_bg_beacon := ResourceLoader.exists(BG_HAVELI_BEACON)
+	var has_bg_tailor := ResourceLoader.exists(BG_TAILOR_SHOP)
+	var has_bg_pole := ResourceLoader.exists(BG_UTILITY_POLE)
 	var has_vol_shader := ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader")
 	var vol_shader: Shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader") if has_vol_shader else null
 
@@ -3197,6 +3258,18 @@ static func add_distant_old_delhi_skyline(
 				sky, PX_MID_STALLS, 4.15, stall_yaw, Vector3(mx, floor_y - 0.08, mz + 2.2),
 				{"name": "MidBazaarStalls_%02d" % midx, "roughness": 0.80, "keep_emissive": true, "emissive_energy": 1.6, "tint": Color(0.68, 0.74, 0.84), "cast_shadow": false}
 			)
+		elif has_bg_facade or has_bg_tailor:
+			var fb_glb := BG_UPPER_FACADE if (has_bg_facade and (midx % 2 == 0 or not has_bg_tailor)) else BG_TAILOR_SHOP
+			var fb_h := 7.4 if fb_glb == BG_UPPER_FACADE else 4.8
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, fb_glb, fb_h, float(((midx % 3) - 1) * 6), Vector3(mx, floor_y - 0.10, mz),
+				{"name": "MidDelhiFacadeGlb_%02d" % midx, "roughness": 0.84, "keep_emissive": true, "emissive_energy": 1.8, "tint": Color(0.62, 0.68, 0.78), "cast_shadow": false}
+			)
+			if has_bg_beacon and midx % 2 == 0:
+				GlbAssetLoader.mount_uniform_grounded(
+					sky, BG_HAVELI_BEACON, 3.2, 0.0, Vector3(mx, floor_y + 3.1, mz + 1.35),
+					{"name": "MidHaveliBeacon_%02d" % midx, "roughness": 0.76, "keep_emissive": true, "emissive_energy": 2.4, "cast_shadow": false}
+				)
 		else:
 			var hav := Node3D.new()
 			hav.name = "MidHaveliJharokha_%02d" % midx
@@ -3315,6 +3388,7 @@ static func add_distant_old_delhi_skyline(
 	# -------------------------------------------------------------------------
 	# LAYER 4: FRUSTUM-CALIBRATED FAR OLD DELHI SKYLINE (Z = -20.5..-31.5)
 	# Heights 9.5..13.5m sit SQUARE INSIDE the visible upper sky (top_y = 11.7..14.4m) — zero off-screen clipping!
+	# Uses real Stage 01/05/06 architectural GLB fallbacks whenever px_* GLBs are not yet generated!
 	# -------------------------------------------------------------------------
 	var x := start_x - 10.0
 	var idx := 0
@@ -3350,6 +3424,29 @@ static func add_distant_old_delhi_skyline(
 				sky, PX_ROOFTOP_KIT, roof_h, float((idx % 2) * 180 + ((idx % 3) - 1) * 8), Vector3(x, floor_y - 0.6, bz),
 				{"name": "SkylineRoofKit_%02d" % idx, "roughness": 0.92, "tint": Color(0.38, 0.46, 0.62), "cast_shadow": false}
 			)
+		elif has_bg_facade:
+			var fac_h := clampf(bh + 0.6, 9.6, 12.2)
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, BG_UPPER_FACADE, fac_h, float(((idx % 3) - 1) * 8), Vector3(x, floor_y - 0.6, bz),
+				{"name": "SkylineColonialFacade_%02d" % idx, "roughness": 0.92, "tint": Color(0.34, 0.42, 0.58) if (idx % 2 == 0) else Color(0.28, 0.36, 0.52), "cast_shadow": false}
+			)
+			# Flickering amber window glow cutting through distant monsoon haze
+			var f_win_mat := StandardMaterial3D.new()
+			f_win_mat.albedo_color = Color(1.0, 0.74, 0.34)
+			f_win_mat.emission_enabled = true
+			f_win_mat.emission = Color(1.0, 0.66, 0.24)
+			f_win_mat.emission_energy_multiplier = 2.6
+			sky_anim.register_window_flicker(f_win_mat, 2.6, 0.42, 1.3 + fmod(float(idx) * 0.31, 1.2), float(idx) * 1.7)
+			for w_i in range(2):
+				var fwin := MeshInstance3D.new()
+				fwin.name = "SkylineLitWin_%02d_%d" % [idx, w_i]
+				var fwm := BoxMesh.new()
+				fwm.size = Vector3(0.56, 0.92, 0.14)
+				fwin.mesh = fwm
+				fwin.position = Vector3(x + (-1.4 + float(w_i) * 2.8), floor_y + fac_h * (0.46 + float(w_i) * 0.18), bz + 2.6)
+				fwin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				fwin.material_override = f_win_mat
+				sky.add_child(fwin)
 		else:
 			var bw := 7.8 + float((idx * 17) % 5)
 			var bldg := MeshInstance3D.new()
@@ -3371,6 +3468,11 @@ static func add_distant_old_delhi_skyline(
 			GlbAssetLoader.mount_uniform_grounded(
 				sky, PX_FAR_PYLON, 7.6, 0.0, Vector3(x - 1.2, floor_y + bh - 1.4, bz - 0.8),
 				{"name": "SkylineTelegraphPylon_%02d" % idx, "roughness": 0.92, "tint": Color(0.28, 0.36, 0.50), "cast_shadow": false}
+			)
+		elif idx % 4 == 2 and has_bg_pole:
+			GlbAssetLoader.mount_uniform_grounded(
+				sky, BG_UTILITY_POLE, 6.2, float((idx % 3) * 18 - 18), Vector3(x + 2.2, floor_y + bh - 2.2, bz + 1.2),
+				{"name": "SkylineUtilityMast_%02d" % idx, "roughness": 0.90, "tint": Color(0.26, 0.34, 0.48), "cast_shadow": false}
 			)
 
 		x += 11.2
@@ -3556,4 +3658,24 @@ static func add_tutorial_prompt_zone(
 	parent.add_child(tz)
 	return tz
 
-
+static func add_story_whisper_zone(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	box_size: Vector3,
+	whisper_text: String,
+	duration_sec: float = 5.4
+) -> StoryWhisperZone:
+	## Places a one-shot atmospheric narration beat along the stage.
+	var wz := StoryWhisperZone.new()
+	wz.name = node_name
+	wz.position = pos
+	wz.whisper_text = whisper_text
+	wz.duration_sec = duration_sec
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box_size
+	col.shape = shape
+	wz.add_child(col)
+	parent.add_child(wz)
+	return wz
