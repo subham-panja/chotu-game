@@ -621,14 +621,14 @@ def tc10_stage01_zero_ghost_walking_parallax_and_new_corbel_glb():
     assert "add_decor_box" not in s01_code, "FAIL: Uncollided add_decor_box still exists in Stage 01!"
     # New corbel GLB actively mounted in Stage 01 AND in Lakhori walls / open vista parapets
     assert "px_mossy_stone_corbel_ledge_34.glb" in s01_code, "New corbel GLB not mounted in Stage 01!"
-    assert "ParapetCorbel_" in fac and "VistaPillarCorbel_" in fac, "New corbel GLB not mounted on open vista parapets!"
+    assert "VistaPillarCorbel_" in fac, "New corbel GLB not mounted on open vista parapet end-pillars!"
     # Clay Diya solid_body + Spawn Steps solid + Spawn Cycle solid
     m_diya = re.search(r'StoryClue_ClayDiya[\s\S]{0,480}', s01_code)
     assert m_diya and '"solid_body": true' in m_diya.group(0), "StoryClue_ClayDiya missing solid_body: true!"
     assert '"S01_SpawnLeftSteps"' in s01_code and '"fit_solid_to_aabb": true' in s01_code, "SpawnLeftSteps missing solid AABB collider!"
     # SupportPier in add_glb_crawlspace has real StaticBody3D AND tucked behind crawl tunnel!
     assert "SupportPierBody_" in fac and "var pier_z :=" in fac, "Crawlspace SupportPier missing StaticBody3D / rear offset!"
-    # Stage 01 parallax dioramas resolve to real existing GLB fallbacks (no empty voids when px_*.glb aren't generated yet!)
+    # Stage 01 parallax dioramas resolve to real existing GLB fallbacks (no empty voids and no mismatched bicycle-ladder fallbacks!)
     assert "var res_haveli :=" in s01_code and "S06_UPPER_FACADE" in s01_code, "Stage 01 parallax missing real-GLB Haveli fallback!"
     assert "var res_mid_stalls :=" in s01_code and "S05_TAILOR_ALCOVE" in s01_code, "Stage 01 parallax missing real-GLB Stall fallback!"
     assert "SkylineColonialFacade_" in fac, "Far Old Delhi skyline missing real-GLB fallback!"
@@ -641,16 +641,234 @@ def tc10_stage01_zero_ghost_walking_parallax_and_new_corbel_glb():
         "assets/stage01/s01_haveli_beacon_window_34.glb",
         "assets/stage05/s05_tailor_alcove_shopfront_34.glb",
         "assets/stage06/s06_delhi_tangled_utility_pole_34.glb",
-        "assets/stage06/s06_roadster_bicycle_ladder_34.glb",
         "assets/stage02/s02_corrugated_dog_awning_34.glb",
-        "assets/stage05/s05_hanging_tarp_canopy_34.glb",
         "assets/stage06/s06_hanging_sign_bracket_34.glb",
     ]:
         assert os.path.exists(os.path.join(ROOT, rel)), f"Missing Stage 01 parallax GLB on disk: {rel}"
 
     print(
         f"       Corbel GLB verified ({len(verts)}v, {len(tris)}t, {sx:.2f}x{sy:.2f}x{sz:.2f}m); "
-        f"0 add_decor_box in Stage 01; SupportPierBody solid; all 10 Stage 01 parallax GLBs verified on disk!"
+        f"0 add_decor_box in Stage 01; SupportPierBody solid; all Stage 01 parallax GLBs verified on disk!"
+    )
+    print("       PASS")
+
+
+def tc11_zero_automatic_asset_quality_reduction():
+    print("[TC11] Zero Automatic Asset Quality Reduction — Full-Poly GLBs, 16x Anisotropy, 1.0 Scale & Crisp PBR")
+    proj = read_text("project.godot")
+    settings = read_text("addons/gully_core/core/game_settings_manager.gd")
+    loader = read_text("addons/gully_core/core/glb_asset_loader.gd")
+    cam = read_text("addons/gully_core/core/camera_director_25d.gd")
+
+    # 1. project.godot renderer & importer defaults
+    assert '"meshes/generate_lods": false' in proj, "project.godot missing meshes/generate_lods: false!"
+    assert '"meshes/force_disable_compression": true' in proj, "project.godot missing meshes/force_disable_compression: true!"
+    assert "mesh_lod/lod_change/threshold_pixels=0.0" in proj, "project.godot missing mesh_lod threshold=0.0!"
+    assert "textures/default_filters/anisotropic_filtering_level=4" in proj, "project.godot missing 16x anisotropic filtering (level=4)!"
+    assert "scaling_3d/scale=1.0" in proj, "project.godot missing scaling_3d/scale=1.0!"
+    assert "anti_aliasing/quality/msaa_3d=2" in proj, "project.godot missing 4x MSAA (msaa_3d=2)!"
+    assert "anti_aliasing/quality/screen_space_aa=0" in proj, "project.godot must disable FXAA blur (screen_space_aa=0)!"
+    assert "lights_and_shadows/directional_shadow/size=4096" in proj, "project.godot missing 4096 shadow atlas!"
+
+    # 2. GameSettingsManager runtime viewport enforcement
+    assert "mesh_lod_threshold = 0.0" in settings, "GameSettingsManager must force vp.mesh_lod_threshold = 0.0!"
+    assert "ANISOTROPY_16X" in settings, "GameSettingsManager must force ANISOTROPY_16X!"
+    assert "SCREEN_SPACE_AA_DISABLED" in settings, "GameSettingsManager must disable blurry screen_space_aa!"
+    # High (preset=2) and Ultra (preset=3) must stay at native 1.0 resolution scale
+    m_high = re.search(r'2:\s*#[^\n]*\n([\s\S]{0,220})', settings)
+    assert m_high and "resolution_scale = 1.0" in m_high.group(1), "High preset must keep resolution_scale = 1.0!"
+
+    # 3. GlbAssetLoader per-mesh full-LOD lock + 16x anisotropic filter + native PBR map preservation
+    assert "lod_bias = 128.0" in loader, "GlbAssetLoader must set mi.lod_bias = 128.0 on every GLB mesh!"
+    assert "TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC" in loader, "GlbAssetLoader missing anisotropic texture filtering!"
+    assert "mat.roughness_texture != null" in loader and "mat.metallic_texture != null" in loader, (
+        "GlbAssetLoader must preserve baked GLB PBR roughness/metallic textures!"
+    )
+
+    # 4. CameraDirector25D crisp DOF (no heavy blur washing out midground/foreground assets)
+    dof_amt = parse_float(cam, r'dof_blur_amount\s*=\s*([\d.]+)')
+    dof_far = parse_float(cam, r'dof_blur_far_distance\s*=\s*([\d.]+)')
+    assert dof_amt <= 0.04, f"Camera DOF blur amount too heavy ({dof_amt} > 0.04) — washes out GLB detail!"
+    assert dof_far >= 24.0, f"Camera DOF far distance too close ({dof_far}m < 24.0m) — blurs midground buildings!"
+
+    # 5. Every .glb.import file on disk must disable automatic LOD decimation & compression
+    import_count = 0
+    bad_imports = []
+    assets_dir = os.path.join(ROOT, "assets")
+    for dirpath, _, filenames in os.walk(assets_dir):
+        for fn in filenames:
+            if fn.endswith(".glb.import"):
+                import_count += 1
+                fp = os.path.join(dirpath, fn)
+                with open(fp, "r", encoding="utf-8") as f:
+                    txt = f.read()
+                if "meshes/generate_lods=false" not in txt or "meshes/force_disable_compression=true" not in txt:
+                    bad_imports.append(os.path.relpath(fp, ROOT))
+    assert import_count >= 50, f"Expected >= 50 .glb.import files, found {import_count}!"
+    assert not bad_imports, f"GLB imports still allowing automatic LOD/compression: {bad_imports[:5]}"
+
+    print(
+        f"       Quality pipeline locked: 0/{import_count} GLB imports allow LOD decimation; "
+        f"16x AF, 4x MSAA, 0 FXAA, 1.0 scale, lod_bias=128.0, DOF={dof_amt:.3f} @ {dof_far:.1f}m!"
+    )
+    print("       PASS")
+
+
+def _glb_aspect_ratios(rel_path: str):
+    """Return (width_per_height, depth_per_height) from actual binary glTF vertices."""
+    verts, _ = load_glb_triangles(rel_path)
+    xs = [v[0] for v in verts]
+    ys = [v[1] for v in verts]
+    zs = [v[2] for v in verts]
+    sx = max(xs) - min(xs)
+    sy = max(ys) - min(ys)
+    sz = max(zs) - min(zs)
+    assert sy > 1e-4, f"Degenerate height in {rel_path}"
+    return sx / sy, sz / sy
+
+
+def tc12_giant_scale_below_buildings_and_stage01_spatial_audit():
+    print("[TC12] Giant Scale (< Building Height) & Stage 01 Grounding, Wall-Anchoring & Zero-Overlap Spatial Audit")
+    giant_gd = read_text("addons/gully_core/ai/giant_brain.gd")
+    giant_tscn = read_text("game/entities/giant_colossus.tscn")
+    sr = read_text("game/scripts/stage_runner.gd")
+
+    # 1. GiantBrain default height & proportional beam ground light
+    def_h = parse_float(giant_gd, r'@export\s+var\s+giant_height\s*:\s*float\s*=\s*([\d.]+)')
+    assert 3.6 <= def_h <= 4.6, f"GiantBrain default giant_height={def_h}m out of Demo 4 range [3.6..4.6]m!"
+    assert "Vector3(0.0, -9.2" not in giant_gd, "GiantBrain SearchlightGroundPool still hardcoded -9.2m underground!"
+    assert "beam_h" in giant_gd, "GiantBrain searchlight beam height not scaled dynamically with giant_height!"
+
+    # Fallback tscn box height must match ~4.0m
+    m_tscn_box = re.search(r'size\s*=\s*Vector3\(([\d.]+),\s*([\d.]+),\s*([\d.]+)\)', giant_tscn)
+    assert m_tscn_box and float(m_tscn_box.group(2)) <= 4.5, f"giant_colossus.tscn BoxMesh still oversized: {m_tscn_box.groups() if m_tscn_box else 'none'}"
+
+    # 2. EVERY Giant across ALL stages must be strictly below the 8.4m flanking Old Delhi buildings!
+    giant_heights = [float(v) for v in re.findall(r'\.giant_height\s*=\s*([\d.]+)', sr)]
+    assert len(giant_heights) >= 5, f"Expected >= 5 Giant spawns across stages, found {len(giant_heights)}"
+    for gh in giant_heights:
+        assert 3.6 <= gh <= 4.6, f"Giant spawn height {gh}m exceeds Demo 4 calibrated range [3.6..4.6]m!"
+
+    # Stage 01 Colossus flanking buildings must clearly tower above the 4.0m Giant!
+    m_s01 = re.search(r'func _build_stage_01\(\)[\s\S]*?(?=\nfunc _build_stage_02)', sr)
+    assert m_s01, "_build_stage_01 not found!"
+    s01_code = m_s01.group(0)
+    m_bld_l = re.search(r'diorama,\s*res_haveli,\s*([\d.]+),[\s\S]{0,120}"S01_ColossusBuildingLeft"', s01_code)
+    m_bld_r = re.search(r'diorama,\s*res_haveli,\s*([\d.]+),[\s\S]{0,120}"S01_ColossusBuildingRight"', s01_code)
+    assert m_bld_l and m_bld_r, "Stage 01 Colossus arena missing flanking Old Delhi buildings!"
+    bld_l_h, bld_r_h = float(m_bld_l.group(1)), float(m_bld_r.group(1))
+    s01_giant_h = parse_float(s01_code, r's01_colossus\.giant_height\s*=\s*([\d.]+)')
+    assert bld_l_h >= s01_giant_h * 2.0 and bld_r_h >= s01_giant_h * 2.0, (
+        f"Flanking buildings ({bld_l_h}m, {bld_r_h}m) must be >= 2x Giant height ({s01_giant_h}m)!"
+    )
+
+    # 3. Verify ZERO floating wall-mounted lanterns or corbel perches in open courtyard vistas!
+    solid_walls = [
+        (float(a), float(b))
+        for a, b in re.findall(r'add_tiled_lakhori_walls\(self,\s*([-\d.]+),\s*([-\d.]+),', s01_code)
+    ]
+    open_vistas = [
+        (float(a), float(b))
+        for a, b in re.findall(r'add_open_vista_parapet\(self,\s*"[^"]+",\s*([-\d.]+),\s*([-\d.]+),', s01_code)
+    ]
+    assert len(solid_walls) >= 5 and len(open_vistas) >= 3, (
+        f"Unexpected Stage 01 wall layout: {len(solid_walls)} walls, {len(open_vistas)} vistas"
+    )
+
+    def on_solid_wall(x: float) -> bool:
+        return any(a <= x <= b for a, b in solid_walls)
+
+    def in_open_vista(x: float) -> bool:
+        return any(a < x < b for a, b in open_vistas)
+
+    # Check every wall-mounted lantern (except AlleyLantern_DrainCold inside the Z-alley archway mouth)
+    lanterns = re.findall(
+        r'add_warm_lantern\(self,\s*"([^"]+)",\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)', s01_code
+    )
+    assert len(lanterns) >= 8, f"Expected >= 8 Stage 01 lanterns, found {len(lanterns)}"
+    for name, lx_s, ly_s, lz_s in lanterns:
+        lx = float(lx_s)
+        if name == "AlleyLantern_DrainCold":
+            continue
+        assert on_solid_wall(lx) and not in_open_vista(lx), (
+            f"FLOATING LANTERN: {name} at X={lx} is NOT anchored to a solid Lakhori wall! (walls={solid_walls}, vistas={open_vistas})"
+        )
+
+    # Check elevated wall-mounted corbel perches
+    for perch_name in ("CrowPerchBracket_01", "HaveliWallLedge_01"):
+        m_p = re.search(rf'"{perch_name}",\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)', s01_code)
+        assert m_p, f"Missing {perch_name} in Stage 01!"
+        px = float(m_p.group(1))
+        assert on_solid_wall(px) and not in_open_vista(px), (
+            f"FLOATING PERCH: {perch_name} at X={px} is in open vista instead of solid brick wall!"
+        )
+
+    # 4. Verify ZERO mismatched fallback props in Stage 01 parallax dioramas
+    m_dio = re.search(r'func _build_stage_01_hero_parallax_dioramas\(\)[\s\S]*$', s01_code)
+    assert m_dio, "_build_stage_01_hero_parallax_dioramas not found!"
+    dio_code = m_dio.group(0)
+    assert "S06_BICYCLE_LADDER" not in dio_code, "Mismatched S06_BICYCLE_LADDER fallback still in Stage 01 parallax!"
+    assert "S02_AWNING" not in dio_code, "Ground-standing S02_AWNING floating in foreground parallax!"
+
+    # 5. Binary-GLB XZ bounding-box overlap & grounding audit across Stage 01 playable-lane solid props!
+    glb_const_map = {
+        sym: rp.replace("res://", "")
+        for sym, rp in re.findall(r'const\s+(S\d+_[A-Z0-9_]+)\s*:=\s*"(res://[^"]+\.glb)"', sr)
+    }
+    ratios = {k: _glb_aspect_ratios(v) for k, v in glb_const_map.items() if k in {
+        "S01_STEPS", "S01_SACKS", "S02_TIRES", "S01_GRATE", "S02_VEG_CRATE", "S01_PAAN", "S02_AWNING",
+    }}
+
+    # Parse grounded solid add_glb_prop placements along the playable lane (excluding raised perches, floor grates & boundary gates)
+    prop_boxes = []
+    skip_props = {
+        "LeftStormGrate", "RightExitStormGrate", "CrowPerchBracket_01", "HaveliWallLedge_01",
+        "FloorStormGrate_DiyaLane", "FloorStormDrainGrate_S01", "MossyStoneSteps_Visual",
+    }
+    for m in re.finditer(
+        r'add_glb_prop\(\s*self,\s*"([^"]+)",\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\),\s*([A-Z0-9_]+),\s*([\d.]+),\s*([-\d.]+)',
+        s01_code,
+    ):
+        name, xs, ys, zs, sym, hs, yaws = m.groups()
+        if name in skip_props or sym not in ratios:
+            continue
+        px, py, pz, h, yaw = float(xs), float(ys), float(zs), float(hs), float(yaws)
+        assert abs(py) < 0.02, f"UNGROUNDED PROP: {name} at Y={py} (expected 0.0)!"
+        wh, dh = ratios[sym]
+        w_m, d_m = wh * h, dh * h
+        if abs(abs(yaw) - 90.0) < 20.0:
+            w_m, d_m = d_m, w_m
+        prop_boxes.append((name, px - w_m * 0.5, px + w_m * 0.5, pz - d_m * 0.5, pz + d_m * 0.5))
+
+    # Also include hiding spots (~1.15m x 0.90m physical crate footprint)
+    for m in re.finditer(
+        r'add_hiding_spot\(\s*self,\s*"([^"]+)",\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)',
+        s01_code,
+    ):
+        name, xs, ys, zs = m.groups()
+        px, py, pz = float(xs), float(ys), float(zs)
+        assert abs(py) < 0.02, f"UNGROUNDED HIDING SPOT: {name} at Y={py}!"
+        prop_boxes.append((name, px - 0.55, px + 0.55, pz - 0.45, pz + 0.45))
+
+    # Pairwise XZ intersection check (allow intentionally paired canopy-over-crate DrainShelterAwning + HideSpot_DrainShelter)
+    allowed_pairs = {frozenset(("DrainShelterAwning", "HideSpot_DrainShelter"))}
+    overlaps = []
+    for i in range(len(prop_boxes)):
+        n1, x1a, x1b, z1a, z1b = prop_boxes[i]
+        for j in range(i + 1, len(prop_boxes)):
+            n2, x2a, x2b, z2a, z2b = prop_boxes[j]
+            if frozenset((n1, n2)) in allowed_pairs:
+                continue
+            ox = min(x1b, x2b) - max(x1a, x2a)
+            oz = min(z1b, z2b) - max(z1a, z2a)
+            if ox > 0.12 and oz > 0.12:
+                overlaps.append((n1, n2, round(ox, 2), round(oz, 2)))
+    assert not overlaps, f"STAGE 01 SOLID PROP XZ OVERLAPS DETECTED: {overlaps}"
+
+    print(
+        f"       Giant scale verified: all {len(giant_heights)} Giants in {min(giant_heights):.1f}..{max(giant_heights):.1f}m "
+        f"(vs {bld_l_h:.1f}m/{bld_r_h:.1f}m Old Delhi buildings); 0 floating lanterns/perches; "
+        f"0 overlaps across {len(prop_boxes)} grounded Stage 01 solid props!"
     )
     print("       PASS")
 
@@ -667,6 +885,8 @@ def main():
         tc08_alley_cat_zero_light_relocation_and_devour,
         tc09_stage01_sleeping_roadside_night_hound_300_frames,
         tc10_stage01_zero_ghost_walking_parallax_and_new_corbel_glb,
+        tc11_zero_automatic_asset_quality_reduction,
+        tc12_giant_scale_below_buildings_and_stage01_spatial_audit,
     ]
     passed = 0
     for fn in tests:
@@ -681,4 +901,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

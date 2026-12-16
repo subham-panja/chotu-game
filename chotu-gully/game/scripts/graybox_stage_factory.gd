@@ -523,7 +523,6 @@ static func add_tiled_lakhori_walls(
 				anim_rig.register_sway(tarp_pivot, 0.032, 1.18, float(idx) * 0.9, Vector3(1.0, 0.0, 0.15))
 
 			# Keep wall roofline low & architectural (NO giant flat black UpperMasonry wall blocking the skyline!)
-			# Mount newly added px_mossy_stone_corbel_ledge_34.glb at natural sculpted proportions along upper brick eaves!
 			var cornice := MeshInstance3D.new()
 			cornice.name = "Cornice_%02d" % idx
 			cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -533,13 +532,13 @@ static func add_tiled_lakhori_walls(
 			cornice.position = Vector3(cx, base_y + tile_h - 0.06, wall_z + 0.36)
 			cornice.material_override = ledge_mat
 			holder.add_child(cornice)
-			if has_px_corbel:
-				for sub in [-1.65, 1.65]:
-					GlbAssetLoader.mount_uniform_grounded(
-						holder, PX_CORBEL_LEDGE, 0.86, 0.0,
-						Vector3(cx + sub, base_y + tile_h - 0.78, wall_z + 0.52),
-						{"name": "CorbelLedge_%02d_%s" % [idx, "L" if sub < 0.0 else "R"], "roughness": 0.80, "enable_rim": true, "cast_shadow": false}
-					)
+			# Subtle architectural corbel bracket at occasional eaves only (avoiding visual clutter)
+			if has_px_corbel and idx % 3 == 0:
+				GlbAssetLoader.mount_uniform_grounded(
+					holder, PX_CORBEL_LEDGE, 0.68, 0.0,
+					Vector3(cx, base_y + tile_h - 0.68, wall_z + 0.48),
+					{"name": "CorbelLedge_%02d" % idx, "roughness": 0.80, "enable_rim": true, "cast_shadow": false}
+				)
 		else:
 			add_decor_box(
 				holder,
@@ -639,19 +638,9 @@ static func add_open_vista_parapet(
 		picket_x += 1.65
 		p_idx += 1
 
-	# Dress open parapet coping & framing end-pillars with our new px_mossy_stone_corbel_ledge_34.glb!
+	# Reserve px_mossy_stone_corbel_ledge_34.glb strictly for the tall flanking end-pillars (clean unobstructed parapet!)
 	const PX_CORBEL := "res://assets/parallax/px_mossy_stone_corbel_ledge_34.glb"
 	var has_corbel := ResourceLoader.exists(PX_CORBEL)
-	if has_corbel:
-		var cb_x := start_x + 2.6
-		var cb_i := 0
-		while cb_x < end_x - 2.0:
-			GlbAssetLoader.mount_uniform_grounded(
-				holder, PX_CORBEL, 0.72, 0.0, Vector3(cb_x, base_y + 0.58, parapet_z + 0.24),
-				{"name": "ParapetCorbel_%02d" % cb_i, "roughness": 0.82, "enable_rim": true, "cast_shadow": false}
-			)
-			cb_x += 3.8
-			cb_i += 1
 
 	# Framing sandstone end-pillars where the full Lakhori brick wall resumes
 	for side_x in [start_x + 0.45, end_x - 0.45]:

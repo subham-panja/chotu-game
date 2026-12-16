@@ -47,7 +47,7 @@ const RAIN_NAMES: Array[String] = ["Low", "Medium", "High"]
 # --- Graphics Settings ---
 var quality_preset: int = 2
 var resolution_scale: float = 1.0
-var msaa_mode: int = 1
+var msaa_mode: int = 2
 var shadow_quality: int = 2
 var rain_density: int = 2
 var bloom_enabled: bool = true
@@ -126,14 +126,14 @@ func apply_preset(preset_idx: int) -> void:
 			rain_density = 0
 			bloom_enabled = false
 		1: # Medium
-			resolution_scale = 0.80
-			msaa_mode = 0
+			resolution_scale = 0.90
+			msaa_mode = 1
 			shadow_quality = 1
 			rain_density = 1
 			bloom_enabled = true
 		2: # High
-			resolution_scale = 0.90
-			msaa_mode = 1
+			resolution_scale = 1.0
+			msaa_mode = 2
 			shadow_quality = 2
 			rain_density = 2
 			bloom_enabled = true
@@ -149,7 +149,7 @@ func apply_preset(preset_idx: int) -> void:
 func reset_graphics_to_default() -> void:
 	quality_preset = 2
 	resolution_scale = 1.0
-	msaa_mode = 1
+	msaa_mode = 2
 	shadow_quality = 2
 	rain_density = 2
 	bloom_enabled = true
@@ -267,6 +267,10 @@ func _apply_viewport_graphics() -> void:
 	var vp := get_viewport()
 	if vp:
 		vp.scaling_3d_scale = clampf(resolution_scale, 0.5, 1.0)
+		# Never auto-decimate GLB mesh geometry into low-poly LODs at diorama camera distances
+		vp.mesh_lod_threshold = 0.0
+		vp.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		match msaa_mode:
 			0:
 				vp.msaa_3d = Viewport.MSAA_DISABLED

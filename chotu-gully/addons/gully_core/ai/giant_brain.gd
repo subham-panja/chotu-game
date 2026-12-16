@@ -15,7 +15,7 @@ enum GiantState { PATROL_SEARCH, PAUSE_PEER, INVESTIGATE_SOUND, SPOT_LOCK, GRAB_
 @export var exposure_kill_sec: float = 1.35
 @export var stomp_interval_sec: float = 2.4
 @export var glb_model_path: String = "res://assets/enemies/giant_colossus_front.glb"
-@export var giant_height: float = 9.6
+@export var giant_height: float = 4.0
 @export var ambient_sighting_only: bool = false
 @export var patrol_walk_span_x: float = 12.0
 @export var patrol_walk_speed: float = 1.25
@@ -95,12 +95,12 @@ func _mount_glb() -> void:
 					a_res.loop_mode = Animation.LOOP_LINEAR
 			_play_anim("walk", 0.15, 0.55)
 
-	# Grounded colossal contact shadow beneath boots in the midground courtyard
+	# Grounded contact shadow scaled proportionally to giant_height
 	var sh := MeshInstance3D.new()
 	sh.name = "GiantContactShadow"
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 2.1
-	cyl.bottom_radius = 2.5
+	cyl.top_radius = maxf(giant_height * 0.22, 0.72)
+	cyl.bottom_radius = maxf(giant_height * 0.28, 0.92)
 	cyl.height = 0.02
 	cyl.radial_segments = 20
 	sh.mesh = cyl
@@ -118,19 +118,19 @@ func _setup_giant_vfx() -> void:
 	if _visual_root:
 		var rim_light := OmniLight3D.new()
 		rim_light.name = "GiantMoonRimLight"
-		rim_light.position = Vector3(0.0, giant_height * 0.68, -2.4)
+		rim_light.position = Vector3(0.0, giant_height * 0.68, -maxf(giant_height * 0.42, 1.4))
 		rim_light.light_color = Color(0.56, 0.72, 0.96)
-		rim_light.light_energy = 5.0
-		rim_light.omni_range = 18.0
-		rim_light.omni_attenuation = 1.18
+		rim_light.light_energy = 3.8
+		rim_light.omni_range = maxf(giant_height * 2.4, 9.5)
+		rim_light.omni_attenuation = 1.20
 		_visual_root.add_child(rim_light)
 
 		var front_fill := OmniLight3D.new()
 		front_fill.name = "GiantLanternKeyLight"
-		front_fill.position = Vector3(0.0, giant_height * 0.52, 2.8)
+		front_fill.position = Vector3(0.0, giant_height * 0.56, maxf(giant_height * 0.45, 1.5))
 		front_fill.light_color = Color(1.0, 0.72, 0.36)
-		front_fill.light_energy = 4.4
-		front_fill.omni_range = 16.0
+		front_fill.light_energy = 3.4
+		front_fill.omni_range = maxf(giant_height * 2.2, 8.8)
 		front_fill.omni_attenuation = 1.25
 		_visual_root.add_child(front_fill)
 
@@ -138,15 +138,18 @@ func _setup_giant_vfx() -> void:
 		eye_mat.albedo_color = Color(1.0, 0.74, 0.36)
 		eye_mat.emission_enabled = true
 		eye_mat.emission = Color(1.0, 0.52, 0.18)
-		eye_mat.emission_energy_multiplier = 4.6
-		for sx in [-0.24, 0.24]:
+		eye_mat.emission_energy_multiplier = 4.2
+		var eye_sep := giant_height * 0.030
+		var eye_rad := maxf(giant_height * 0.011, 0.042)
+		var eye_z := giant_height * 0.115
+		for sx in [-eye_sep, eye_sep]:
 			var eye := MeshInstance3D.new()
 			eye.name = "GiantEye_%s" % ("L" if sx < 0.0 else "R")
 			var sph := SphereMesh.new()
-			sph.radius = 0.10
-			sph.height = 0.20
+			sph.radius = eye_rad
+			sph.height = eye_rad * 2.0
 			eye.mesh = sph
-			eye.position = Vector3(sx, giant_height * 0.84, 0.85)
+			eye.position = Vector3(sx, giant_height * 0.85, eye_z)
 			eye.material_override = eye_mat
 			_visual_root.add_child(eye)
 
@@ -202,16 +205,19 @@ func _setup_giant_vfx() -> void:
 		add_child(_grab_hand)
 
 	if _beam_node:
+		# Align lantern searchlight beam cleanly to giant_height & alley lane (Z=0.0)
+		var beam_h := maxf(giant_height * 0.74, 2.85)
+		_beam_node.position = Vector3(0.0, beam_h, absf(_anchor_pos.z))
 		if ResourceLoader.exists("res://game/assets/vfx/volumetric_light_shaft.gdshader"):
 			var cone := MeshInstance3D.new()
 			cone.name = "VolumetricSearchlightCone"
 			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.52
-			cyl.bottom_radius = beam_half_width * 1.28
-			cyl.height = 11.4
+			cyl.top_radius = 0.34
+			cyl.bottom_radius = beam_half_width * 1.12
+			cyl.height = beam_h + 1.25
 			cyl.radial_segments = 18
 			cone.mesh = cyl
-			cone.position = Vector3(0.0, -5.5, 0.0)
+			cone.position = Vector3(0.0, -cyl.height * 0.5 + 0.35, 0.0)
 			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_beam_cone_mat = ShaderMaterial.new()
 			_beam_cone_mat.shader = load("res://game/assets/vfx/volumetric_light_shaft.gdshader")
@@ -223,10 +229,10 @@ func _setup_giant_vfx() -> void:
 
 		_beam_ground_light = OmniLight3D.new()
 		_beam_ground_light.name = "SearchlightGroundPool"
-		_beam_ground_light.position = Vector3(0.0, -9.2, 0.2)
+		_beam_ground_light.position = Vector3(0.0, -beam_h + 0.65, 0.0)
 		_beam_ground_light.light_color = Color(1.0, 0.78, 0.36)
 		_beam_ground_light.light_energy = 3.0 if ambient_sighting_only else 4.6
-		_beam_ground_light.omni_range = 6.8
+		_beam_ground_light.omni_range = 6.2
 		_beam_node.add_child(_beam_ground_light)
 
 	_stomp_vfx = GPUParticles3D.new()
@@ -358,7 +364,7 @@ func _physics_process(delta: float) -> void:
 				if _grab_hand:
 					_grab_hand.visible = false
 			else:
-				var mouth_world := global_position + Vector3(0.0, giant_height * 0.72, 1.05)
+				var mouth_world := global_position + Vector3(0.0, giant_height * 0.78, 0.58)
 				if _visual_root:
 					_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 					var lean_t := clampf(_state_timer / 1.35, 0.0, 1.0)
@@ -367,7 +373,7 @@ func _physics_process(delta: float) -> void:
 					_grab_hand.visible = true
 				if _state_timer < 0.42:
 					var swoop_t := clampf(_state_timer / 0.42, 0.0, 1.0)
-					var hand_start := _grab_start_pos + Vector3(0.0, 3.6, -1.8)
+					var hand_start := _grab_start_pos + Vector3(0.0, maxf(giant_height * 0.65, 2.4), -1.6)
 					var hand_pos := hand_start.lerp(_grab_start_pos + Vector3(0.0, 0.24, 0.0), swoop_t * swoop_t)
 					if _grab_hand:
 						_grab_hand.global_position = hand_pos

@@ -6,7 +6,7 @@
 albedo_color = Color(0.14, 0.16, 0.2, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_giant"]
-size = Vector3(2.4, 8.5, 1.8)
+size = Vector3(1.2, 4.0, 0.9)
 
 [node name="GiantColossus" type="Node3D"]
 script = ExtResource("1_giant")
@@ -14,7 +14,7 @@ script = ExtResource("1_giant")
 [node name="VisualRoot" type="Node3D" parent="."]
 
 [node name="GrayboxVisuals" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
 material_override = SubResource("StandardMaterial3D_giant")
 mesh = SubResource("BoxMesh_giant")
 
@@ -22,11 +22,11 @@ mesh = SubResource("BoxMesh_giant")
 metadata/glb_slot = "res://assets/enemies/giant_colossus_front.glb"
 
 [node name="SearchlightBeam" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 5.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 5.2)
 
 [node name="SpotLight3D" type="SpotLight3D" parent="SearchlightBeam"]
-transform = Transform3D(1, 0, 0, 0, 0.422618, 0.906308, 0, -0.906308, 0.422618, 0, 2.0, -3.5)
+transform = Transform3D(1, 0, 0, 0, 0.422618, 0.906308, 0, -0.906308, 0.422618, 0, 1.4, -3.2)
 light_color = Color(1, 0.88, 0.62, 1)
 light_energy = 4.2
-spot_range = 16.0
+spot_range = 14.0
 spot_angle = 22.0

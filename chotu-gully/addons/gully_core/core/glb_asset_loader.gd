@@ -243,6 +243,8 @@ static func fix_pbr_materials(
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Lock every GLB MeshInstance3D to full LOD0 geometry (no automatic polygon reduction!)
+		mi.lod_bias = 128.0
 		if mi.mesh != null:
 			var surf_count := mi.mesh.get_surface_count()
 			for s in range(surf_count):
@@ -266,13 +268,15 @@ static func fix_pbr_materials(
 							mat.emission_enabled = true
 							mat.emission_energy_multiplier = emissive_energy
 
-					mat.roughness = roughness
-					mat.metallic = metallic
+					# Preserve baked GLB PBR roughness/metallic textures when present; otherwise apply tuned scalar
+					mat.roughness = 1.0 if mat.roughness_texture != null else roughness
+					mat.metallic = 1.0 if mat.metallic_texture != null else metallic
 					mat.metallic_specular = 0.55
+					mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 					if enable_rim:
 						mat.rim_enabled = true
-						mat.rim = 0.42
+						mat.rim = 0.36
 						mat.rim_tint = 0.65
 					mi.set_surface_override_material(s, mat)
 
