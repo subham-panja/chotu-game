@@ -26,6 +26,8 @@ enum State {
 @export var detect_radius_x: float = 2.55
 @export var model_height: float = 0.64
 @export var ambient_prowl_only: bool = false
+@export var territory_min_x: float = -INF
+@export var territory_max_x: float = INF
 
 var _state: State = State.PROWL
 var _origin: Vector3 = Vector3.ZERO
@@ -179,8 +181,10 @@ func _physics_process(delta: float) -> void:
 				_state = State.POUNCE
 				_state_timer = 0.0
 				_pounce_start = global_position
+				var p_min := maxf(_origin.x - patrol_span_x - 2.2, territory_min_x) if not is_inf(territory_min_x) else (_origin.x - patrol_span_x - 2.2)
+				var p_max := minf(_origin.x + patrol_span_x + 2.2, territory_max_x) if not is_inf(territory_max_x) else (_origin.x + patrol_span_x + 2.2)
 				_pounce_target = Vector3(
-					clampf(_player.global_position.x, _origin.x - patrol_span_x - 2.2, _origin.x + patrol_span_x + 2.2),
+					clampf(_player.global_position.x, p_min, p_max),
 					_player.global_position.y,
 					_player.global_position.z
 				)
@@ -369,6 +373,10 @@ func _begin_relocate_walk() -> void:
 		if absf(_origin.x + away_sign * (patrol_span_x + 2.4) - _player.global_position.x) < 3.2:
 			away_sign = -away_sign
 	_relocate_target_x = _origin.x + away_sign * (patrol_span_x + 2.6)
+	if not is_inf(territory_min_x):
+		_relocate_target_x = maxf(_relocate_target_x, territory_min_x)
+	if not is_inf(territory_max_x):
+		_relocate_target_x = minf(_relocate_target_x, territory_max_x)
 	_patrol_dir = 1.0 if (_relocate_target_x >= global_position.x) else -1.0
 	_state = State.RELOCATE_WALK
 

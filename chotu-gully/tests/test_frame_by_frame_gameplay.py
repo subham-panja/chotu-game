@@ -873,6 +873,107 @@ def tc12_giant_scale_below_buildings_and_stage01_spatial_audit():
     print("       PASS")
 
 
+def tc13_stage01_collisions_wall_spans_ramp_and_cat_territory():
+    print("[TC13] Stage 01 Exact Wall Spans, Z-Alley Fit, Open Rickshaw Shell, Stair Landing Plateau & Cat Territory")
+    fac = read_text("game/scripts/graybox_stage_factory.gd")
+    sr = read_text("game/scripts/stage_runner.gd")
+    cat = read_text("addons/gully_core/ai/alley_cat.gd")
+
+    # 1. Exact tile width division in add_tiled_lakhori_walls (zero overflow past end_x)
+    assert "var actual_w := wall_span / float(count)" in fac, "add_tiled_lakhori_walls not dividing wall_span evenly!"
+    # ZAlleyWalkBlocker fits width_x flush without +0.6 overlap into flanking walls
+    assert "bbox.size = Vector3(width_x, 4.4, 0.42)" in fac, "ZAlleyWalkBlocker still wider than alley mouth!"
+    assert "var seg_z := (start_z - 0.16) - actual_seg" in fac, "Perpendicular ZWall still fighting main LakhoriWall!"
+
+    # 2. AutoRickshaw axle offsets scaled by real measured_raw_w & Stage 01 height >= 2.50m
+    assert "measured_raw_w * 0.415" in fac and "measured_raw_w * 0.355" in fac, "Auto wheels not aligned to GLB axles!"
+    m_s01_auto = re.search(r'"Stage01_AutoRickshaw"[\s\S]{0,260}"target_height":\s*([\d.]+)', sr)
+    assert m_s01_auto and float(m_s01_auto.group(1)) >= 2.50, "Stage01_AutoRickshaw target_height too low for 0.38m crouch!"
+
+    # 3. Stage01_RickshawShell elevated on rear piers so Y=0..0.54 crawl tunnel is open air
+    m_shell = re.search(r'"Stage01_RickshawShell"[\s\S]{0,320}', sr)
+    assert m_shell, "Stage01_RickshawShell not found!"
+    shell_txt = m_shell.group(0)
+    assert '"ground_at_floor": false' in shell_txt and '"add_support_piers": true' in shell_txt, (
+        "Stage01_RickshawShell still grounded through crawlspace!"
+    )
+
+    # 4. MossyStepsRamp climbs 91.0 -> 93.65 to 1.20m + flat plateau to 96.05m
+    assert "flat_top_end_x: float = NAN" in fac, "add_smooth_step_ramp missing flat_top_end_x plateau support!"
+    m_ramp = re.search(
+        r'add_smooth_step_ramp\(\s*self,\s*"MossyStepsRamp",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\)',
+        sr,
+    )
+    assert m_ramp, "MossyStepsRamp missing flat_top_end_x in Stage 01!"
+    sx, ex, sy, ey, _dz, flat_end = map(float, m_ramp.groups())
+    assert 90.8 <= sx <= 91.3 and 93.4 <= ex <= 93.9 and abs(ey - 1.20) < 0.05 and flat_end >= 95.9, (
+        f"MossyStepsRamp geometry mismatch: {(sx, ex, sy, ey, flat_end)}"
+    )
+
+    # 5. AlleyCat territory clamping keeping Stage 01 cat clear of FallenShutter_Gate
+    assert "territory_min_x" in cat and "territory_max_x" in cat, "AlleyCat missing territory bounds!"
+    assert "territory_min_x" in cat and "clampf(_player.global_position.x, p_min, p_max)" in cat, "AlleyCat pounce not clamped to territory!"
+    assert "maxf(_relocate_target_x, territory_min_x)" in cat and "minf(_relocate_target_x, territory_max_x)" in cat, (
+        "AlleyCat relocate not clamped to territory!"
+    )
+    m_cat = re.search(r's01_cat\.territory_min_x\s*=\s*([\d.]+)\s*\n\s*s01_cat\.territory_max_x\s*=\s*([\d.]+)', sr)
+    assert m_cat, "AlleyCat_Stage01 missing explicit territory bounds!"
+    tmin, tmax = map(float, m_cat.groups())
+    assert tmin >= 22.0 and tmax <= 29.0, f"AlleyCat_Stage01 territory ({tmin}..{tmax}) risks shutter overlap!"
+    print(f"       Exact walls, open RickshawShell, flat-top ramp ({sx}->{ex}->{flat_end}), and clamped cat ({tmin}..{tmax}) verified!")
+    print("       PASS")
+
+
+def tc14_stage01_demo_fidelity_camera_parallax_moon_clock_and_assets():
+    print("[TC14] Stage 01 Camera Frustum, Layer-0 Corners, Wet Courtyard Shader, Fog-Exempt Moon/Clock & Asset Integrity")
+    fac = read_text("game/scripts/graybox_stage_factory.gd")
+    sr = read_text("game/scripts/stage_runner.gd")
+    mist = read_text("game/assets/vfx/monsoon_mist_layer.gdshader")
+
+    # 1. Stage 01 Camera & Frustum projection verification
+    m_cam = re.search(
+        r'if stage_id == 1:\s*\n\s*cam\.base_offset\s*=\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)\s*\n\s*cam\.base_fov\s*=\s*([\d.]+)\s*\n\s*cam\.pitch_degrees\s*=\s*([-\d.]+)\s*\n\s*cam\.min_floor_y\s*=\s*([-\d.]+)',
+        sr,
+    )
+    assert m_cam, "Stage 01 tight low-angle camera settings not found in _ready()!"
+    ox, oy, oz, fov, pitch, min_fy = map(float, m_cam.groups())
+    assert oy <= 1.15 and oz <= 5.75 and -2.2 <= pitch <= -0.8 and min_fy >= -0.15, f"Stage 01 camera not tight: {(oy, oz, pitch, min_fy)}"
+
+    # Frustum math at Layer 0 (Z=+3.16), Clocktower (Z=-29.5, Y=9.85), Moon (Z=-45.5, Y=11.8)
+    half_fov = fov * 0.5
+    d_fg = oz - 3.16
+    fg_bot = oy + d_fg * math.tan(math.radians(pitch - half_fov))
+    fg_top = oy + d_fg * math.tan(math.radians(pitch + half_fov))
+    assert fg_bot < 0.15 and fg_top >= 1.85, f"Layer 0 frustum span off: [{fg_bot:.2f} .. {fg_top:.2f}]"
+    sky_top_moon = oy + (oz + 45.5) * math.tan(math.radians(pitch + half_fov))
+    sky_top_clock = oy + (oz + 29.5) * math.tan(math.radians(pitch + half_fov))
+    assert sky_top_moon >= 15.0 and sky_top_clock >= 11.5, f"Sky frustum clips Moon/Clocktower: clock_top={sky_top_clock:.2f}, moon_top={sky_top_moon:.2f}"
+
+    # 2. Fog, Shaders & Stage 01 Hero Visual Polish
+    assert "env.fog_depth_end = 58.0 if stage_id == 1 else 44.0" in fac, "Stage 01 depth fog not extended to 58.0m!"
+    assert "fog_disabled" in mist, "monsoon_mist_layer.gdshader missing fog_disabled!"
+    assert fac.count("disable_fog = true") >= 4, "Moon, MoonHalo, ClockfaceDisc & ClockGlowHalo must set disable_fog = true!"
+    assert '"wet_courtyard_shader": true' in sr and "WET_FLOOR_SHADER_PATH" in fac, "Stage 01 missing wet_walkway_water.gdshader courtyard!"
+    assert '"skip_floating_window_boxes": true' in sr and "if not skip_win_boxes:" in fac, "Stage 01 still spawning floating window boxes!"
+    assert '"stage_01_hero"' in sr and "if not s01_hero:" in fac, "Stage 01 foreground still spawning FgLowParapetCurb!"
+    assert "add_alley_atmosphere_dressing(self, -6.0, 112.0, 0.0, false)" in sr, "Stage 01 still spawning FgArchJamb black slabs!"
+
+    # 3. Verify 100% of res://assets/... GLB/shader paths inside Stage 01 exist on disk (no broken px_* constants!)
+    m_s01 = re.search(r'func _build_stage_01\(\)[\s\S]*?(?=\nfunc _build_stage_02)', sr)
+    assert m_s01, "_build_stage_01 not found!"
+    s01_all = m_s01.group(0)
+    referenced_res = sorted(set(re.findall(r'"(res://assets/[^"]+\.(?:glb|gdshader))"', s01_all)))
+    assert len(referenced_res) >= 12, f"Too few assets found in Stage 01 parallax: {len(referenced_res)}"
+    missing = [rp for rp in referenced_res if not os.path.exists(os.path.join(ROOT, rp.replace("res://", "")))]
+    assert not missing, f"Broken asset paths still referenced in Stage 01: {missing}"
+
+    print(
+        f"       Camera frustum verified (fg_Y=[{fg_bot:.2f}..{fg_top:.2f}], sky_top_moon={sky_top_moon:.1f}m); "
+        f"wet courtyard shader, fog-exempt Moon/Clocktower & {len(referenced_res)}/{len(referenced_res)} existing Stage 01 assets verified!"
+    )
+    print("       PASS")
+
+
 def main():
     tests = [
         tc01_stage01_cadence_jumps_diya_grate,
@@ -887,6 +988,8 @@ def main():
         tc10_stage01_zero_ghost_walking_parallax_and_new_corbel_glb,
         tc11_zero_automatic_asset_quality_reduction,
         tc12_giant_scale_below_buildings_and_stage01_spatial_audit,
+        tc13_stage01_collisions_wall_spans_ramp_and_cat_territory,
+        tc14_stage01_demo_fidelity_camera_parallax_moon_clock_and_assets,
     ]
     passed = 0
     for fn in tests:

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 
 uniform vec4 mist_color : source_color = vec4(0.14, 0.21, 0.32, 0.22);
 uniform float drift_speed = 0.025;
