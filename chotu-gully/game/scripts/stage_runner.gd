@@ -343,7 +343,7 @@ func _build_stage_01() -> Vector3:
 	)
 
 	# Left boundary kept as invisible collider into recessed misty alley silhouette (no blunt cement wall-gate!)
-	GrayboxStageFactory.add_solid_box(self, "LeftBoundaryStop", Vector3(-3.2, 2.2, 0.0), Vector3(0.8, 5.0, 4.4), Color(0.05, 0.06, 0.09), false)
+	GrayboxStageFactory.add_solid_box(self, "LeftBoundaryStop", Vector3(-3.2, 2.2, 0.0), Vector3(0.8, 5.0, 4.4), Color(0.05, 0.06, 0.09), "", false)
 
 	# Canonically scaled Old Delhi street dressing + cross-stage lived-in props
 	GrayboxStageFactory.add_glb_prop(
@@ -848,7 +848,7 @@ func _build_stage_01() -> Vector3:
 
 	# Warm backlit exit doorway portal + invisible right stop (no blunt cement wall-gate!)
 	GrayboxStageFactory.add_exit_portal(self, 1, Vector3(107.8, 2.7, 0.0))
-	GrayboxStageFactory.add_solid_box(self, "RightExitBoundaryStop", Vector3(110.6, 2.2, 0.0), Vector3(1.0, 5.2, 4.8), Color(0.05, 0.06, 0.09), false)
+	GrayboxStageFactory.add_solid_box(self, "RightExitBoundaryStop", Vector3(110.6, 2.2, 0.0), Vector3(1.0, 5.2, 4.8), Color(0.05, 0.06, 0.09), "", false)
 	return Vector3(0.5, 0.12, 0.0)
 
 func _build_stage_01_hero_parallax_dioramas() -> void:
@@ -2052,7 +2052,7 @@ func _build_stage_06() -> Vector3:
 	# Grounded lower-story masonry beneath every S06_UpperFacade so ZERO upper facades float!
 	for fx in [602.0, 624.0, 646.0, 672.0, 696.0]:
 		GrayboxStageFactory.add_solid_box(
-			self, "S06_FacadeBasePillar_%d" % int(fx), Vector3(fx, 1.80, -3.25), Vector3(6.8, 3.80, 1.85), Color(0.16, 0.19, 0.25), false
+			self, "S06_FacadeBasePillar_%d" % int(fx), Vector3(fx, 1.80, -3.25), Vector3(6.8, 3.80, 1.85), Color(0.16, 0.19, 0.25), "", false
 		)
 		GrayboxStageFactory.add_glb_prop(
 			self, "S06_UpperFacade_%d" % int(fx), Vector3(fx, 3.6, -2.55), S06_UPPER_FACADE, 5.4, 0.0,
@@ -2098,7 +2098,7 @@ func _build_stage_06() -> Vector3:
 		)
 
 	# Tin Roof Ledge deck tiled with s06_tin_roof_ledge_34.glb + grounded masonry base + AC Unit ledges (0.78m!)
-	GrayboxStageFactory.add_solid_box(self, "TinRoofLedge_SupportBase", Vector3(636.0, 1.25, 0.0), Vector3(34.0, 3.60, 2.55), Color(0.10, 0.12, 0.16), false)
+	GrayboxStageFactory.add_solid_box(self, "TinRoofLedge_SupportBase", Vector3(636.0, 1.25, 0.0), Vector3(34.0, 3.60, 2.55), Color(0.10, 0.12, 0.16), "", false)
 	GrayboxStageFactory.add_tiled_deck_glb(
 		self, "TinRoofLedge_01", 619.0, 653.0, 3.60, 2.8, S06_TIN_ROOF, Color(0.28, 0.32, 0.38), 0.48, 5.2
 	)
@@ -2125,7 +2125,7 @@ func _build_stage_06() -> Vector3:
 	add_child(crow)
 
 	# Second high roof deck with grounded dark stone masonry support down to floor Y = 0.0
-	GrayboxStageFactory.add_solid_box(self, "JharokhaBalcony_SupportBase", Vector3(686.0, 1.25, 0.0), Vector3(44.0, 3.60, 2.55), Color(0.11, 0.12, 0.15), false)
+	GrayboxStageFactory.add_solid_box(self, "JharokhaBalcony_SupportBase", Vector3(686.0, 1.25, 0.0), Vector3(44.0, 3.60, 2.55), Color(0.11, 0.12, 0.15), "", false)
 	GrayboxStageFactory.add_tiled_deck_glb(
 		self, "JharokhaBalcony", 664.0, 708.0, 3.60, 2.8, S06_TIN_ROOF, Color(0.32, 0.28, 0.26), 0.54, 5.2
 	)
