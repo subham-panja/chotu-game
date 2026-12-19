@@ -934,22 +934,38 @@ func _make_option_btn(label_text: String, min_width: float, cb: Callable) -> But
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var sb_norm := StyleBoxFlat.new()
-	sb_norm.bg_color = Color(0.06, 0.085, 0.13, 0.78)
-	sb_norm.border_color = Color(0.95, 0.72, 0.32, 0.30)
-	sb_norm.set_border_width_all(1)
-	sb_norm.set_corner_radius_all(3)
-	sb_norm.content_margin_left = 10
-	sb_norm.content_margin_right = 10
+	sb_norm.bg_color = Color(0.056, 0.082, 0.128, 0.86)
+	sb_norm.border_color = Color(0.95, 0.74, 0.34, 0.38)
+	sb_norm.border_width_left = 1
+	sb_norm.border_width_top = 1
+	sb_norm.border_width_right = 1
+	sb_norm.border_width_bottom = 2
+	sb_norm.set_corner_radius_all(4)
+	sb_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+	sb_norm.shadow_size = 5
+	sb_norm.shadow_offset = Vector2(0, 2)
+	sb_norm.content_margin_left = 11
+	sb_norm.content_margin_right = 11
 	b.add_theme_stylebox_override("normal", sb_norm)
 
 	var sb_hover := sb_norm.duplicate() as StyleBoxFlat
-	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.18)
-	sb_hover.border_color = Color(0.98, 0.76, 0.34, 0.96)
+	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.22)
+	sb_hover.border_color = Color(1.0, 0.82, 0.42, 0.98)
+	sb_hover.shadow_color = Color(0.96, 0.68, 0.22, 0.20)
+	sb_hover.shadow_size = 8
 	b.add_theme_stylebox_override("hover", sb_hover)
 	b.add_theme_stylebox_override("focus", sb_hover)
 
+	var sb_pressed := sb_norm.duplicate() as StyleBoxFlat
+	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.30)
+	sb_pressed.border_width_top = 2
+	sb_pressed.border_width_bottom = 1
+	sb_pressed.shadow_size = 2
+	b.add_theme_stylebox_override("pressed", sb_pressed)
+
 	b.add_theme_color_override("font_color", Color(0.92, 0.88, 0.82))
 	b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.84, 0.48))
 	b.add_theme_font_size_override("font_size", 12)
 	b.mouse_entered.connect(func() -> void: GullyAudioManager.play_ui("sfx_ui_menu_hover_oneshot"))
 	b.pressed.connect(func() -> void:
@@ -963,28 +979,36 @@ func _add_primary_btn(parent: Control, label: String, cb: Callable, highlight_pr
 	var b := Button.new()
 	b.text = label
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.custom_minimum_size = Vector2(380, 40)
+	b.custom_minimum_size = Vector2(380, 42)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var sb_norm := StyleBoxFlat.new()
-	sb_norm.bg_color = Color(0.96, 0.72, 0.30, 0.14) if highlight_primary else Color(0.05, 0.075, 0.115, 0.56)
-	sb_norm.border_color = Color(0.96, 0.74, 0.34, 0.68) if highlight_primary else Color(0.95, 0.72, 0.32, 0.22)
+	sb_norm.bg_color = Color(0.16, 0.115, 0.068, 0.88) if highlight_primary else Color(0.048, 0.072, 0.112, 0.76)
+	sb_norm.border_color = Color(0.96, 0.74, 0.34, 0.80) if highlight_primary else Color(0.95, 0.72, 0.32, 0.30)
 	sb_norm.border_width_top = 1
-	sb_norm.border_width_bottom = 1
-	sb_norm.border_width_left = 2
+	sb_norm.border_width_bottom = 2
+	sb_norm.border_width_left = 3
 	sb_norm.border_width_right = 2
-	sb_norm.set_corner_radius_all(3)
+	sb_norm.set_corner_radius_all(4)
+	sb_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.56)
+	sb_norm.shadow_size = 8
+	sb_norm.shadow_offset = Vector2(0, 3)
 	b.add_theme_stylebox_override("normal", sb_norm)
 
 	var sb_hover := sb_norm.duplicate() as StyleBoxFlat
-	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.22)
-	sb_hover.border_color = Color(0.98, 0.76, 0.34, 0.98)
+	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.24)
+	sb_hover.border_color = Color(1.0, 0.82, 0.42, 1.0)
+	sb_hover.shadow_color = Color(0.96, 0.68, 0.22, 0.24)
+	sb_hover.shadow_size = 12
 	b.add_theme_stylebox_override("hover", sb_hover)
 	b.add_theme_stylebox_override("focus", sb_hover)
 
 	var sb_pressed := sb_hover.duplicate() as StyleBoxFlat
-	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.30)
+	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.32)
+	sb_pressed.border_width_top = 2
+	sb_pressed.border_width_bottom = 1
+	sb_pressed.shadow_size = 3
 	b.add_theme_stylebox_override("pressed", sb_pressed)
 
 	b.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78, 0.98) if highlight_primary else Color(0.90, 0.86, 0.78, 0.94))

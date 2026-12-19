@@ -328,7 +328,7 @@ func interact_hold(_player: Node, _delta: float) -> void:
 	if noise_on_interact > 0.01:
 		GullyEventBus.noise_emitted.emit(global_position, noise_on_interact, noise_radius, &"clue_interact")
 	if trauma_amount > 0.0:
-		GullyEventBus.camera_trauma_requested.emit(trauma_amount, global_position)
+		GullyEventBus.camera_trauma_requested.emit(minf(trauma_amount, 0.08), global_position)
 	if not clue_id.is_empty():
 		GullyEventBus.story_clue_discovered.emit(clue_id)
 	if not whisper_text.is_empty():

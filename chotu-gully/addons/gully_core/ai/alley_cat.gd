@@ -219,9 +219,9 @@ func _physics_process(delta: float) -> void:
 			if dist <= 0.16:
 				_vel_x = 0.0
 				_state = State.REST_AWAY
-				_state_timer = 5.4
+				_state_timer = 8.8
 				_patrol_dir = -dir
-				GullyEventBus.tension_changed.emit(0.15, 0)
+				GullyEventBus.tension_changed.emit(0.12, 0)
 
 		State.REST_AWAY:
 			# Resting calmly at the far end of her territory, giving Chotu a generous safe crossing window!
@@ -242,7 +242,7 @@ func _physics_process(delta: float) -> void:
 					_enter_stalk()
 					return
 			if _state_timer <= 0.0:
-				_relocate_cooldown = 4.0
+				_relocate_cooldown = 6.0
 				_state = State.PROWL
 
 		State.POUNCE:
@@ -257,13 +257,13 @@ func _physics_process(delta: float) -> void:
 			_play_anim("walk", 0.08, 1.42)
 
 			if _player and is_instance_valid(_player) and not bool(_player.get("is_dead")) and not bool(_player.get("is_hidden_in_spot")) and not bool(_player.get("is_in_crawlspace")):
-				if global_position.distance_to(_player.global_position) < 0.84:
+				if global_position.distance_to(_player.global_position) < 0.68:
 					_begin_grab_and_eat(_player)
 					return
 			if t >= 1.0:
 				_state = State.RECOVER
-				_state_timer = 1.45
-				_pounce_cooldown = 3.4
+				_state_timer = 1.65
+				_pounce_cooldown = 4.2
 
 		State.GRAB_EAT:
 			# Visceral 3-beat feline mouth-grab, thrash-carry & devour sequence before death screen!
@@ -361,7 +361,7 @@ func _is_player_hiding_nearby() -> bool:
 
 func _begin_investigate_hide() -> void:
 	_state = State.INVESTIGATE_HIDE
-	_state_timer = 0.90
+	_state_timer = 1.15
 	_vel_x = 0.0
 
 func _begin_relocate_walk() -> void:
@@ -369,14 +369,23 @@ func _begin_relocate_walk() -> void:
 	var away_sign := 1.0
 	if _player and is_instance_valid(_player):
 		away_sign = 1.0 if (global_position.x >= _player.global_position.x) else -1.0
-		# If Chotu is approaching from the left, walk far right or far left past his cover
-		if absf(_origin.x + away_sign * (patrol_span_x + 2.4) - _player.global_position.x) < 3.2:
-			away_sign = -away_sign
-	_relocate_target_x = _origin.x + away_sign * (patrol_span_x + 2.6)
-	if not is_inf(territory_min_x):
-		_relocate_target_x = maxf(_relocate_target_x, territory_min_x)
-	if not is_inf(territory_max_x):
-		_relocate_target_x = minf(_relocate_target_x, territory_max_x)
+		# Prefer whichever edge puts maximum distance between the cat and Chotu's cover
+		var opt_pos := _origin.x + (patrol_span_x + 3.2)
+		var opt_neg := _origin.x - (patrol_span_x + 3.2)
+		if not is_inf(territory_max_x):
+			opt_pos = minf(opt_pos, territory_max_x)
+		if not is_inf(territory_min_x):
+			opt_neg = maxf(opt_neg, territory_min_x)
+		if absf(opt_pos - _player.global_position.x) >= absf(opt_neg - _player.global_position.x):
+			_relocate_target_x = opt_pos
+		else:
+			_relocate_target_x = opt_neg
+	else:
+		_relocate_target_x = _origin.x + away_sign * (patrol_span_x + 3.2)
+		if not is_inf(territory_min_x):
+			_relocate_target_x = maxf(_relocate_target_x, territory_min_x)
+		if not is_inf(territory_max_x):
+			_relocate_target_x = minf(_relocate_target_x, territory_max_x)
 	_patrol_dir = 1.0 if (_relocate_target_x >= global_position.x) else -1.0
 	_state = State.RELOCATE_WALK
 
@@ -410,13 +419,13 @@ func _can_spot_player() -> bool:
 	var in_front := (dx_signed * cat_facing) >= -0.35
 	if not in_front and not sprinting and dx > 1.25:
 		return false
-	if crouching and dx > 1.15:
+	if crouching and dx > 0.95:
 		return false
-	return sprinting or dx < detect_radius_x * 0.82
+	return sprinting or dx < detect_radius_x * 0.78
 
 func _enter_stalk() -> void:
 	_state = State.STALK_CROUCH
-	_state_timer = 0.95
+	_state_timer = 1.20
 	GullyEventBus.tension_changed.emit(0.55, 2)
 
 func _on_player_respawned(_pos: Vector3) -> void:

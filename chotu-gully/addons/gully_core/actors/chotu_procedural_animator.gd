@@ -1020,15 +1020,15 @@ func _pose_valve_hang_turn(w: float) -> void:
 		var u := (_valve_crank_phase - 0.72) / 0.28
 		pull_off = sin(u * PI) * 0.30
 		grip_curl = 0.20
-	var rim_r := 0.32
+	var rim_r := 0.18
 	var lx := cos(a) * rim_r
 	var ly := sin(a) * rim_r
-	var fwd_z := lerpf(0.90, 0.62, pull_off)
-	var heave_strain := 1.0 if _valve_is_heaving else 0.28
-	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.20 + ly * 0.18 * heave_strain, w)
-	_rotate_bone_armature("Spine1", Vector3.FORWARD, -lx * 0.26 * heave_strain, w)
-	_rotate_bone_armature("Spine2", Vector3.UP, lx * 0.68, w)
-	_rotate_bone_armature("Head", Vector3.RIGHT, -0.22, w)
+	var fwd_z := lerpf(0.86, 0.58, pull_off)
+	var heave_strain := 1.0 if _valve_is_heaving else 0.26
+	_rotate_bone_armature("Spine", Vector3.RIGHT, 0.24 + ly * 0.22 * heave_strain, w)
+	_rotate_bone_armature("Spine1", Vector3.FORWARD, -lx * 0.30 * heave_strain, w)
+	_rotate_bone_armature("Spine2", Vector3.UP, lx * 0.62, w)
+	_rotate_bone_armature("Head", Vector3.RIGHT, -0.20, w)
 	_aim_bone_to_dir("LeftArm", Vector3(0.18 + lx, 0.28 + ly, fwd_z).normalized(), w)
 	_aim_bone_to_dir("RightArm", Vector3(-0.18 - lx, 0.28 - ly, fwd_z).normalized(), w)
 	_aim_bone_to_dir("LeftForeArm", Vector3(-0.08 + lx * 1.15, 0.34 + ly * 1.15, fwd_z).normalized(), w)

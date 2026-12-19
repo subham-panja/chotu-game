@@ -417,21 +417,36 @@ func _build_chapter_crest_and_settings_btn() -> void:
 	_settings_corner_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.045, 0.075, 0.44)
-	sb.border_color = Color(0.95, 0.72, 0.32, 0.24)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
+	sb.bg_color = Color(0.032, 0.044, 0.072, 0.74)
+	sb.border_color = Color(0.95, 0.74, 0.34, 0.42)
+	sb.border_width_left = 2
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(4)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.52)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
 	_settings_corner_btn.add_theme_stylebox_override("normal", sb)
 
 	var sb_hov := sb.duplicate() as StyleBoxFlat
-	sb_hov.bg_color = Color(0.96, 0.72, 0.30, 0.16)
-	sb_hov.border_color = Color(0.98, 0.76, 0.34, 0.92)
+	sb_hov.bg_color = Color(0.96, 0.72, 0.30, 0.22)
+	sb_hov.border_color = Color(1.0, 0.82, 0.42, 0.98)
+	sb_hov.shadow_color = Color(0.96, 0.68, 0.22, 0.24)
+	sb_hov.shadow_size = 10
 	_settings_corner_btn.add_theme_stylebox_override("hover", sb_hov)
-	_settings_corner_btn.add_theme_stylebox_override("pressed", sb_hov)
-	_settings_corner_btn.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76, 0.78))
-	_settings_corner_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.84, 1.0))
+
+	var sb_press := sb.duplicate() as StyleBoxFlat
+	sb_press.bg_color = Color(0.96, 0.72, 0.30, 0.30)
+	sb_press.border_width_top = 2
+	sb_press.border_width_bottom = 1
+	sb_press.shadow_size = 3
+	_settings_corner_btn.add_theme_stylebox_override("pressed", sb_press)
+	_settings_corner_btn.add_theme_color_override("font_color", Color(0.92, 0.88, 0.80, 0.88))
+	_settings_corner_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.88, 1.0))
+	_settings_corner_btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.84, 0.48, 1.0))
 	_settings_corner_btn.add_theme_font_size_override("font_size", 11)
 	_settings_corner_btn.pressed.connect(func() -> void:
 		toggle_pause()
@@ -473,17 +488,20 @@ func _build_tutorial_callout() -> void:
 	_tut_panel.modulate.a = 0.0
 
 	_tut_panel_style = StyleBoxFlat.new()
-	_tut_panel_style.bg_color = Color(0.024, 0.034, 0.054, 0.88)
-	_tut_panel_style.border_color = Color(0.96, 0.74, 0.34, 0.86)
-	_tut_panel_style.set_border_width_all(1)
+	_tut_panel_style.bg_color = Color(0.022, 0.034, 0.056, 0.92)
+	_tut_panel_style.border_color = Color(0.96, 0.74, 0.34, 0.90)
 	_tut_panel_style.border_width_left = 3
+	_tut_panel_style.border_width_top = 1
+	_tut_panel_style.border_width_right = 1
+	_tut_panel_style.border_width_bottom = 2
 	_tut_panel_style.set_corner_radius_all(4)
-	_tut_panel_style.content_margin_left = 14
-	_tut_panel_style.content_margin_right = 16
+	_tut_panel_style.content_margin_left = 15
+	_tut_panel_style.content_margin_right = 17
 	_tut_panel_style.content_margin_top = 10
 	_tut_panel_style.content_margin_bottom = 10
-	_tut_panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
-	_tut_panel_style.shadow_size = 10
+	_tut_panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
+	_tut_panel_style.shadow_size = 14
+	_tut_panel_style.shadow_offset = Vector2(0, 4)
 	_tut_panel.add_theme_stylebox_override("panel", _tut_panel_style)
 
 	var row := HBoxContainer.new()
@@ -797,16 +815,20 @@ func _make_keycap(key_text: String) -> PanelContainer:
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.06, 0.09, 0.82)
-	sb.border_color = Color(0.96, 0.74, 0.34, 0.92)
-	sb.set_border_width_all(1)
+	sb.bg_color = Color(0.068, 0.082, 0.118, 0.92)
+	sb.border_color = Color(0.98, 0.76, 0.36, 0.92)
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 3
 	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
+	sb.content_margin_left = 9
+	sb.content_margin_right = 9
 	sb.content_margin_top = 2
 	sb.content_margin_bottom = 2
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	sb.shadow_size = 4
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.68)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 2)
 	badge.add_theme_stylebox_override("panel", sb)
 
 	var lbl := Label.new()
@@ -979,12 +1001,15 @@ func _make_mini_keycap(key_text: String, accent_col: Color = Color(0.96, 0.74, 0
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.07, 0.10, 0.88)
+	sb.bg_color = Color(0.065, 0.078, 0.114, 0.94)
 	sb.border_color = accent_col
-	sb.set_border_width_all(1)
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
 	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
+	sb.content_margin_left = 7
+	sb.content_margin_right = 7
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
 	badge.add_theme_stylebox_override("panel", sb)
@@ -1032,16 +1057,20 @@ func _build_controls_whisper() -> void:
 	_controls_bar_panel = PanelContainer.new()
 	_controls_bar_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.024, 0.032, 0.048, 0.72)
-	psb.border_color = Color(0.92, 0.74, 0.38, 0.28)
-	psb.set_border_width_all(1)
+	psb.bg_color = Color(0.022, 0.032, 0.052, 0.82)
+	psb.border_color = Color(0.95, 0.74, 0.36, 0.38)
+	psb.border_width_left = 1
+	psb.border_width_top = 1
+	psb.border_width_right = 1
+	psb.border_width_bottom = 2
 	psb.set_corner_radius_all(6)
-	psb.content_margin_left = 14
-	psb.content_margin_right = 14
-	psb.content_margin_top = 5
-	psb.content_margin_bottom = 5
-	psb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	psb.shadow_size = 6
+	psb.content_margin_left = 16
+	psb.content_margin_right = 16
+	psb.content_margin_top = 6
+	psb.content_margin_bottom = 6
+	psb.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
+	psb.shadow_size = 10
+	psb.shadow_offset = Vector2(0, 3)
 	_controls_bar_panel.add_theme_stylebox_override("panel", psb)
 
 	var row := HBoxContainer.new()

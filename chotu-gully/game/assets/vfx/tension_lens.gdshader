@@ -63,12 +63,12 @@ void fragment() {
 	float b = texture(screen_tex, clamp(drop_uv - vec2(ca_offset, 0.0), vec2(0.001), vec2(0.999))).b;
 	vec3 col = vec3(r, g, b);
 
-	// Haunted monsoon split-tone grading (deeper cold shadows, muted haunted highlights)
+	// Haunted monsoon split-tone grading (richer cold slate shadows, warm sodium pools)
 	float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-	vec3 shadow_tint = vec3(0.86, 0.94, 1.06);
-	vec3 high_tint = vec3(1.04, 0.97, 0.86);
-	col *= mix(shadow_tint, high_tint, smoothstep(0.16, 0.74, luma));
-	col = mix(col, smoothstep(vec3(0.0), vec3(1.0), col), 0.16);
+	vec3 shadow_tint = vec3(0.80, 0.90, 1.07);
+	vec3 high_tint = vec3(1.07, 0.98, 0.85);
+	col *= mix(shadow_tint, high_tint, smoothstep(0.14, 0.72, luma));
+	col = mix(col, smoothstep(vec3(0.0), vec3(1.0), col), 0.22);
 
 	// Giant Colossus Dread Horror Grade: drain warmth into cold dead slate + sinister blood-crimson edge
 	if (giant_dread > 0.01) {
@@ -81,7 +81,7 @@ void fragment() {
 	col += vec3(0.42, 0.62, 0.88) * length(refr) * 6.5;
 
 	// Haunted atmospheric vignette + hiding shadow-cover frame + tension heartbeat
-	float base_vig = smoothstep(0.28, 0.88, dist) * (0.34 + hidden_veil * 0.44 + stress * (0.42 + 0.16 * hb));
+	float base_vig = smoothstep(0.24, 0.86, dist) * (0.42 + hidden_veil * 0.44 + stress * (0.42 + 0.16 * hb));
 	vec3 cover_col = vec3(0.008, 0.014, 0.024);
 	vec3 hunted_col = vec3(0.18, 0.018, 0.026);
 	vec3 vig_col = mix(cover_col, hunted_col, clamp((stress - 0.42) * 1.85, 0.0, 1.0));

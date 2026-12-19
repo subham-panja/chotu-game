@@ -503,12 +503,12 @@ func _build_stage_01() -> Vector3:
 	)
 	var s01_cat := AlleyCat.new()
 	s01_cat.name = "AlleyCat_Stage01"
-	s01_cat.position = Vector3(26.2, 0.0, -0.38)
+	s01_cat.position = Vector3(26.6, 0.0, -0.38)
 	s01_cat.patrol_span_x = 1.6
-	s01_cat.territory_min_x = 22.8
+	s01_cat.territory_min_x = 22.0
 	s01_cat.territory_max_x = 28.6
-	s01_cat.patrol_speed = 1.10
-	s01_cat.detect_radius_x = 2.65
+	s01_cat.patrol_speed = 1.04
+	s01_cat.detect_radius_x = 2.45
 	s01_cat.ambient_prowl_only = false
 	add_child(s01_cat)
 	GrayboxStageFactory.add_hiding_spot(
@@ -1475,8 +1475,10 @@ func _build_stage_02() -> Vector3:
 	var yard_cat := AlleyCat.new()
 	yard_cat.name = "AlleyCat_YardParapet"
 	yard_cat.position = Vector3(132.5, 2.90, -2.18)
-	yard_cat.patrol_span_x = 2.0
-	yard_cat.patrol_speed = 1.15
+	yard_cat.patrol_span_x = 1.9
+	yard_cat.territory_min_x = 130.1
+	yard_cat.territory_max_x = 134.9
+	yard_cat.patrol_speed = 1.08
 	yard_cat.ambient_prowl_only = false
 	add_child(yard_cat)
 
@@ -1652,7 +1654,7 @@ func _build_stage_03() -> Vector3:
 	GrayboxStageFactory.add_steam_and_valve(self, Vector3(256.0, 4.2, 0.0), Vector3(252.0, 3.9, -0.5), false, S03_STEAM_VALVE, 2.90)
 	# Demo 4 (00:01-00:02) rhythmic chest-height horizontal samovar steam jet: crouch cleanly underneath!
 	GrayboxStageFactory.add_horizontal_samovar_steam_jet(
-		self, "SamovarHorizontalSteam_01", Vector3(261.2, 3.54, 0.0), 1.0, 3.4, 2.4, 2.2
+		self, "SamovarHorizontalSteam_01", Vector3(261.2, 3.54, 0.0), 1.0, 3.4, 2.0, 3.2
 	)
 
 	# Monumental Cracked Giant Kulhad Alcove & Stacked Steel Tumblers crawlspaces (0.54-0.55m snug clearance!)
@@ -1907,9 +1909,11 @@ func _build_stage_04() -> Vector3:
 	var cat := AlleyCat.new()
 	cat.name = "AlleyCat_04"
 	cat.position = Vector3(437.5, 2.90, -0.25)
-	cat.patrol_span_x = 4.2
-	cat.patrol_speed = 1.25
-	cat.detect_radius_x = 3.2
+	cat.patrol_span_x = 3.6
+	cat.territory_min_x = 432.6
+	cat.territory_max_x = 442.4
+	cat.patrol_speed = 1.15
+	cat.detect_radius_x = 2.85
 	cat.ambient_prowl_only = false
 	add_child(cat)
 

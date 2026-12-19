@@ -4,14 +4,15 @@ extends Area3D
 ## Includes billowing curling steam plumes, condensate spray, and warm hazard lighting.
 
 @export var is_continuous: bool = true
-@export var cycle_on_sec: float = 2.6
-@export var cycle_off_sec: float = 2.4
+@export var cycle_on_sec: float = 2.2
+@export var cycle_off_sec: float = 3.2
 @export var disabled: bool = false
 @export var jet_direction: Vector3 = Vector3.UP
 @export var crouch_safe: bool = false
 
 var _initial_disabled: bool = false
 var _timer: float = 0.0
+var _scald_grace: float = 0.0
 var _jet_active: bool = true
 var _visual_mesh: MeshInstance3D
 var _particles: GPUParticles3D
@@ -172,19 +173,26 @@ func _physics_process(delta: float) -> void:
 		var total := cycle_on_sec + cycle_off_sec
 		var phase := fmod(_timer, total)
 		var is_active := phase < cycle_on_sec
-		var is_warning := (not is_active) and (phase >= total - 0.58)
+		var is_warning := (not is_active) and (phase >= total - 0.92)
 		_set_active(is_active, is_warning)
+	var player_in_core := false
 	if _jet_active and monitoring:
 		for b in get_overlapping_bodies():
-			_try_scald_body(b)
+			if b.is_in_group("player"):
+				player_in_core = true
+				_try_scald_body(b, delta)
+	if not player_in_core:
+		_scald_grace = maxf(0.0, _scald_grace - delta * 2.5)
 
 func shut_off() -> void:
 	disabled = true
+	_scald_grace = 0.0
 	_set_active(false, false)
 
 func reset_prop() -> void:
 	disabled = _initial_disabled
 	_timer = 0.0
+	_scald_grace = 0.0
 	_set_active(not disabled, false)
 
 func _set_active(active: bool, warning: bool = false) -> void:
@@ -204,13 +212,18 @@ func _set_active(active: bool, warning: bool = false) -> void:
 		_steam_light.light_energy = 1.05 if active else (0.42 if warning else 0.0)
 
 func _on_body_entered(body: Node3D) -> void:
-	_try_scald_body(body)
+	_try_scald_body(body, 0.0)
 
-func _try_scald_body(body: Node3D) -> void:
+func _try_scald_body(body: Node3D, delta: float = 0.0) -> void:
 	if not _jet_active or not body.is_in_group("player"):
 		return
 	if crouch_safe and body is ChotuController25D:
 		var chotu := body as ChotuController25D
 		if chotu.is_crouching or chotu.is_in_crawlspace or chotu.is_hidden_in_spot:
+			_scald_grace = 0.0
 			return
+	_scald_grace += delta
+	if _scald_grace < 0.18:
+		return
+	_scald_grace = 0.0
 	GullyEventBus.player_died.emit(&"steam_scald", global_position)

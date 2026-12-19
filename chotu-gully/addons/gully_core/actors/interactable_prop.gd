@@ -14,6 +14,9 @@ var _scrape_timer: float = 0.0
 var _half_width: float = 0.56
 var _half_height: float = 0.56
 var _fall_vy: float = 0.0
+var _push_vel_x: float = 0.0
+var _breakaway_timer: float = 0.0
+var _push_dir_prev: float = 0.0
 
 func _ready() -> void:
 	add_to_group("resettable_prop")
@@ -118,7 +121,12 @@ func _physics_process(delta: float) -> void:
 	collision_mask = saved_mask
 
 	if not _is_grabbed:
-		global_position.x = clampf(global_position.x, min_x_limit, max_x_limit)
+		if absf(_push_vel_x) > 0.01:
+			_push_vel_x = move_toward(_push_vel_x, 0.0, 5.2 * delta)
+			global_position.x = clampf(global_position.x + _push_vel_x * delta, min_x_limit, max_x_limit)
+		else:
+			_push_vel_x = 0.0
+			global_position.x = clampf(global_position.x, min_x_limit, max_x_limit)
 
 func get_interact_label() -> String:
 	return interact_label
@@ -131,17 +139,34 @@ func get_half_height() -> float:
 
 func begin_grab(_player: Node) -> void:
 	_is_grabbed = true
+	_breakaway_timer = 0.0
+	_push_dir_prev = 0.0
 
 func end_grab() -> void:
 	_is_grabbed = false
+	_breakaway_timer = 0.0
 	if _scrape_particles:
 		_scrape_particles.emitting = false
 
 func apply_push_pull(speed_x: float, delta: float) -> float:
 	if not _is_grabbed:
 		return 0.0
+	# Heavy crate static breakaway friction -> accelerating slide -> smooth deceleration settle
+	var push_dir := signf(speed_x)
+	if absf(speed_x) > 0.02:
+		if push_dir != _push_dir_prev:
+			_breakaway_timer = 0.0
+			_push_dir_prev = push_dir
+		_breakaway_timer = minf(_breakaway_timer + delta, 0.45)
+		var breakaway := smoothstep(0.0, 0.24, _breakaway_timer)
+		var eff_target := speed_x * lerpf(0.28, 1.0, breakaway)
+		_push_vel_x = move_toward(_push_vel_x, eff_target, 3.8 * delta)
+	else:
+		_breakaway_timer = maxf(0.0, _breakaway_timer - delta * 2.5)
+		_push_vel_x = move_toward(_push_vel_x, 0.0, 6.4 * delta)
+
 	var prev_x := global_position.x
-	var clamped_target := clampf(prev_x + speed_x * delta, min_x_limit, max_x_limit)
+	var clamped_target := clampf(prev_x + _push_vel_x * delta, min_x_limit, max_x_limit)
 	var desired_dx := clamped_target - prev_x
 	if absf(desired_dx) < 0.0001:
 		if _scrape_particles:
@@ -165,6 +190,7 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 			else:
 				lo = mid
 		allowed_dx = desired_dx * lo
+		_push_vel_x = 0.0
 	collision_mask = saved_mask
 
 	global_position.x = clampf(prev_x + allowed_dx, min_x_limit, max_x_limit)
@@ -174,15 +200,18 @@ func apply_push_pull(speed_x: float, delta: float) -> float:
 		_scrape_particles.emitting = moved
 	if moved:
 		_scrape_timer += delta
-		if _scrape_timer >= 0.35:
+		if _scrape_timer >= 0.38:
 			_scrape_timer = 0.0
-			GullyEventBus.camera_trauma_requested.emit(0.035, global_position)
+			GullyEventBus.camera_trauma_requested.emit(0.032, global_position)
 			GullyEventBus.foot_ripple_requested.emit(Vector3(global_position.x, global_position.y - _half_height, global_position.z), 0.45)
 	return dx
 
 func reset_prop() -> void:
 	_is_grabbed = false
 	_fall_vy = 0.0
+	_push_vel_x = 0.0
+	_breakaway_timer = 0.0
+	_push_dir_prev = 0.0
 	freeze = true
 	global_transform = _initial_transform
 	if _scrape_particles:

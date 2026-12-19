@@ -20,15 +20,15 @@ static func setup_monsoon_environment(root: Node3D, stage_id: int = 1) -> Direct
 
 	match stage_id:
 		1:
-			# Stage 01: Old Delhi Monsoon Back-Alley — warm ochre lanterns cutting midnight indigo rain
-			bg_col = Color(0.045, 0.066, 0.112)
-			amb_col = Color(0.22, 0.27, 0.40)
-			amb_energy = 1.20
-			fog_col = Color(0.095, 0.125, 0.195)
-			moon_col = Color(0.60, 0.74, 0.94)
-			moon_energy = 1.42
+			# Stage 01: Old Delhi Monsoon Back-Alley — moody cold blue-slate horror fog with vivid amber pools
+			bg_col = Color(0.032, 0.050, 0.092)
+			amb_col = Color(0.18, 0.24, 0.37)
+			amb_energy = 0.96
+			fog_col = Color(0.072, 0.102, 0.172)
+			moon_col = Color(0.62, 0.76, 0.98)
+			moon_energy = 1.58
 			moon_rot = Vector3(-40.0, -26.0, 0.0)
-			exposure = 1.24
+			exposure = 1.18
 		2:
 			# Stage 02: Industrial Auto-Rickshaw Scrapyard — cold mercury-vapor teal & wet oil-slick slate!
 			bg_col = Color(0.026, 0.066, 0.076)
@@ -132,22 +132,22 @@ static func setup_monsoon_environment(root: Node3D, stage_id: int = 1) -> Direct
 	env.tonemap_exposure = exposure
 	env.tonemap_white = 5.0
 	env.ssao_enabled = true
-	env.ssao_radius = 0.65
-	env.ssao_intensity = 1.20
-	env.ssao_power = 1.35
+	env.ssao_radius = 0.72
+	env.ssao_intensity = 1.45
+	env.ssao_power = 1.42
 	env.ssil_enabled = false
 	env.ssr_enabled = false
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = fog_col
-	env.fog_depth_begin = 14.5 if stage_id == 1 else 11.2
+	env.fog_depth_begin = 11.8 if stage_id == 1 else 10.5
 	env.fog_depth_end = 58.0 if stage_id == 1 else 44.0
-	env.fog_depth_curve = 1.05
-	env.fog_aerial_perspective = 0.28 if stage_id == 1 else 0.42
+	env.fog_depth_curve = 1.12
+	env.fog_aerial_perspective = 0.36 if stage_id == 1 else 0.44
 	env.volumetric_fog_enabled = false
 	env.glow_enabled = true
-	env.glow_intensity = 0.48
-	env.glow_bloom = 0.14
+	env.glow_intensity = 0.54
+	env.glow_bloom = 0.16
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -1576,7 +1576,8 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	hazard.position = steam_pos
 	var hcol := CollisionShape3D.new()
 	var hbox := BoxShape3D.new()
-	hbox.size = Vector3(1.8, 2.6, 1.8)
+	# Lethal core fits tightly inside the visible hot plume so outer mist never unfairly kills Chotu!
+	hbox.size = Vector3(1.15, 2.25, 1.30)
 	hcol.shape = hbox
 	hazard.add_child(hcol)
 
@@ -1667,7 +1668,7 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 		pipe_housing.name = "ValvePipeHousing"
 		valve.add_child(pipe_housing)
 		var mounted_valve := GlbAssetLoader.mount_uniform_grounded(
-			pipe_housing, valve_glb_path, 0.82, 0.0, Vector3(0.0, -0.41, 0.0),
+			pipe_housing, valve_glb_path, 0.54, 0.0, Vector3(0.0, -0.27, 0.0),
 			{"name": "ValveGlb", "roughness": 0.42, "metallic": 0.55, "enable_rim": true}
 		)
 		if mounted_valve != null:
@@ -1708,8 +1709,8 @@ static func add_steam_and_valve(parent: Node3D, steam_pos: Vector3, valve_pos: V
 	if not split_mounted:
 		var wheel := MeshInstance3D.new()
 		var torus := TorusMesh.new()
-		torus.inner_radius = 0.16
-		torus.outer_radius = 0.32
+		torus.inner_radius = 0.10
+		torus.outer_radius = 0.18
 		wheel.mesh = torus
 		wheel.rotation_degrees = Vector3(90, 0, 0)
 		var vmat := StandardMaterial3D.new()
@@ -2187,8 +2188,8 @@ static func add_horizontal_samovar_steam_jet(
 	pos: Vector3,
 	dir_x: float = 1.0,
 	length_x: float = 3.2,
-	cycle_on: float = 2.4,
-	cycle_off: float = 2.2
+	cycle_on: float = 2.0,
+	cycle_off: float = 3.2
 ) -> SteamHazard:
 	## Demo 4 (00:01-00:02) rhythmic chest-height horizontal steam jet from a brass samovar nozzle.
 	## Crouching (is_crouching / crawl) passes cleanly underneath; standing upright scalds Chotu.
@@ -2203,7 +2204,7 @@ static func add_horizontal_samovar_steam_jet(
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(length_x, 0.62, 1.35)
+	box.size = Vector3(length_x * 0.88, 0.48, 1.05)
 	col.shape = box
 	steam.add_child(col)
 
@@ -3188,9 +3189,9 @@ static func add_distant_old_delhi_skyline(
 	# Zero rectangular quad edges — smooth wispy monsoon haze separating each 3D parallax layer!
 	# -------------------------------------------------------------------------
 	var mist_layers := [
-		{"name": "DepthMistNear", "z": -6.5, "h": 8.5, "col": Color(0.12, 0.18, 0.28, 0.18), "speed": 0.024},
-		{"name": "DepthMistMid", "z": -15.5, "h": 13.5, "col": Color(0.10, 0.16, 0.27, 0.26), "speed": -0.018},
-		{"name": "DepthMistFar", "z": -26.0, "h": 19.0, "col": Color(0.08, 0.14, 0.25, 0.34), "speed": 0.014},
+		{"name": "DepthMistNear", "z": -6.5, "h": 9.2, "col": Color(0.10, 0.16, 0.27, 0.26), "speed": 0.022},
+		{"name": "DepthMistMid", "z": -15.5, "h": 14.5, "col": Color(0.08, 0.14, 0.25, 0.36), "speed": -0.017},
+		{"name": "DepthMistFar", "z": -26.0, "h": 20.0, "col": Color(0.06, 0.12, 0.23, 0.44), "speed": 0.013},
 	]
 	for ml in mist_layers:
 		var m_mesh := MeshInstance3D.new()

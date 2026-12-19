@@ -532,24 +532,32 @@ func _add_btn(parent: Control, label_text: String, font_res: Font, cb: Callable)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var sb_norm := StyleBoxFlat.new()
-	sb_norm.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	sb_norm.border_color = Color(0.95, 0.72, 0.30, 0.0)
+	sb_norm.bg_color = Color(0.02, 0.03, 0.05, 0.34)
+	sb_norm.border_color = Color(0.95, 0.72, 0.30, 0.22)
 	sb_norm.border_width_left = 2
-	sb_norm.content_margin_left = 12
-	sb_norm.content_margin_right = 16
-	sb_norm.content_margin_top = 8
-	sb_norm.content_margin_bottom = 8
+	sb_norm.border_width_bottom = 1
+	sb_norm.set_corner_radius_all(3)
+	sb_norm.content_margin_left = 14
+	sb_norm.content_margin_right = 18
+	sb_norm.content_margin_top = 9
+	sb_norm.content_margin_bottom = 9
 	b.add_theme_stylebox_override("normal", sb_norm)
 
 	var sb_hover := sb_norm.duplicate() as StyleBoxFlat
-	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.13)
-	sb_hover.border_color = Color(0.98, 0.76, 0.34, 0.98)
-	sb_hover.content_margin_left = 18
+	sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.16)
+	sb_hover.border_color = Color(1.0, 0.80, 0.38, 0.98)
+	sb_hover.border_width_left = 3
+	sb_hover.shadow_color = Color(0.96, 0.68, 0.22, 0.22)
+	sb_hover.shadow_size = 12
+	sb_hover.content_margin_left = 20
 	b.add_theme_stylebox_override("hover", sb_hover)
 	b.add_theme_stylebox_override("focus", sb_hover)
 
 	var sb_pressed := sb_hover.duplicate() as StyleBoxFlat
-	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.24)
+	sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.28)
+	sb_pressed.border_width_top = 1
+	sb_pressed.border_width_bottom = 0
+	sb_pressed.shadow_size = 4
 	b.add_theme_stylebox_override("pressed", sb_pressed)
 
 	b.add_theme_font_override("font", font_res)

@@ -834,16 +834,21 @@ func _process_hiding_state(delta: float) -> void:
 
 	match _hide_phase:
 		HidePhase.APPROACH_OPENING:
-			# Step 1 (0.42s): Deliberate cautious crouch-walk to the crate's front opening and peek inside!
+			# Step 1 (0.38s): Rounded X-then-Z crouch-walk into the crate opening without cutting through side corners!
 			_hide_phase_timer += delta
-			var t := clampf(_hide_phase_timer / 0.42, 0.0, 1.0)
-			var ease_t := t * t * (3.0 - 2.0 * t)
-			global_position = _hide_approach_start.lerp(front_open_pos, ease_t)
-			_target_visual_yaw = PI * 0.5 # Face straight into the dark crate opening (-Z)
-			_play_anim("crouch_walk", 0.14, 0.56)
-			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.CROUCH_PEEK, ease_t, 0.0, 0.0)
+			var t := clampf(_hide_phase_timer / 0.38, 0.0, 1.0)
+			var ease_x := t * t * (3.0 - 2.0 * t)
+			var ease_z := smoothstep(0.28, 1.0, t)
+			global_position = Vector3(
+				lerpf(_hide_approach_start.x, front_open_pos.x, ease_x),
+				lerpf(_hide_approach_start.y, front_open_pos.y, ease_x),
+				lerpf(_hide_approach_start.z, front_open_pos.z, ease_z)
+			)
+			_target_visual_yaw = lerp_angle(_target_visual_yaw, PI * 0.5, clampf(delta * 9.0, 0.0, 1.0))
+			_play_anim("crouch_walk", 0.14, 0.58)
+			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.CROUCH_PEEK, ease_x, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			if _hide_phase_timer >= 0.42:
+			if _hide_phase_timer >= 0.38:
 				_hide_phase = HidePhase.CRAWL_IN
 				_hide_phase_timer = 0.0
 				if _collision_shape:
@@ -851,19 +856,20 @@ func _process_hiding_state(delta: float) -> void:
 				_active_hiding_spot.set_occupied(true)
 				GullyAudioManager.play_sfx("sfx_chotu_hide_enter", global_position, true, 8.0)
 		HidePhase.CRAWL_IN:
-			# Step 2 (0.58s): Realistic slow duck & shoulder tuck sliding smoothly inside and settling seated!
+			# Step 2 (0.52s): Continuous shoulder-tuck crawl inside with smooth arc turn toward the alley opening!
 			_hide_phase_timer += delta
-			var t := clampf(_hide_phase_timer / 0.58, 0.0, 1.0)
+			var t := clampf(_hide_phase_timer / 0.52, 0.0, 1.0)
 			var ease_t := t * t * (3.0 - 2.0 * t)
 			global_position = front_open_pos.lerp(inside_pos, ease_t)
 			if _visual_root:
-				_visual_root.position.y = lerpf(0.0, -0.14, clampf((ease_t - 0.35) / 0.65, 0.0, 1.0))
-			# Turn gently around toward the opening during the final 30% as Chotu sits down facing outward
-			_target_visual_yaw = PI * 0.5 if ease_t < 0.72 else -PI * 0.5
-			_play_anim("crouch_walk", 0.14, 0.52)
+				_visual_root.position.y = lerpf(0.0, -0.14, smoothstep(0.25, 0.95, ease_t))
+			# Smooth continuous yaw arc from facing inward (+PI/2) around to peeking outward (-PI/2)
+			var turn_t := smoothstep(0.38, 0.96, ease_t)
+			_target_visual_yaw = lerp_angle(PI * 0.5, -PI * 0.5, turn_t)
+			_play_anim("crouch_walk", 0.14, 0.50)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_ENTER, ease_t, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			if _hide_phase_timer >= 0.58:
+			if _hide_phase_timer >= 0.52:
 				global_position = inside_pos
 				_hide_phase = HidePhase.HIDING
 				_hide_phase_timer = 0.0
@@ -874,7 +880,7 @@ func _process_hiding_state(delta: float) -> void:
 			# Lower Chotu's hips onto the wooden crate floor so he visibly SITS crouched inside!
 			if _visual_root:
 				_visual_root.position.y = lerpf(_visual_root.position.y, -0.14, clampf(delta * 8.0, 0.0, 1.0))
-			_target_visual_yaw = -PI * 0.5 # Peek carefully outward through the opening toward the alley (+Z)
+			_target_visual_yaw = lerp_angle(_target_visual_yaw, -PI * 0.5, clampf(delta * 6.0, 0.0, 1.0))
 			_play_anim("idle", 0.18, 0.68)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.COVER_HUDDLE, clampf(_current_tension, 0.25, 1.0), 0.0, 0.0)
 
@@ -894,21 +900,22 @@ func _process_hiding_state(delta: float) -> void:
 				_hide_hold_timer = maxf(0.0, _hide_hold_timer - delta * 2.8)
 				GullyEventBus.interaction_hint_changed.emit(true, "Hold to Unhide", global_position + Vector3(0.0, 0.72, 0.0))
 		HidePhase.CRAWL_OUT:
-			# Step 3 (0.48s): Cautious outward peek first (0..0.28), then deliberate crouch-step back onto cobbles!
+			# Step 3 (0.44s): Cautious outward peek first (0..0.24), then deliberate smooth step back onto cobbles!
 			_hide_phase_timer += delta
-			var t := clampf(_hide_phase_timer / 0.48, 0.0, 1.0)
-			var step_t := clampf((t - 0.26) / 0.74, 0.0, 1.0)
+			var t := clampf(_hide_phase_timer / 0.44, 0.0, 1.0)
+			var step_t := clampf((t - 0.24) / 0.76, 0.0, 1.0)
 			var ease_step := step_t * step_t * (3.0 - 2.0 * step_t)
 			if _visual_root:
 				_visual_root.position.y = lerpf(-0.14, 0.0, ease_step)
 			var exit_raw := _active_hiding_spot.get_exit_world_position()
 			var exit_pos := Vector3(exit_raw.x, maxf(exit_raw.y, _hide_pre_pos.y), track_z_center if not is_4d_movement_active else clampf(exit_raw.z, z_bound_min, z_bound_max))
 			global_position = inside_pos.lerp(exit_pos, ease_step)
-			_target_visual_yaw = -PI * 0.5
+			var exit_yaw := 0.0 if facing_sign > 0 else PI
+			_target_visual_yaw = lerp_angle(-PI * 0.5, exit_yaw, smoothstep(0.65, 1.0, t))
 			_play_anim("crouch_walk", 0.14, 0.58 if step_t > 0.02 else 0.35)
 			_proc_anim.set_pose_state(ChotuProceduralAnimator.ActionPose.HIDE_CRAWL_EXIT, t, 0.0, 0.0)
 			GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
-			if _hide_phase_timer >= 0.48:
+			if _hide_phase_timer >= 0.44:
 				global_position = exit_pos
 				if _visual_root:
 					_visual_root.position.y = 0.0
@@ -922,7 +929,7 @@ func _process_hiding_state(delta: float) -> void:
 				if _collision_shape:
 					_collision_shape.disabled = false
 				facing_dir = Vector3(float(facing_sign), 0.0, 0.0)
-				_target_visual_yaw = 0.0 if facing_sign > 0 else PI
+				_target_visual_yaw = exit_yaw
 				GullyEventBus.hide_state_changed.emit(false, "")
 				GullyEventBus.interaction_hint_changed.emit(false, "", Vector3.ZERO)
 				_emit_exposure()
@@ -930,7 +937,7 @@ func _process_hiding_state(delta: float) -> void:
 			_hide_phase = HidePhase.HIDING
 
 func _on_tension_changed(tension: float, _tier: int) -> void:
-	if tension - _prev_tension >= 0.25 and tension >= 0.45:
+	if tension - _prev_tension >= 0.32 and tension >= 0.55:
 		_trigger_fear_flinch()
 	_prev_tension = _current_tension
 	_current_tension = tension
@@ -940,14 +947,27 @@ func _on_crow_alarm_flinch(alarm_pos: Vector3) -> void:
 		_trigger_fear_flinch()
 
 func _on_trauma_flinch(amount: float, source_pos: Vector3) -> void:
-	if amount >= 0.14 and (source_pos == Vector3.ZERO or global_position.distance_to(source_pos) <= 24.0):
+	# Only true heavy shocks/threats cause a physical flinch — NEVER routine [E] interactions!
+	if amount >= 0.30 and source_pos != Vector3.ZERO and global_position.distance_to(source_pos) <= 18.0:
 		_trigger_fear_flinch()
 
 func _trigger_fear_flinch() -> void:
-	if is_dead or _flinch_cooldown > 0.0 or _grabbed_prop != null or is_climbing or is_hoisting_ledge:
+	if (
+		is_dead
+		or _flinch_cooldown > 0.0
+		or _grabbed_prop != null
+		or is_climbing
+		or is_hoisting_ledge
+		or is_hidden_in_spot
+		or is_in_crawlspace
+		or _active_interact_target != null
+		or _valve_phase != ValvePhase.NONE
+		or _carry_phase != CarryPhase.NONE
+		or _hide_phase != HidePhase.NONE
+	):
 		return
 	_flinch_timer = FEAR_FLINCH_SEC
-	_flinch_cooldown = 2.4
+	_flinch_cooldown = 2.8
 	_trigger_particle(_vfx_raincoat_shake)
 
 func _update_ledge_ray_directions() -> void:

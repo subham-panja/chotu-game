@@ -86,13 +86,16 @@ func _ready() -> void:
 			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 			var sb_norm := StyleBoxFlat.new()
-			sb_norm.bg_color = Color(0.11, 0.095, 0.068, 0.84) if is_frontier else Color(0.052, 0.074, 0.116, 0.78)
-			sb_norm.border_color = Color(0.98, 0.76, 0.34, 0.84) if is_frontier else Color(0.84, 0.68, 0.38, 0.42 if completed else 0.26)
+			sb_norm.bg_color = Color(0.14, 0.105, 0.068, 0.88) if is_frontier else Color(0.048, 0.068, 0.110, 0.84)
+			sb_norm.border_color = Color(0.98, 0.76, 0.34, 0.88) if is_frontier else Color(0.84, 0.68, 0.38, 0.46 if completed else 0.30)
 			sb_norm.border_width_left = 3
 			sb_norm.border_width_top = 1
 			sb_norm.border_width_right = 1
-			sb_norm.border_width_bottom = 1
-			sb_norm.set_corner_radius_all(3)
+			sb_norm.border_width_bottom = 2
+			sb_norm.set_corner_radius_all(4)
+			sb_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.56)
+			sb_norm.shadow_size = 8
+			sb_norm.shadow_offset = Vector2(0, 3)
 			sb_norm.content_margin_left = 18
 			sb_norm.content_margin_right = 16
 			sb_norm.content_margin_top = 8
@@ -100,11 +103,20 @@ func _ready() -> void:
 			b.add_theme_stylebox_override("normal", sb_norm)
 
 			var sb_hover := sb_norm.duplicate() as StyleBoxFlat
-			sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.18)
-			sb_hover.border_color = Color(0.98, 0.78, 0.36, 0.98)
+			sb_hover.bg_color = Color(0.96, 0.72, 0.30, 0.22)
+			sb_hover.border_color = Color(1.0, 0.82, 0.42, 1.0)
+			sb_hover.shadow_color = Color(0.96, 0.68, 0.22, 0.22)
+			sb_hover.shadow_size = 12
 			sb_hover.content_margin_left = 22
 			b.add_theme_stylebox_override("hover", sb_hover)
 			b.add_theme_stylebox_override("focus", sb_hover)
+
+			var sb_pressed := sb_norm.duplicate() as StyleBoxFlat
+			sb_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.30)
+			sb_pressed.border_width_top = 2
+			sb_pressed.border_width_bottom = 1
+			sb_pressed.shadow_size = 3
+			b.add_theme_stylebox_override("pressed", sb_pressed)
 
 			b.add_theme_color_override("font_color", Color(0.98, 0.92, 0.80) if is_frontier else Color(0.88, 0.84, 0.76, 0.94))
 			b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88))
@@ -152,19 +164,28 @@ func _ready() -> void:
 	back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var b_norm := StyleBoxFlat.new()
-	b_norm.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	b_norm.border_color = Color(0.95, 0.72, 0.30, 0.0)
+	b_norm.bg_color = Color(0.035, 0.048, 0.078, 0.62)
+	b_norm.border_color = Color(0.95, 0.72, 0.30, 0.28)
 	b_norm.border_width_left = 2
-	b_norm.content_margin_left = 12
-	b_norm.content_margin_right = 14
+	b_norm.border_width_bottom = 1
+	b_norm.set_corner_radius_all(3)
+	b_norm.content_margin_left = 14
+	b_norm.content_margin_right = 16
+	b_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+	b_norm.shadow_size = 6
 	back.add_theme_stylebox_override("normal", b_norm)
 
 	var b_hover := b_norm.duplicate() as StyleBoxFlat
-	b_hover.bg_color = Color(0.96, 0.72, 0.30, 0.12)
-	b_hover.border_color = Color(0.98, 0.76, 0.34, 0.95)
-	b_hover.content_margin_left = 18
+	b_hover.bg_color = Color(0.96, 0.72, 0.30, 0.18)
+	b_hover.border_color = Color(1.0, 0.80, 0.38, 0.98)
+	b_hover.border_width_left = 3
+	b_hover.content_margin_left = 20
 	back.add_theme_stylebox_override("hover", b_hover)
 	back.add_theme_stylebox_override("focus", b_hover)
+
+	var b_pressed := b_hover.duplicate() as StyleBoxFlat
+	b_pressed.bg_color = Color(0.96, 0.72, 0.30, 0.28)
+	back.add_theme_stylebox_override("pressed", b_pressed)
 
 	back.add_theme_color_override("font_color", Color(0.84, 0.80, 0.73, 0.88))
 	back.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88))
