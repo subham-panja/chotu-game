@@ -150,10 +150,13 @@ func _build_mist_plane() -> void:
 	var qm := QuadMesh.new()
 	qm.size = Vector2(34.0, 12.0)
 	_mist_mesh.mesh = qm
-	if ResourceLoader.exists("res://game/assets/vfx/monsoon_mist.gdshader"):
+	if ResourceLoader.exists("res://game/assets/vfx/monsoon_mist_layer.gdshader"):
 		_mist_mat = ShaderMaterial.new()
-		_mist_mat.shader = load("res://game/assets/vfx/monsoon_mist.gdshader")
-		_mist_mat.set_shader_parameter("opacity", 0.11)
+		_mist_mat.shader = load("res://game/assets/vfx/monsoon_mist_layer.gdshader")
+		_mist_mat.set_shader_parameter("mist_color", Color(0.14, 0.22, 0.34, 0.14))
+		_mist_mat.set_shader_parameter("cloud_mode", 0.0)
+		_mist_mat.set_shader_parameter("drift_speed", 0.022)
+		_mist_mat.set_shader_parameter("noise_scale", 3.4)
 		_mist_mesh.material_override = _mist_mat
 	else:
 		var mat := StandardMaterial3D.new()
@@ -216,7 +219,7 @@ func _process(delta: float) -> void:
 	if _rain_sheet_mat:
 		_rain_sheet_mat.set_shader_parameter("lightning_flash", lightning)
 	if _mist_mat:
-		_mist_mat.set_shader_parameter("opacity", 0.10 + lightning * 0.07)
+		_mist_mat.set_shader_parameter("mist_color", Color(0.14 + lightning * 0.12, 0.22 + lightning * 0.12, 0.34 + lightning * 0.14, 0.12 + lightning * 0.08))
 
 	# Only update wet-cobble uniforms while a ripple is active or lightning flashes
 	if _ripple_time < 2.2 or lightning > 0.01:
@@ -225,7 +228,7 @@ func _process(delta: float) -> void:
 func _push_wet_uniforms(lightning: float) -> void:
 	for sm in _cached_wet_mats:
 		if is_instance_valid(sm):
-			sm.set_shader_parameter("ripple_world_pos", _ripple_pos)
-			sm.set_shader_parameter("ripple_time", _ripple_time)
-			sm.set_shader_parameter("ripple_strength", _ripple_strength)
+			sm.set_shader_parameter("foot_ripple_pos", _ripple_pos)
+			sm.set_shader_parameter("foot_ripple_time", _ripple_time)
+			sm.set_shader_parameter("foot_ripple_strength", _ripple_strength)
 			sm.set_shader_parameter("lightning_flash", lightning)

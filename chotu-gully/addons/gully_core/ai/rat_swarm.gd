@@ -109,7 +109,7 @@ func _build_scurry_visuals() -> void:
 		var row := i % 4
 		var base_x := lerpf(-1.05, 1.05, frac) + sin(phase * 2.1) * 0.12
 		var base_z := lerpf(-0.52, 0.52, float(row) / 3.0) + cos(phase * 1.7) * 0.08
-		var unit_height := (0.22 + fmod(float(i) * 0.024, 0.05)) if ambient_scurry_only else (0.26 + fmod(float(i) * 0.026, 0.07))
+		var unit_height := (0.13 + fmod(float(i) * 0.012, 0.025)) if ambient_scurry_only else (0.14 + fmod(float(i) * 0.014, 0.04))
 		var rx := 0.24 + fmod(float(i) * 0.14, 0.20)
 		var rz := 0.14 + fmod(float(i) * 0.10, 0.15)
 		var omega := 1.65 + fmod(float(i) * 0.41, 0.95)

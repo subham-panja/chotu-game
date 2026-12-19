@@ -58,8 +58,8 @@ func set_yard_floodlight(light_node: Light3D) -> void:
 
 func get_jaw_world_position() -> Vector3:
 	if _visual_root != null:
-		return _visual_root.to_global(Vector3(0.92, 0.68, 0.0))
-	return global_position + Vector3(_facing_dir.x * 0.92, 0.68, _facing_dir.z * 0.92)
+		return _visual_root.to_global(Vector3(0.47, 0.35, 0.0))
+	return global_position + Vector3(_facing_dir.x * 0.47, 0.35, _facing_dir.z * 0.47)
 
 func _ready() -> void:
 	if not ambient_only:
@@ -104,8 +104,8 @@ func _mount_glb_if_present() -> void:
 		mount.name = "ModelMount"
 		_visual_root.add_child(mount)
 	# dog_stalker_front.glb faces +Z; +90 deg Y makes it face +X matching VisualRoot convention
-	# Scaled to 1.58m tall (~2.4x tiny Chotu's height) for true Little Nightmares dread!
-	_mounted_model = GlbAssetLoader.mount_uniform_grounded(mount, glb_model_path, 1.58, 90.0, Vector3.ZERO, {
+	# Scaled to canonical 0.80m tall (realistic intimidating street hound beside 0.90m Chotu!)
+	_mounted_model = GlbAssetLoader.mount_uniform_grounded(mount, glb_model_path, 0.80, 90.0, Vector3.ZERO, {
 		"name": "DogGlbModel",
 		"roughness": 0.68,
 		"enable_rim": true,
@@ -118,8 +118,8 @@ func _mount_glb_if_present() -> void:
 	var sh := MeshInstance3D.new()
 	sh.name = "DogContactShadow"
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.56
-	cyl.bottom_radius = 0.66
+	cyl.top_radius = 0.32
+	cyl.bottom_radius = 0.39
 	cyl.height = 0.012
 	cyl.radial_segments = 16
 	sh.mesh = cyl
@@ -157,10 +157,10 @@ func _setup_eye_readability() -> void:
 		return
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "DogEyeGlow"
-	_eye_light.position = Vector3(1.06, 1.10, 0.0)
+	_eye_light.position = Vector3(0.54, 0.56, 0.0)
 	_eye_light.light_color = Color(1.0, 0.52, 0.14)
 	_eye_light.light_energy = 0.0
-	_eye_light.omni_range = 2.8
+	_eye_light.omni_range = 2.0
 	_visual_root.add_child(_eye_light)
 
 func _setup_dog_vfx() -> void:
@@ -170,7 +170,7 @@ func _setup_dog_vfx() -> void:
 	# 1. Cold monsoon breath vapor from dog snout
 	_breath_vfx = GPUParticles3D.new()
 	_breath_vfx.name = "VFX_DogBreathVapor"
-	_breath_vfx.position = Vector3(1.18, 0.94, 0.0)
+	_breath_vfx.position = Vector3(0.60, 0.48, 0.0)
 	_breath_vfx.amount = 10
 	_breath_vfx.lifetime = 0.85
 	_breath_vfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -197,7 +197,7 @@ func _setup_dog_vfx() -> void:
 	# 2. Wet fur shake burst when waking up / alerting
 	_wet_shake_vfx = GPUParticles3D.new()
 	_wet_shake_vfx.name = "VFX_DogWetShake"
-	_wet_shake_vfx.position = Vector3(0.0, 0.55, 0.0)
+	_wet_shake_vfx.position = Vector3(0.0, 0.30, 0.0)
 	_wet_shake_vfx.amount = 24
 	_wet_shake_vfx.lifetime = 0.45
 	_wet_shake_vfx.one_shot = true

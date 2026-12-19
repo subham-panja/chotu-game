@@ -35,7 +35,7 @@ func _spawn_pigeons() -> void:
 		bird.position = base_pos
 		var yaw := -35.0 + fmod(float(i) * 37.0, 70.0)
 		var model := GlbAssetLoader.mount_uniform_grounded(
-			bird, glb_model_path, 0.58, yaw, Vector3.ZERO,
+			bird, glb_model_path, 0.26, yaw, Vector3.ZERO,
 			{"name": "PigeonGlb", "roughness": 0.58, "enable_rim": true}
 		)
 		var ap: AnimationPlayer = null

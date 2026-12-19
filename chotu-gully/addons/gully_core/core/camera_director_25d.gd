@@ -56,10 +56,10 @@ func _setup_dof() -> void:
 	attrs.dof_blur_far_enabled = bool(PlatformBridge.settings.get("dof_enabled", true))
 	attrs.dof_blur_far_distance = 28.0
 	attrs.dof_blur_far_transition = 18.0
-	attrs.dof_blur_amount = 0.025
+	attrs.dof_blur_amount = 0.072
 	attrs.dof_blur_near_enabled = true
-	attrs.dof_blur_near_distance = 2.10
-	attrs.dof_blur_near_transition = 0.90
+	attrs.dof_blur_near_distance = 3.65
+	attrs.dof_blur_near_transition = 1.25
 	_camera.attributes = attrs
 
 func _physics_process(delta: float) -> void:

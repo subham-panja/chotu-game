@@ -24,7 +24,7 @@ enum State {
 @export var patrol_span_x: float = 2.8
 @export var patrol_speed: float = 1.02
 @export var detect_radius_x: float = 2.55
-@export var model_height: float = 0.64
+@export var model_height: float = 0.38
 @export var ambient_prowl_only: bool = false
 @export var territory_min_x: float = -INF
 @export var territory_max_x: float = INF

@@ -42,7 +42,7 @@ func _mount_glb() -> void:
 	var model: Node3D = null
 	if ResourceLoader.exists(glb_model_path):
 		model = GlbAssetLoader.mount_uniform_grounded(
-			_visual, glb_model_path, 0.92, 90.0, Vector3.ZERO,
+			_visual, glb_model_path, 0.62, 90.0, Vector3.ZERO,
 			{"name": "BandarGlb", "roughness": 0.65, "enable_rim": true}
 		)
 	if model:
@@ -74,8 +74,8 @@ func _mount_glb() -> void:
 	var sh := MeshInstance3D.new()
 	sh.name = "BandarContactShadow"
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.36
-	cyl.bottom_radius = 0.42
+	cyl.top_radius = 0.25
+	cyl.bottom_radius = 0.30
 	cyl.height = 0.01
 	cyl.radial_segments = 14
 	sh.mesh = cyl
@@ -94,10 +94,10 @@ func _setup_bandar_vfx() -> void:
 		return
 	_eye_light = OmniLight3D.new()
 	_eye_light.name = "BandarEyeGlow"
-	_eye_light.position = Vector3(0.24, 0.72, 0.0)
+	_eye_light.position = Vector3(0.18, 0.49, 0.0)
 	_eye_light.light_color = Color(0.95, 0.62, 0.26)
 	_eye_light.light_energy = 0.16
-	_eye_light.omni_range = 1.3
+	_eye_light.omni_range = 1.0
 	_visual.add_child(_eye_light)
 
 	_impact_vfx = GPUParticles3D.new()

@@ -46,10 +46,14 @@ void fragment() {
 		vec2 centered = (uv - vec2(0.5)) * vec2(2.0, 2.2);
 		float radial = clamp(1.0 - dot(centered, centered), 0.0, 1.0);
 		float n = fbm(vec2(uv.x * noise_scale + t, uv.y * noise_scale * 1.4 - t * 0.25));
-		float wisp = smoothstep(0.28, 0.78, n * 0.72 + radial * 0.55);
+		float n_rim = fbm(vec2(uv.x * noise_scale + t, (uv.y - 0.06) * noise_scale * 1.4 - t * 0.25));
+		float wisp = smoothstep(0.24, 0.76, n * 0.72 + radial * 0.58);
+		float rim_mask = smoothstep(0.02, 0.35, (n - n_rim) + (1.0 - uv.y) * 0.38) * radial;
+		vec3 dark_belly = mix(vec3(0.04, 0.06, 0.11), mist_color.rgb, 0.42);
+		vec3 moonlit_rim = vec3(0.28, 0.38, 0.56);
 		float alpha = radial * radial * wisp * mist_color.a;
-		ALBEDO = mist_color.rgb;
-		ALPHA = clamp(alpha, 0.0, 0.85);
+		ALBEDO = mix(dark_belly, moonlit_rim, clamp(rim_mask * 1.15, 0.0, 0.88));
+		ALPHA = clamp(alpha, 0.0, 0.88);
 	} else {
 		// Atmospheric depth-separation haze curtain: denser near wet cobbles, softly clearing toward the upper sky
 		float n1 = fbm(vec2(uv.x * noise_scale * 2.6 + t, uv.y * noise_scale * 1.2));

@@ -15,7 +15,7 @@ enum GiantState { PATROL_SEARCH, PAUSE_PEER, INVESTIGATE_SOUND, SPOT_LOCK, GRAB_
 @export var exposure_kill_sec: float = 1.35
 @export var stomp_interval_sec: float = 2.4
 @export var glb_model_path: String = "res://assets/enemies/giant_colossus_front.glb"
-@export var giant_height: float = 4.0
+@export var giant_height: float = 3.30
 @export var ambient_sighting_only: bool = false
 @export var patrol_walk_span_x: float = 12.0
 @export var patrol_walk_speed: float = 1.25

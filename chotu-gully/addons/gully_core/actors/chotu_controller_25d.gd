@@ -8,25 +8,25 @@ extends CharacterBody3D
 ##   ledge_hang, ledge_pull_up, ledge_settle_down, climb_hold, climb_up, climb_down, valve_turn.
 ## - Complete pooled Chotu VFXRig + live wet-cobble water ripple broadcaster.
 
-# Atmospheric haunted stealth pacing — tuned 1:1 to tiny 0.66m Chotu's leg stride (ZERO sliding/gliding!)
-const WALK_SPEED := 0.86
-const CROUCH_SPEED := 0.50
-const SPRINT_SPEED := 1.36
-const GRAB_MOVE_SPEED := 0.52
-const HOLD_WALK_SPEED := 0.68
-const CLIMB_SPEED := 1.40
+# Atmospheric haunted stealth pacing — tuned 1:1 to 0.90m Chotu's leg stride (ZERO sliding/gliding!)
+const WALK_SPEED := 1.28
+const CROUCH_SPEED := 0.78
+const SPRINT_SPEED := 2.15
+const GRAB_MOVE_SPEED := 0.72
+const HOLD_WALK_SPEED := 0.96
+const CLIMB_SPEED := 1.55
 
-# Calibrated 1.0x animation ground coverage at 0.66m height (natural stride cadence, zero spin-wheel legs!)
-const WALK_ANIM_STRIDE_SPEED := 0.78
-const CROUCH_ANIM_STRIDE_SPEED := 0.48
-const SPRINT_ANIM_STRIDE_SPEED := 1.38
+# Calibrated 1.0x animation ground coverage at 0.90m height (natural stride cadence, zero spin-wheel legs!)
+const WALK_ANIM_STRIDE_SPEED := 1.15
+const CROUCH_ANIM_STRIDE_SPEED := 0.72
+const SPRINT_ANIM_STRIDE_SPEED := 2.05
 
-const GROUND_ACCEL := 10.5
-const GROUND_DECEL := 16.0
-const AIR_ACCEL := 7.2
+const GROUND_ACCEL := 11.5
+const GROUND_DECEL := 16.5
+const AIR_ACCEL := 7.8
 
 const GRAVITY := 22.5
-const JUMP_VELOCITY := 4.55 # Small grounded child-sized hop (~0.46m apex, ~70% of Chotu's 0.64m height)
+const JUMP_VELOCITY := 5.15 # Grounded child-sized hop (~0.59m apex, ~66% of Chotu's 0.90m height)
 const JUMP_RELEASE_MULT := 0.52
 const COYOTE_TIME := 0.14
 const JUMP_BUFFER_TIME := 0.15
@@ -56,9 +56,9 @@ const VALVE_DROP_DOWN_SEC := 0.26
 const SKID_STOP_SEC := 0.26
 const TIRED_PANT_SEC := 1.25
 
-const STAND_HEIGHT := 0.64
-const CROUCH_HEIGHT := 0.38
-const CAPSULE_RADIUS := 0.145
+const STAND_HEIGHT := 0.88
+const CROUCH_HEIGHT := 0.52
+const CAPSULE_RADIUS := 0.18
 
 const DEFAULT_CHARACTER_GLB := "res://assets/characters/chotu_front.glb"
 
@@ -68,7 +68,7 @@ enum ValvePhase { NONE, CLIMB_UP, CRANKING, DROP_DOWN }
 enum HidePhase { NONE, APPROACH_OPENING, CRAWL_IN, HIDING, CRAWL_OUT }
 
 @export var character_glb_path: String = DEFAULT_CHARACTER_GLB
-@export var model_target_height: float = 0.66
+@export var model_target_height: float = 0.90
 @export var model_yaw_offset_deg: float = 90.0 # chotu_front.glb faces +Z; +90 deg aligns front to +X
 @export var turn_lerp_speed: float = 13.5
 @export var track_z_center: float = 0.0
@@ -264,28 +264,28 @@ func _setup_raycasts() -> void:
 	cyl.radius = CAPSULE_RADIUS * 0.96
 	cyl.height = 0.08
 	_stand_ceiling_cast.shape = cyl
-	_stand_ceiling_cast.position = Vector3(0.0, 0.24, 0.0)
-	_stand_ceiling_cast.target_position = Vector3(0.0, 0.44, 0.0)
+	_stand_ceiling_cast.position = Vector3(0.0, 0.26, 0.0)
+	_stand_ceiling_cast.target_position = Vector3(0.0, 0.60, 0.0)
 	_stand_ceiling_cast.collision_mask = (1 << 0) | (1 << 3)
 	_stand_ceiling_cast.exclude_parent = true
 	add_child(_stand_ceiling_cast)
 
-	# Calibrated for tiny 0.64m Chotu (chest at 0.42m, head clearance at 0.90m, surface probe down from 0.98m)
+	# Calibrated for canonical 0.90m Chotu (chest at 0.54m, head clearance at 1.12m, surface probe down from 1.22m)
 	_ledge_chest_ray = RayCast3D.new()
-	_ledge_chest_ray.position = Vector3(0.0, 0.42, 0.0)
-	_ledge_chest_ray.target_position = Vector3(0.38, 0.0, 0.0)
+	_ledge_chest_ray.position = Vector3(0.0, 0.54, 0.0)
+	_ledge_chest_ray.target_position = Vector3(0.42, 0.0, 0.0)
 	_ledge_chest_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_chest_ray)
 
 	_ledge_head_ray = RayCast3D.new()
-	_ledge_head_ray.position = Vector3(0.0, 0.90, 0.0)
-	_ledge_head_ray.target_position = Vector3(0.48, 0.0, 0.0)
+	_ledge_head_ray.position = Vector3(0.0, 1.12, 0.0)
+	_ledge_head_ray.target_position = Vector3(0.52, 0.0, 0.0)
 	_ledge_head_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_head_ray)
 
 	_ledge_surface_ray = RayCast3D.new()
-	_ledge_surface_ray.position = Vector3(0.42, 0.98, 0.0)
-	_ledge_surface_ray.target_position = Vector3(0.0, -0.80, 0.0)
+	_ledge_surface_ray.position = Vector3(0.46, 1.22, 0.0)
+	_ledge_surface_ray.target_position = Vector3(0.0, -0.96, 0.0)
 	_ledge_surface_ray.collision_mask = (1 << 0) | (1 << 3)
 	add_child(_ledge_surface_ray)
 
@@ -304,15 +304,15 @@ func _setup_vfx_rig() -> void:
 	_vfx_sprint_spray = _make_droplet_emitter(rig, "VFX_SprintSpray", Vector3(0, 0.06, 0), 18, 0.38, 1.35, 2.5, 36.0, Color(0.76, 0.89, 1.0, 0.78), 0.026, 0.056)
 	_vfx_puddle_crown = _make_droplet_emitter(rig, "VFX_PuddleCrownSprint", Vector3(0, 0.05, 0), 26, 0.44, 1.6, 2.9, 62.0, Color(0.80, 0.92, 1.0, 0.84), 0.030, 0.064)
 	_vfx_land_spray = _make_droplet_emitter(rig, "VFX_LandImpactSpray", Vector3(0, 0.04, 0), 20, 0.36, 1.25, 2.4, 72.0, Color(0.74, 0.88, 0.98, 0.80), 0.026, 0.058)
-	_vfx_ledge_dust = _make_droplet_emitter(rig, "VFX_LedgeDripScrape", Vector3(0, 0.62, 0), 12, 0.45, 0.3, 1.0, 48.0, Color(0.68, 0.42, 0.30, 0.78), 0.022, 0.048)
-	_vfx_raincoat_shake = _make_droplet_emitter(rig, "VFX_RaincoatShake", Vector3(0, 0.50, 0), 9, 0.30, 0.55, 1.25, 78.0, Color(0.74, 0.88, 1.0, 0.74), 0.020, 0.040)
-	_vfx_grab_dust = _make_droplet_emitter(rig, "VFX_GrabDustBurst", Vector3(0, 0.30, 0), 10, 0.34, 0.45, 1.15, 60.0, Color(0.82, 0.74, 0.62, 0.65), 0.028, 0.058)
+	_vfx_ledge_dust = _make_droplet_emitter(rig, "VFX_LedgeDripScrape", Vector3(0, 0.84, 0), 12, 0.45, 0.3, 1.0, 48.0, Color(0.68, 0.42, 0.30, 0.78), 0.022, 0.048)
+	_vfx_raincoat_shake = _make_droplet_emitter(rig, "VFX_RaincoatShake", Vector3(0, 0.68, 0), 9, 0.30, 0.55, 1.25, 78.0, Color(0.74, 0.88, 1.0, 0.74), 0.020, 0.040)
+	_vfx_grab_dust = _make_droplet_emitter(rig, "VFX_GrabDustBurst", Vector3(0, 0.42, 0), 10, 0.34, 0.45, 1.15, 60.0, Color(0.82, 0.74, 0.62, 0.65), 0.028, 0.058)
 
 	# Subtle occasional cold monsoon breath vapor from Chotu's hood
 	_vfx_cold_breath = GPUParticles3D.new()
 	_vfx_cold_breath.name = "VFX_ColdBreathVapor"
 	_vfx_cold_breath.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_vfx_cold_breath.position = Vector3(0.0, 0.54, 0.0)
+	_vfx_cold_breath.position = Vector3(0.0, 0.76, 0.0)
 	_vfx_cold_breath.one_shot = true
 	_vfx_cold_breath.explosiveness = 0.72
 	_vfx_cold_breath.amount = 3
